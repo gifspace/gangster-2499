@@ -1,0 +1,122 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/avatar/skill_draft_panel.gd" id="1_skill_draft"]
+
+[node name="SkillDraftPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_skill_draft")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.7)
+
+[node name="CenterWrap" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalPanel" type="PanelContainer" parent="CenterWrap"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(490, 0)
+layout_mode = 2
+
+[node name="ModalMargin" type="MarginContainer" parent="CenterWrap/ModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="MainVBox" type="VBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "เลือกสกิลอันธพาล (3 ใบเลือก 1)"
+
+[node name="PityLabel" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Pity ร่วม: 0/20 | 0/50"
+horizontal_alignment = 2
+
+[node name="SubtitleLabel" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ล็อคสกิลดีไว้ แล้วจ่าย Gems รีโรลหาสกิลจับคู่คอมโบ 6 ชุด!"
+autowrap_mode = 3
+
+[node name="OwnedTitle" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "สกิลติดตัวปัจจุบัน (ล็อคได้สูงสุด 3 ช่อง):"
+
+[node name="OwnedSkillsBox" type="VBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CombosHeaderLabel" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "✨ ป้ายคอมโบทำงาน (0/6 ชุด)"
+
+[node name="ActiveCombosBox" type="VBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="DraftStatusLabel" type="Label" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เลือก 1 ใบจากสกิลที่สุ่มขึ้นมาด้านล่าง:"
+autowrap_mode = 3
+
+[node name="ChoicesBox" type="VBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="FooterRow" type="HBoxContainer" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnRerollDraft" type="Button" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox/FooterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "รีโรล 3 ใบใหม่ (ใช้ 20 Gems)"
+
+[node name="BtnClosePanel" type="Button" parent="CenterWrap/ModalPanel/ModalMargin/MainVBox/FooterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(84, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ปิด"

@@ -1,0 +1,33 @@
+# Netlify Deployment Config for 2499 อันธพาลครองเมือง (Godot 4 Single-Threaded Web / Telegram Mini App)
+# Thread Support = OFF -> No Cross-Origin-Opener-Policy / SharedArrayBuffer required!
+
+[build]
+  publish = "build/web"
+  command = "echo 'Deploying prebuilt Godot 4 Single-Threaded Web PWA from build/web'"
+
+[[headers]]
+  for = "/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.pck"
+  [headers.values]
+    Content-Type = "application/octet-stream"
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*.webp"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

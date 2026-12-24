@@ -1,0 +1,173 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/avatar/face_crop_modal.gd" id="1_crop"]
+
+[node name="FaceCropModal" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.07, 0.76)
+script = ExtResource("1_crop")
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalPanel" type="PanelContainer" parent="CenterBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="CenterBox/ModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="CenterBox/ModalPanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "🪪 บัตรสลักหน้าเจ้าพ่อ (โทน 2499)"
+
+[node name="SubtitleLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "อัปโหลดรูปหน้าจริง (ไม่ใช้ AI) → ปรับซูม/ตำแหน่งในวงกลม → ใส่ฟิลเตอร์ซีเปีย+ฮาล์ฟโทน 2499 อัตโนมัติ"
+autowrap_mode = 3
+
+[node name="PreviewCenter" type="CenterContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="PreviewFrame" type="PanelContainer" parent="CenterBox/ModalPanel/Margin/VBox/PreviewCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(210, 210)
+layout_mode = 2
+
+[node name="PreviewTexture" type="TextureRect" parent="CenterBox/ModalPanel/Margin/VBox/PreviewCenter/PreviewFrame"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(196, 196)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="UploadRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnPickFile" type="Button" parent="CenterBox/ModalPanel/Margin/VBox/UploadRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "📁 เลือกรูปจากเครื่อง / Web"
+
+[node name="BtnDemoPortrait" type="Button" parent="CenterBox/ModalPanel/Margin/VBox/UploadRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "🎞️ สร้างรูปตัวอย่าง 2499"
+
+[node name="ZoomRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ZoomLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox/ZoomRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ซูม: 1.00x"
+
+[node name="ZoomSlider" type="HSlider" parent="CenterBox/ModalPanel/Margin/VBox/ZoomRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.6
+max_value = 2.8
+step = 0.05
+value = 1.0
+
+[node name="PanXRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PanXLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox/PanXRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "เลื่อนซ้าย-ขวา: 0"
+
+[node name="PanXSlider" type="HSlider" parent="CenterBox/ModalPanel/Margin/VBox/PanXRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -0.35
+max_value = 0.35
+step = 0.01
+
+[node name="PanYRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PanYLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox/PanYRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "เลื่อนขึ้น-ลง: 0"
+
+[node name="PanYSlider" type="HSlider" parent="CenterBox/ModalPanel/Margin/VBox/PanYRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = -0.35
+max_value = 0.35
+step = 0.01
+
+[node name="StatusLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เคล็ดลับ: ลากบนรูปวงกลมหรือปรับสไลเดอร์เพื่อจัดกรอบหน้า"
+autowrap_mode = 3
+
+[node name="ActionRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnCancel" type="Button" parent="CenterBox/ModalPanel/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ยกเลิก"
+
+[node name="BtnApplyFace" type="Button" parent="CenterBox/ModalPanel/Margin/VBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "✅ สลักหน้าลงอวาตาร์"
+
+[node name="FileDialog" type="FileDialog" parent="."]
+unique_name_in_owner = true
+title = "เลือกรูปหน้าจริง (PNG / JPG / WebP)"
+size = Vector2i(460, 400)
+file_mode = 0
+access = 2
+filters = PackedStringArray("*.png, *.jpg, *.jpeg, *.webp ; รูปภาพ")

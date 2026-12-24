@@ -1,0 +1,153 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/shop_modal.gd" id="1_shop"]
+
+[node name="ShopModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_shop")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.05, 0.05, 0.76)
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 24
+
+[node name="ModalCard" type="PanelContainer" parent="OuterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CardMargin" type="MarginContainer" parent="OuterMargin/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="MainVBox" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderRow" type="HBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleCol" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow/TitleCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "🏪 ร้านค้าเจ้าพ่อ 2499"
+
+[node name="SubtitleLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow/TitleCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Telegram Stars & PromptPay • ตรวจใบเสร็จอัตโนมัติ"
+
+[node name="CloseButton" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "✕"
+
+[node name="WalletBar" type="PanelContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="WalletMargin" type="MarginContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="WalletRow" type="HBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar/WalletMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WalletGemsLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar/WalletMargin/WalletRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "💎 Gems: 0 | Cash: 0"
+
+[node name="TgStatusLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar/WalletMargin/WalletRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "TG: Editor Mock"
+horizontal_alignment = 2
+
+[node name="StatusLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เลือกสินค้าที่ต้องการ ชำระผ่าน Telegram Stars หรือ PromptPay ได้ทันที"
+autowrap_mode = 3
+
+[node name="PendingVerifyPanel" type="PanelContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="PendingMargin" type="MarginContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/PendingVerifyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="PendingVBox" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/PendingVerifyPanel/PendingMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PendingInfoLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/PendingVerifyPanel/PendingMargin/PendingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "รอตรวจสอบใบเสร็จ PromptPay..."
+autowrap_mode = 3
+
+[node name="PendingVerifyBtn" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/PendingVerifyPanel/PendingMargin/PendingVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "🧾 ยืนยัน & ตรวจสอบใบเสร็จ PromptPay"
+
+[node name="ShopScroll" type="ScrollContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ItemsVBox" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/ShopScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10

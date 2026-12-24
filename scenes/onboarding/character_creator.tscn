@@ -1,0 +1,286 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/onboarding/character_creator.gd" id="1_creator"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/kunio_avatar.tscn" id="2_kunio"]
+
+[node name="CharacterCreator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_creator")
+
+[node name="BgRect" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.980392, 0.964706, 0.937255, 1)
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HeaderMargin" type="MarginContainer" parent="MainMargin/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="HeaderVBox" type="VBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "สร้างตัวละคร 2499 — เข้าซอยวันแรก"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เลือกเพศ ชื่อ จังหวัด และชิ้นส่วนเกรด C ทั้ง 5 ส่วน (กดจบไวใน 15 วิ)"
+horizontal_alignment = 1
+
+[node name="PreviewPanel" type="Panel" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 226)
+layout_mode = 2
+clip_contents = true
+
+[node name="AvatarAnchor" type="Control" parent="MainMargin/RootVBox/PreviewPanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_top = 24.0
+offset_bottom = 24.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="KunioAvatar" parent="MainMargin/RootVBox/PreviewPanel/AvatarAnchor" instance=ExtResource("2_kunio")]
+unique_name_in_owner = true
+scale = Vector2(1.45, 1.45)
+
+[node name="PreviewBadgeLabel" type="Label" parent="MainMargin/RootVBox/PreviewPanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 10.0
+offset_top = -26.0
+offset_right = -10.0
+offset_bottom = -4.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_font_sizes/font_size = 12
+text = "เพศ: ชาย • ชุดตั้งต้น: เสื้อกล้ามเชิ้ต 2499"
+horizontal_alignment = 1
+
+[node name="IdentityPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="IdentityMargin" type="MarginContainer" parent="MainMargin/RootVBox/IdentityPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="IdentityVBox" type="VBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GenderRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GenderLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "เพศ:"
+vertical_alignment = 1
+
+[node name="BtnGenderMale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "ชาย"
+
+[node name="BtnGenderFemale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "หญิง"
+
+[node name="NameRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "ชื่อ:"
+vertical_alignment = 1
+
+[node name="NameLineEdit" type="LineEdit" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+placeholder_text = "กรอกชื่อตัวละคร..."
+max_length = 24
+
+[node name="ProvinceRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ProvinceLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "จังหวัด:"
+vertical_alignment = 1
+
+[node name="ProvinceOption" type="OptionButton" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+
+[node name="PartsPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="PartsMargin" type="MarginContainer" parent="MainMargin/RootVBox/PartsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="PartsVBox" type="VBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PartsHeaderRow" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PartsTitleLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/PartsHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ชิ้นส่วนเกรด C (5 ส่วนเริ่มต้น)"
+vertical_alignment = 1
+
+[node name="BtnRandomize" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/PartsHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "สุ่มให้เลย"
+
+[node name="SlotTabsHBox" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SelectorRow" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnPrevPart" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "<"
+
+[node name="PartInfoVBox" type="VBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+alignment = 1
+theme_override_constants/separation = 3
+
+[node name="PartNameLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow/PartInfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "ปอมปาดัวร์ 2499 (1/3)"
+horizontal_alignment = 1
+
+[node name="PartBonusLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow/PartInfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "[เกรด C] โบนัส LCK +3%"
+horizontal_alignment = 1
+
+[node name="BtnNextPart" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = ">"
+
+[node name="BonusSummaryLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_font_sizes/font_size = 12
+text = "โบนัสรวมเกรด C: PWR +3% | DEX +3% | AGI +3% | CHA +3% | LCK +3%\n* รอยสัก (AURA) จะปลดล็อกและสุ่มได้ทีหลังตอนเลื่อนขั้น"
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnConfirmStart" type="Button" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "เข้าซอยลุยเลย!"

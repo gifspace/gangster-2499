@@ -1,0 +1,217 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/main.gd" id="1_main"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_main")
+
+[node name="RootBg" type="ColorRect" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.980392, 0.964706, 0.937255, 1)
+
+[node name="MainVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 0
+
+[node name="TopHudPanel" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HudMargin" type="MarginContainer" parent="MainVBox/TopHudPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="HudVBox" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ProfileRow" type="HBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameColumn" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="PlayerNameLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow/NameColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "ไอ้หนุ่มซอย 1"
+text_overrun_behavior = 3
+
+[node name="LocationLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow/NameColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "พระนคร • ซอย 1"
+text_overrun_behavior = 3
+
+[node name="TierBadgeLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Tier 1"
+horizontal_alignment = 2
+vertical_alignment = 1
+
+[node name="ShopButton" type="Button" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(68, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "🏪 ร้านค้า"
+
+[node name="DebugToggleButton" type="Button" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(54, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "DBG"
+
+[node name="ExpRow" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="ExpLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ExpRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Active EXP: 0.0 / 3.0 ชม."
+
+[node name="ExpBar" type="ProgressBar" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ExpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+show_percentage = false
+
+[node name="ResourceRow" type="HBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CashLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Cash: 0"
+
+[node name="GemsLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Gems: 0"
+
+[node name="StaminaLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ขโมย 3/3 | ตี 5/5"
+horizontal_alignment = 2
+
+[node name="DebugBarPanel" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="DebugMargin" type="MarginContainer" parent="MainVBox/DebugBarPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="DebugVBox" type="VBoxContainer" parent="MainVBox/DebugBarPanel/DebugMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DebugHBox" type="HBoxContainer" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnAddCash" type="Button" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox/DebugHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "+1000 Cash"
+
+[node name="BtnAddGems" type="Button" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox/DebugHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "+100 Gems"
+
+[node name="BtnAddExp" type="Button" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox/DebugHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "+1 ชม. EXP"
+
+[node name="BtnResetSave" type="Button" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox/DebugHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "Reset Save"
+
+[node name="BtnAddRandomItem" type="Button" parent="MainVBox/DebugBarPanel/DebugMargin/DebugVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "+สุ่มไอเทมเข้าคลัง (เทส)"
+
+
+[node name="SubSceneContainer" type="MarginContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="BottomNavPanel" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="NavMargin" type="MarginContainer" parent="MainVBox/BottomNavPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 8
+
+[node name="NavBar" type="HBoxContainer" parent="MainVBox/BottomNavPanel/NavMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6

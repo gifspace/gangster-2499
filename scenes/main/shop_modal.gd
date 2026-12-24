@@ -1,0 +1,409 @@
+extends Control
+
+## Shop & Payment Modal for 2499 อันธพาลครองเมือง (Day 7).
+## Data-driven from ConfigManager.get_shop_config() (game_config.json).
+## Supports:
+## - Tier 4 Boss Card (Real Money Only: Telegram Stars / PromptPay)
+## - Custom Face Card (Real Money: Telegram Stars / PromptPay)
+## - Gem Packs (for Reroll/Lock, Equip Slots 2-3, Bidding, Oliang, Safe, Megaphone, Fortune Slip)
+## - Gem Utilities (instant purchase with Gems)
+## - Payment via TelegramBridge.open_invoice() (Telegram Stars) & Web Checkout (PromptPay)
+## - Receipt verification via ApiClient.verify_shop_receipt() -> SaveManager.apply_verified_shop_purchase()
+
+signal modal_closed()
+signal purchase_finished(receipt: Dictionary)
+
+const COLOR_CRIMSON := Color("#8b1e24")
+const COLOR_GOLD := Color("#b45309")
+const COLOR_GOLD_BRIGHT := Color("#d97706")
+const COLOR_CREAM := Color("#faf6ef")
+const COLOR_CREAM_CARD := Color("#f3ead8")
+const COLOR_DARK := Color("#1f2937")
+const COLOR_OK := Color("#15803d")
+const COLOR_STARS := Color("#0284c7")
+const COLOR_PROMPTPAY := Color("#0f766e")
+
+@onready var modal_card: PanelContainer = %ModalCard
+@onready var title_label: Label = %TitleLabel
+@onready var subtitle_label: Label = %SubtitleLabel
+@onready var close_button: Button = %CloseButton
+@onready var wallet_bar: PanelContainer = %WalletBar
+@onready var wallet_gems_label: Label = %WalletGemsLabel
+@onready var tg_status_label: Label = %TgStatusLabel
+@onready var status_label: Label = %StatusLabel
+@onready var pending_verify_panel: PanelContainer = %PendingVerifyPanel
+@onready var pending_info_label: Label = %PendingInfoLabel
+@onready var pending_verify_btn: Button = %PendingVerifyBtn
+@onready var items_vbox: VBoxContainer = %ItemsVBox
+
+var _pending_promptpay_invoice: Dictionary = {}
+var _megaphone_input: LineEdit = null
+var _last_receipt: Dictionary = {}
+
+
+func _ready() -> void:
+	_apply_theme()
+	close_button.pressed.connect(_on_close_pressed)
+	pending_verify_btn.pressed.connect(_on_verify_pending_promptpay_pressed)
+	EventBus.currency_changed.connect(_on_currency_changed)
+	EventBus.shop_purchase_completed.connect(_on_shop_purchase_completed)
+	refresh_all()
+
+
+func _apply_theme() -> void:
+	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	wallet_bar.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 8, 1))
+	pending_verify_panel.add_theme_stylebox_override("panel", _make_box(Color("#fef3c7"), COLOR_GOLD_BRIGHT, 8, 2))
+
+	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	subtitle_label.add_theme_color_override("font_color", COLOR_GOLD)
+	wallet_gems_label.add_theme_color_override("font_color", COLOR_CREAM)
+	tg_status_label.add_theme_color_override("font_color", Color("#fde68a"))
+	status_label.add_theme_color_override("font_color", COLOR_DARK)
+	pending_info_label.add_theme_color_override("font_color", COLOR_DARK)
+
+	_style_button(close_button, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	_style_button(pending_verify_btn, COLOR_PROMPTPAY, COLOR_GOLD, COLOR_CREAM)
+
+
+func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.set_corner_radius_all(radius)
+	box.set_border_width_all(border_w)
+	return box
+
+
+func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
+	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
+	btn.add_theme_stylebox_override("disabled", _make_box(Color("#9ca3af"), Color("#6b7280"), 6, 1))
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_hover_color", text_col)
+	btn.add_theme_color_override("font_pressed_color", text_col)
+	btn.add_theme_color_override("font_disabled_color", Color("#f3f4f6"))
+
+
+func refresh_all() -> void:
+	_refresh_wallet()
+	_rebuild_catalog()
+
+
+func _refresh_wallet() -> void:
+	var cash: int = int(SaveManager.state.get("cash", 0))
+	var gems: int = int(SaveManager.state.get("gems", 0))
+	wallet_gems_label.text = "💎 Gems: %d  |  💵 Cash: %d" % [gems, cash]
+
+	var tg_info: Dictionary = TelegramBridge.get_user_summary()
+	var uname: String = str(tg_info.get("username", ""))
+	if bool(tg_info.get("is_telegram", false)):
+		tg_status_label.text = "TG: @%s" % (uname if not uname.is_empty() else str(tg_info.get("user_id", "")))
+	else:
+		tg_status_label.text = "โหมด: %s (Mock)" % str(tg_info.get("platform", "editor"))
+
+
+func _rebuild_catalog() -> void:
+	for child in items_vbox.get_children():
+		child.queue_free()
+	_megaphone_input = null
+
+	# 1. VIP Real-Money Cards (Tier 4 Boss Card + Custom Face Card)
+	_add_section_header("👑 บัตรพิเศษเจ้าพ่อ (เงินจริง / Telegram Stars & PromptPay)")
+	for item in ConfigManager.get_shop_real_money_items():
+		_add_real_money_card(item)
+
+	# 2. Gem Packs
+	_add_section_header("💎 แพ็ก Gems (รีโรล/ล็อค • ช่องอุปกรณ์ 2–3 • บิดดิ้ง • ของใช้ซอย)")
+	for pack in ConfigManager.get_shop_gem_packs():
+		_add_real_money_card(pack)
+
+	# 3. Gem Utilities (Oliang, Safe, Megaphone, Secret Fortune Slip)
+	_add_section_header("🛍️ ของใช้ซอยด้วย Gems (กดซื้อใช้ทันที)")
+	for util in ConfigManager.get_shop_gem_utilities():
+		_add_gem_utility_card(util)
+
+
+func _add_section_header(text: String) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	items_vbox.add_child(lbl)
+
+
+func _add_real_money_card(item: Dictionary) -> void:
+	var item_id: String = str(item.get("id", ""))
+	var is_owned: bool = _is_one_time_item_owned(item_id)
+	var is_paid_only: bool = bool(item.get("paid_only", false))
+
+	var card := PanelContainer.new()
+	var border_col: Color = COLOR_GOLD_BRIGHT if is_paid_only else COLOR_GOLD
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, border_col, 8, 2))
+	items_vbox.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 10)
+	card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	margin.add_child(vbox)
+
+	var top_row := HBoxContainer.new()
+	top_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(top_row)
+
+	var name_lbl := Label.new()
+	name_lbl.text = str(item.get("name", item_id))
+	name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	top_row.add_child(name_lbl)
+
+	var badge_text: String = "✅ มีแล้ว" if is_owned else str(item.get("badge", ""))
+	if not badge_text.is_empty():
+		var badge := Label.new()
+		badge.text = "[%s]" % badge_text
+		badge.add_theme_font_size_override("font_size", 11)
+		badge.add_theme_color_override("font_color", COLOR_OK if is_owned else COLOR_CRIMSON)
+		top_row.add_child(badge)
+
+	var desc_lbl := Label.new()
+	desc_lbl.text = str(item.get("description", ""))
+	desc_lbl.add_theme_font_size_override("font_size", 12)
+	desc_lbl.add_theme_color_override("font_color", Color("#4b5563"))
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(desc_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(btn_row)
+
+	var stars_price: int = int(item.get("stars_price", 0))
+	var thb_price: int = int(item.get("thb_price", 0))
+
+	var btn_stars := Button.new()
+	btn_stars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_stars.custom_minimum_size = Vector2(0, 34)
+	btn_stars.add_theme_font_size_override("font_size", 12)
+	btn_stars.text = "✅ ปลดล็อกแล้ว" if is_owned else ("⭐ %d Stars (TG)" % stars_price)
+	btn_stars.disabled = is_owned
+	_style_button(btn_stars, COLOR_STARS, COLOR_GOLD, COLOR_CREAM)
+	btn_stars.pressed.connect(start_purchase.bind(item_id, "telegram_stars"))
+	btn_row.add_child(btn_stars)
+
+	var btn_pp := Button.new()
+	btn_pp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_pp.custom_minimum_size = Vector2(0, 34)
+	btn_pp.add_theme_font_size_override("font_size", 12)
+	btn_pp.text = "✅ ปลดล็อกแล้ว" if is_owned else ("📱 ฿%d PromptPay" % thb_price)
+	btn_pp.disabled = is_owned
+	_style_button(btn_pp, COLOR_PROMPTPAY, COLOR_GOLD, COLOR_CREAM)
+	btn_pp.pressed.connect(start_purchase.bind(item_id, "promptpay"))
+	btn_row.add_child(btn_pp)
+
+
+func _add_gem_utility_card(util: Dictionary) -> void:
+	var util_id: String = str(util.get("id", ""))
+	var cost: int = int(util.get("gem_cost", 15))
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_MUTED_BORDER(), 8, 1))
+	items_vbox.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 10)
+	card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	margin.add_child(vbox)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	vbox.add_child(row)
+
+	var info_col := VBoxContainer.new()
+	info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_col.add_theme_constant_override("separation", 2)
+	row.add_child(info_col)
+
+	var name_lbl := Label.new()
+	var title_txt: String = str(util.get("name", util_id))
+	if util_id == "anti_steal_safe" and SaveManager.is_safe_shield_active():
+		var rem_min: int = int(ceil(float(SaveManager.get_safe_shield_remaining_sec()) / 60.0))
+		title_txt += " [คุ้มกันเหลือ %d นาที]" % rem_min
+	name_lbl.text = title_txt
+	name_lbl.add_theme_font_size_override("font_size", 14)
+	name_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_col.add_child(name_lbl)
+
+	var desc_lbl := Label.new()
+	desc_lbl.text = str(util.get("description", ""))
+	desc_lbl.add_theme_font_size_override("font_size", 11)
+	desc_lbl.add_theme_color_override("font_color", Color("#4b5563"))
+	desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info_col.add_child(desc_lbl)
+
+	var buy_btn := Button.new()
+	buy_btn.custom_minimum_size = Vector2(96, 34)
+	buy_btn.add_theme_font_size_override("font_size", 12)
+	buy_btn.text = "💎 %d Gems" % cost
+	_style_button(buy_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	buy_btn.pressed.connect(buy_gem_utility.bind(util_id))
+	row.add_child(buy_btn)
+
+	if util_id == "soi_megaphone":
+		_megaphone_input = LineEdit.new()
+		_megaphone_input.placeholder_text = "พิมพ์ข้อความประกาศโทรโข่ง (เว้นว่างใช้ข้อความเท่ๆ อัตโนมัติ)"
+		_megaphone_input.max_length = 80
+		vbox.add_child(_megaphone_input)
+
+
+func COLOR_MUTED_BORDER() -> Color:
+	return Color("#c4a46c")
+
+
+func _is_one_time_item_owned(item_id: String) -> bool:
+	if item_id == "tier4_boss_card":
+		return bool(SaveManager.state.get("has_boss_card", false))
+	if item_id == "custom_face_card":
+		return bool(SaveManager.state.get("has_face_engraving_card", false))
+	return false
+
+
+## Initiates real-money checkout via Telegram Stars (openInvoice) or Web Checkout (PromptPay).
+func start_purchase(product_id: String, payment_method: String) -> void:
+	if _is_one_time_item_owned(product_id):
+		status_label.text = "✅ คุณมีบัตรนี้อยู่แล้ว ไม่ต้องซื้อซ้ำ!"
+		return
+
+	var item_cfg: Dictionary = ConfigManager.get_shop_item_by_id(product_id)
+	if item_cfg.is_empty():
+		status_label.text = "❌ ไม่พบสินค้าในระบบ (%s)" % product_id
+		return
+
+	status_label.text = "⏳ กำลังสร้างใบแจ้งหนี้ [%s]..." % str(item_cfg.get("name", product_id))
+	ApiClient.create_shop_invoice(product_id, payment_method, _on_invoice_created.bind(product_id, payment_method))
+
+
+func _on_invoice_created(ok: bool, response: Dictionary, product_id: String, payment_method: String) -> void:
+	if not ok or not bool(response.get("ok", false)):
+		status_label.text = "❌ สร้างใบแจ้งหนี้ไม่สำเร็จ กรุณาลองใหม่"
+		return
+
+	var invoice_id: String = str(response.get("invoice_id", ""))
+	if payment_method == "telegram_stars":
+		var invoice_url: String = str(response.get("invoice_url", ""))
+		status_label.text = "⭐ เปิดหน้าต่างชำระ Telegram Stars..."
+		TelegramBridge.open_invoice(invoice_url, _on_telegram_invoice_closed.bind(product_id, invoice_id))
+	else:
+		var checkout_url: String = str(response.get("checkout_url", ""))
+		TelegramBridge.open_external_checkout(checkout_url)
+		_pending_promptpay_invoice = {
+			"product_id": product_id,
+			"invoice_id": invoice_id,
+			"checkout_url": checkout_url,
+			"amount": int(response.get("amount", 0)),
+		}
+		pending_verify_panel.visible = true
+		pending_info_label.text = "📱 เปิดลิงก์ PromptPay (฿%d) แล้ว! โอนเสร็จกดปุ่มด้านล่างเพื่อตรวจใบเสร็จ #%s" % [
+			int(response.get("amount", 0)),
+			invoice_id.right(8),
+		]
+		status_label.text = "📱 รอชำระผ่าน PromptPay Web Checkout..."
+
+
+func _on_telegram_invoice_closed(status: String, product_id: String, invoice_id: String) -> void:
+	if status != "paid":
+		status_label.text = "⚠️ การชำระ Telegram Stars ถูกยกเลิก (%s)" % status
+		return
+	status_label.text = "🧾 กำลังตรวจสอบใบเสร็จ Telegram Stars กับเซิร์ฟเวอร์..."
+	ApiClient.verify_shop_receipt(product_id, invoice_id, "telegram_stars", status, _on_receipt_verified)
+
+
+func _on_verify_pending_promptpay_pressed() -> void:
+	verify_pending_promptpay()
+
+
+func verify_pending_promptpay() -> void:
+	if _pending_promptpay_invoice.is_empty():
+		return
+	var product_id: String = str(_pending_promptpay_invoice.get("product_id", ""))
+	var invoice_id: String = str(_pending_promptpay_invoice.get("invoice_id", ""))
+	status_label.text = "🧾 กำลังตรวจสอบใบเสร็จ PromptPay..."
+	ApiClient.verify_shop_receipt(product_id, invoice_id, "promptpay", "paid", _on_receipt_verified)
+
+
+func _on_receipt_verified(ok: bool, response: Dictionary) -> void:
+	if not ok or not bool(response.get("verified", false)):
+		status_label.text = "❌ ตรวจสอบใบเสร็จไม่ผ่าน กรุณาติดต่อแอดมินซอย"
+		return
+
+	var product_id: String = str(response.get("product_id", ""))
+	var receipt_id: String = str(response.get("receipt_id", ""))
+	var payment_method: String = str(response.get("payment_method", "telegram_stars"))
+	var apply_res: Dictionary = SaveManager.apply_verified_shop_purchase(product_id, receipt_id, payment_method)
+	if bool(apply_res.get("ok", false)):
+		_pending_promptpay_invoice.clear()
+		pending_verify_panel.visible = false
+		_last_receipt = apply_res.get("receipt", {}) as Dictionary
+		status_label.text = "✅ รับสินค้า [%s] เรียบร้อย! (ตรวจใบเสร็จผ่านแล้ว)" % str(_last_receipt.get("product_name", product_id))
+		purchase_finished.emit(_last_receipt)
+		refresh_all()
+	else:
+		status_label.text = "⚠️ ไม่สามารถรับสินค้าซ้ำได้ (%s)" % str(apply_res.get("reason", "error"))
+
+
+func buy_gem_utility(util_id: String) -> Dictionary:
+	var res: Dictionary = {}
+	match util_id:
+		"oliang_drink":
+			res = SaveManager.buy_oliang_energy_drink()
+		"anti_steal_safe":
+			res = SaveManager.buy_anti_steal_safe()
+		"soi_megaphone":
+			var msg: String = _megaphone_input.text if _megaphone_input != null else ""
+			res = SaveManager.buy_soi_megaphone(msg)
+			if bool(res.get("ok", false)) and _megaphone_input != null:
+				_megaphone_input.text = ""
+		"secret_fortune_slip":
+			res = SaveManager.buy_secret_fortune_hint()
+		_:
+			res = {"ok": false, "reason": "unknown_utility"}
+
+	if bool(res.get("ok", false)):
+		var hint_extra: String = (" — คำใบ้: %s" % str(res.get("hint", ""))) if res.has("hint") else ""
+		status_label.text = "✅ ซื้อและใช้งานสำเร็จ!%s" % hint_extra
+		refresh_all()
+	else:
+		var reason: String = str(res.get("reason", "error"))
+		if reason == "not_enough_gems" or reason == "insufficient_gems":
+			status_label.text = "💎 Gems ไม่พอ! กดเติมแพ็ก Gems ด้านบนได้เลย"
+		else:
+			status_label.text = "⚠️ ไม่สามารถซื้อได้ (%s)" % reason
+	return res
+
+
+func get_last_receipt() -> Dictionary:
+	return _last_receipt.duplicate(true)
+
+
+func _on_currency_changed(_cash: int, _gems: int) -> void:
+	_refresh_wallet()
+
+
+func _on_shop_purchase_completed(_receipt: Dictionary) -> void:
+	refresh_all()
+
+
+func _on_close_pressed() -> void:
+	modal_closed.emit()
+	queue_free()

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#8b1e24">
+	<title>$GODOT_PROJECT_NAME</title>
+	<script src="https://telegram.org/js/telegram-web-app.js"></script>
+	$GODOT_HEAD_INCLUDE
+	<style>
+		:root {
+			--crimson: #8b1e24;
+			--crimson-dark: #581115;
+			--gold: #d97706;
+			--gold-bright: #fbbf24;
+			--cream: #faf6ef;
+		}
+		* {
+			box-sizing: border-box;
+			-webkit-tap-highlight-color: transparent;
+		}
+		html, body {
+			margin: 0;
+			padding: 0;
+			width: 100%;
+			height: 100%;
+			overflow: hidden;
+			background-color: var(--crimson-dark);
+			color: var(--cream);
+			font-family: "Noto Sans Thai", "Sarabun", system-ui, -apple-system, sans-serif;
+			touch-action: none;
+		}
+		#canvas {
+			display: block;
+			width: 100%;
+			height: 100%;
+			margin: 0 auto;
+			outline: none;
+		}
+		#loader-overlay {
+			position: fixed;
+			inset: 0;
+			z-index: 9999;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			padding: 24px;
+			background:
+				radial-gradient(circle at 50% 25%, rgba(251, 191, 36, 0.22), transparent 55%),
+				linear-gradient(180deg, #8b1e24 0%, #581115 62%, #2a0a0c 100%);
+			transition: opacity 0.35s ease, visibility 0.35s ease;
+		}
+		#loader-overlay.hidden {
+			opacity: 0;
+			visibility: hidden;
+			pointer-events: none;
+		}
+		.retro-card {
+			width: 100%;
+			max-width: 360px;
+			padding: 26px 22px;
+			border-radius: 14px;
+			background: rgba(31, 14, 15, 0.78);
+			border: 3px solid var(--gold-bright);
+			box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(250, 246, 239, 0.12);
+			text-align: center;
+		}
+		.badge-2499 {
+			display: inline-block;
+			padding: 4px 12px;
+			margin-bottom: 10px;
+			border-radius: 999px;
+			background: var(--gold);
+			color: var(--cream);
+			font-size: 12px;
+			font-weight: 700;
+			letter-spacing: 0.08em;
+		}
+		.game-title {
+			margin: 0 0 6px;
+			font-size: 26px;
+			font-weight: 800;
+			color: var(--gold-bright);
+			text-shadow: 0 2px 0 #3b0a0d;
+		}
+		.game-sub {
+			margin: 0 0 20px;
+			font-size: 13px;
+			color: #f3ead8;
+			opacity: 0.92;
+		}
+		.progress-track {
+			width: 100%;
+			height: 14px;
+			border-radius: 999px;
+			background: rgba(250, 246, 239, 0.14);
+			border: 1.5px solid var(--gold-bright);
+			overflow: hidden;
+			margin-bottom: 10px;
+		}
+		.progress-fill {
+			width: 8%;
+			height: 100%;
+			border-radius: 999px;
+			background: linear-gradient(90deg, #b45309 0%, #fbbf24 55%, #fde68a 100%);
+			transition: width 0.18s ease-out;
+		}
+		#status-text {
+			font-size: 13px;
+			color: var(--cream);
+			min-height: 20px;
+		}
+		#error-box {
+			display: none;
+			margin-top: 14px;
+			padding: 10px 12px;
+			border-radius: 8px;
+			background: rgba(185, 28, 28, 0.35);
+			border: 1px solid #fca5a5;
+			color: #fee2e2;
+			font-size: 12px;
+			text-align: left;
+			word-break: break-word;
+		}
+	</style>
+</head>
+<body>
+	<canvas id="canvas">เบราว์เซอร์ของคุณไม่รองรับ HTML5 Canvas</canvas>
+
+	<div id="loader-overlay" role="status" aria-live="polite">
+		<div class="retro-card">
+			<div class="badge-2499">พ.ศ. 2499 • TELEGRAM MINI APP</div>
+			<h1 class="game-title">2499 อันธพาลครองเมือง</h1>
+			<p class="game-sub">พระนครกำลังเดือด • เตรียมเดินซอยคุมถิ่น</p>
+			<div class="progress-track">
+				<div id="progress-fill" class="progress-fill"></div>
+			</div>
+			<div id="status-text">กำลังเปิดซอย 2499...</div>
+			<div id="error-box"></div>
+		</div>
+	</div>
+
+	<script src="$GODOT_URL"></script>
+	<script>
+		(function () {
+			try {
+				if (window.Telegram && window.Telegram.WebApp) {
+					window.Telegram.WebApp.ready();
+					window.Telegram.WebApp.expand();
+					if (typeof window.Telegram.WebApp.setHeaderColor === 'function') {
+						window.Telegram.WebApp.setHeaderColor('#8b1e24');
+					}
+					if (typeof window.Telegram.WebApp.setBackgroundColor === 'function') {
+						window.Telegram.WebApp.setBackgroundColor('#581115');
+					}
+				}
+			} catch (e) {}
+
+			const GODOT_CONFIG = $GODOT_CONFIG;
+			const engine = new Engine(GODOT_CONFIG);
+
+			const overlay = document.getElementById('loader-overlay');
+			const progressFill = document.getElementById('progress-fill');
+			const statusText = document.getElementById('status-text');
+			const errorBox = document.getElementById('error-box');
+
+			function setStatus(msg) {
+				if (statusText) statusText.textContent = msg;
+			}
+
+			function showError(err) {
+				const msg = (err && err.message) ? err.message : String(err);
+				setStatus('เปิดซอยไม่สำเร็จ กรุณารีเฟรชหน้าจอ');
+				if (errorBox) {
+					errorBox.style.display = 'block';
+					errorBox.textContent = msg;
+				}
+			}
+
+			engine.startGame({
+				onProgress: function (current, total) {
+					if (total > 0) {
+						const pct = Math.max(8, Math.min(100, Math.round((current / total) * 100)));
+						progressFill.style.width = pct + '%';
+						setStatus('กำลังโหลดซอย 2499... ' + pct + '%');
+					} else {
+						setStatus('กำลังเตรียมตัวละครและแผนที่ซอย...');
+					}
+				}
+			}).then(function () {
+				progressFill.style.width = '100%';
+				setStatus('พร้อมลุยซอยแล้ว!');
+				setTimeout(function () {
+					if (overlay) overlay.classList.add('hidden');
+				}, 180);
+			}).catch(showError);
+		})();
+	</script>
+</body>
+</html>

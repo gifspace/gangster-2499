@@ -1,0 +1,9 @@
+server/node_modules/
+server/dist/
+.godot/
+.godot_mcp/
+dev/testproj/
+dev/.logs/
+
+# Asset Store zip (dev/pack_addon.sh)
+/dist/

@@ -1,0 +1,486 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/social_chat/social_chat_tab.gd" id="1_social"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/kunio_avatar.tscn" id="2_kunio"]
+
+[node name="SocialChatTab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_social")
+
+[node name="MainVBox" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderCard" type="PanelContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HeaderMargin" type="MarginContainer" parent="MainVBox/HeaderCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="HeaderVBox" type="VBoxContainer" parent="MainVBox/HeaderCard/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderTopRow" type="HBoxContainer" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleBox" type="VBoxContainer" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="HeaderTitleLabel" type="Label" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow/TitleBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "💬 แชตซอย 100 คน • ประกาศสด Auto-Log"
+
+[node name="HeaderSubLabel" type="Label" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow/TitleBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ซอย 1 • 100/100 คน • ไม่ใช้ AI (ผู้เล่นจริง + Auto-Log สด)"
+
+[node name="BtnApiMode" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "API: MOCK"
+
+[node name="SubTabRow" type="HBoxContainer" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnSubChat" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "แชตกลาง"
+
+[node name="BtnSubRevenge" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "บัญชีแค้น & ค่าหัว"
+
+[node name="BtnSubBidding" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "ตลาดประมูลซื้อตัว"
+
+[node name="ToastLabel" type="Label" parent="MainVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ChatPanel" type="VBoxContainer" parent="MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="ChatScroll" type="ScrollContainer" parent="MainVBox/ChatPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ChatFeedList" type="VBoxContainer" parent="MainVBox/ChatPanel/ChatScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ChatInputBar" type="PanelContainer" parent="MainVBox/ChatPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="InputMargin" type="MarginContainer" parent="MainVBox/ChatPanel/ChatInputBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="InputRow" type="HBoxContainer" parent="MainVBox/ChatPanel/ChatInputBar/InputMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ChatInput" type="LineEdit" parent="MainVBox/ChatPanel/ChatInputBar/InputMargin/InputRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "พิมพ์คุยกับเพื่อนร่วมซอย 100 คน..."
+
+[node name="BtnSendChat" type="Button" parent="MainVBox/ChatPanel/ChatInputBar/InputMargin/InputRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(84, 36)
+layout_mode = 2
+text = "ส่ง"
+
+[node name="RevengeBountyPanel" type="ScrollContainer" parent="MainVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="RevengeVBox" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="RichBountyCard" type="PanelContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RichMargin" type="MarginContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RichBountyCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="RichVBox" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RichBountyCard/RichMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RichTitleLabel" type="Label" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RichBountyCard/RichMargin/RichVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "💰 Top 3 ค่าหัวคนรวย (พกเงินสดยังไม่ฝากเซฟ)"
+
+[node name="RichBountyList" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RichBountyCard/RichMargin/RichVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RevengeCard" type="PanelContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RevMargin" type="MarginContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RevengeCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="RevVBox" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RevengeCard/RevMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RevTitleLabel" type="Label" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RevengeCard/RevMargin/RevVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "⚔️ บัญชีแค้น (เอาคืนได้บัฟโจมตี +15%)"
+
+[node name="RevengeList" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RevengeCard/RevMargin/RevVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BiddingPanel" type="ScrollContainer" parent="MainVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="BiddingVBox" type="VBoxContainer" parent="MainVBox/BiddingPanel"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="TopValueBanner" type="PanelContainer" parent="MainVBox/BiddingPanel/BiddingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TopValMargin" type="MarginContainer" parent="MainVBox/BiddingPanel/BiddingVBox/TopValueBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="TopValVBox" type="VBoxContainer" parent="MainVBox/BiddingPanel/BiddingVBox/TopValueBanner/TopValMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopValueTitle" type="Label" parent="MainVBox/BiddingPanel/BiddingVBox/TopValueBanner/TopValMargin/TopValVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "👑 เครดิตค่าตัวแพงสุดประจำซอย"
+
+[node name="TopValueDetail" type="Label" parent="MainVBox/BiddingPanel/BiddingVBox/TopValueBanner/TopValMargin/TopValVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ยังไม่มีรายการประมูล"
+autowrap_mode = 3
+
+[node name="BtnOpenNewBid" type="Button" parent="MainVBox/BiddingPanel/BiddingVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "💰 ยื่นประมูลซื้อตัวข้ามซอยใหม่ (นับถอยหลัง 60 นาที)"
+
+[node name="BiddingList" type="VBoxContainer" parent="MainVBox/BiddingPanel/BiddingVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BiddingOfferOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.07, 0.76)
+
+[node name="BidCenter" type="CenterContainer" parent="BiddingOfferOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BidModalPanel" type="PanelContainer" parent="BiddingOfferOverlay/BidCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(450, 0)
+layout_mode = 2
+
+[node name="BidMargin" type="MarginContainer" parent="BiddingOfferOverlay/BidCenter/BidModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="BidVBox" type="VBoxContainer" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="BidModalTitle" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "💰 ยื่นบิดดิ้งซื้อตัวข้ามซอย"
+
+[node name="BidTargetInfoLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "เป้าหมาย: -"
+autowrap_mode = 3
+
+[node name="CashRow" type="HBoxContainer" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CashOfferLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/CashRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "เงินสดเสนอซื้อ (Cash):"
+
+[node name="SpinOfferCash" type="SpinBox" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/CashRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 5000000.0
+step = 500.0
+value = 5000.0
+
+[node name="GemsRow" type="HBoxContainer" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="GemsOfferLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/GemsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+text = "เพชรเสนอซื้อ (Gems):"
+
+[node name="SpinOfferGems" type="SpinBox" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/GemsRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+min_value = 0.0
+max_value = 50000.0
+step = 5.0
+value = 25.0
+
+[node name="BidSummaryLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "มูลค่าประเมินรวม: 10,000 • นับถอยหลัง 60 นาทีให้ซอยเดิมสู้ราคา"
+autowrap_mode = 3
+
+[node name="BidErrorLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+autowrap_mode = 3
+
+[node name="BidButtonsRow" type="HBoxContainer" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnCancelBid" type="Button" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/BidButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ยกเลิก"
+
+[node name="BtnConfirmBid" type="Button" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox/BidButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "✅ ยื่นประมูลซื้อตัวเลย!"
+
+[node name="ProfileOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.05, 0.07, 0.76)
+
+[node name="ProfileCenter" type="CenterContainer" parent="ProfileOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ProfileModalPanel" type="PanelContainer" parent="ProfileOverlay/ProfileCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="ProfileMargin" type="MarginContainer" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="ProfileVBox" type="VBoxContainer" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ProfileTitleLabel" type="Label" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "โปรไฟล์นักเลง"
+
+[node name="ProfileStage" type="Panel" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 170)
+layout_mode = 2
+
+[node name="ProfileAvatarAnchor" type="Control" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileStage"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ProfileAvatar" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileStage/ProfileAvatarAnchor" instance=ExtResource("2_kunio")]
+unique_name_in_owner = true
+position = Vector2(0, 26)
+scale = Vector2(1.05, 1.05)
+
+[node name="ProfileInfoLabel" type="Label" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+autowrap_mode = 3
+
+[node name="ProfileModRow" type="HBoxContainer" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnReportFace" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileModRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "🚩 Report รูปหน้า"
+
+[node name="BtnAdminHideFace" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileModRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "🛡️ ซ่อนหน้าจริง"
+
+[node name="ProfileBottomRow" type="HBoxContainer" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnProfileBid" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileBottomRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "💰 ขอซื้อตัวเลย!"
+
+[node name="BtnCloseProfile" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileBottomRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ปิด"

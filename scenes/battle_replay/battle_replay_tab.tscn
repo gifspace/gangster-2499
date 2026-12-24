@@ -1,0 +1,427 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/battle_replay/battle_replay_tab.gd" id="1_battle_tab"]
+
+[node name="BattleReplayTab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_battle_tab")
+
+[node name="PrepScroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="PrepVBox" type="VBoxContainer" parent="PrepScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="HeaderCard" type="PanelContainer" parent="PrepScroll/PrepVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HeaderMargin" type="MarginContainer" parent="PrepScroll/PrepVBox/HeaderCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="HeaderVBox" type="VBoxContainer" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "⚔️ ศึกยกพวกตี 2499 (5v5 Auto-Battle)"
+
+[node name="StatusLabel" type="Label" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "กำลังโหลดข้อมูลซอย..."
+autowrap_mode = 3
+
+[node name="ActionRow" type="HBoxContainer" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnStartBrawl" type="Button" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "⚔️ ยกพวกตี! (ใช้ 1 แต้มตี)"
+
+[node name="BtnWatchLastReplay" type="Button" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 44)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "🎬 ดูรีเพลย์ล่าสุด"
+
+[node name="SoiRankCard" type="PanelContainer" parent="PrepScroll/PrepVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RankMargin" type="MarginContainer" parent="PrepScroll/PrepVBox/SoiRankCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="RankVBox" type="VBoxContainer" parent="PrepScroll/PrepVBox/SoiRankCard/RankMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SoiRankTitle" type="Label" parent="PrepScroll/PrepVBox/SoiRankCard/RankMargin/RankVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "👑 อันดับในซอย (ชิงหัวโจกซอย)"
+
+[node name="SoiRankList" type="VBoxContainer" parent="PrepScroll/PrepVBox/SoiRankCard/RankMargin/RankVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnChallengeBoss" type="Button" parent="PrepScroll/PrepVBox/SoiRankCard/RankMargin/RankVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "👑 ท้าชิงหัวโจกซอย! (ใช้ 1 แต้มตี)"
+
+[node name="RivalSoisCard" type="PanelContainer" parent="PrepScroll/PrepVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RivalMargin" type="MarginContainer" parent="PrepScroll/PrepVBox/RivalSoisCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="RivalVBox" type="VBoxContainer" parent="PrepScroll/PrepVBox/RivalSoisCard/RivalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RivalSoisTitle" type="Label" parent="PrepScroll/PrepVBox/RivalSoisCard/RivalMargin/RivalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "🏴 ซอยคู่แข่งในจังหวัด (เลือกเป้าหมายยกพวกตี)"
+
+[node name="RivalSoisList" type="VBoxContainer" parent="PrepScroll/PrepVBox/RivalSoisCard/RivalMargin/RivalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ReplayRoot" type="VBoxContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 8
+
+[node name="BattleHudPanel" type="PanelContainer" parent="ReplayRoot"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HudMargin" type="MarginContainer" parent="ReplayRoot/BattleHudPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="HudVBox" type="VBoxContainer" parent="ReplayRoot/BattleHudPanel/HudMargin"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="HudTopRow" type="HBoxContainer" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox"]
+layout_mode = 2
+
+[node name="TeamALabel" type="Label" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HudTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "ซอย 1"
+
+[node name="ClockLabel" type="Label" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HudTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "0.0 / 12.0 วิ"
+horizontal_alignment = 1
+
+[node name="TeamBLabel" type="Label" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HudTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "ซอยคู่แข่ง"
+horizontal_alignment = 2
+
+[node name="HpRow" type="HBoxContainer" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TeamAHpBar" type="ProgressBar" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+show_percentage = false
+
+[node name="BtnSkipReplay" type="Button" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ข้าม ⏭"
+
+[node name="TeamBHpBar" type="ProgressBar" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HpRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+size_flags_horizontal = 3
+value = 100.0
+show_percentage = false
+
+[node name="ArenaStage" type="Panel" parent="ReplayRoot"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 340)
+layout_mode = 2
+size_flags_vertical = 3
+clip_contents = true
+
+[node name="CameraRig" type="Node2D" parent="ReplayRoot/ArenaStage"]
+unique_name_in_owner = true
+position = Vector2(252, 170)
+
+[node name="StreetBackdrop" type="Node2D" parent="ReplayRoot/ArenaStage/CameraRig"]
+unique_name_in_owner = true
+
+[node name="FightersLayer" type="Node2D" parent="ReplayRoot/ArenaStage/CameraRig"]
+unique_name_in_owner = true
+
+[node name="EffectsLayer" type="Node2D" parent="ReplayRoot/ArenaStage/CameraRig"]
+unique_name_in_owner = true
+
+[node name="SpotlightOverlay" type="ColorRect" parent="ReplayRoot/ArenaStage"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.96, 0.62, 0.04, 0.65)
+
+[node name="SpotlightCenter" type="CenterContainer" parent="ReplayRoot/ArenaStage/SpotlightOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SpotlightCard" type="PanelContainer" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="SpotMargin" type="MarginContainer" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 10
+
+[node name="SpotVBox" type="VBoxContainer" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SpotlightRarityLabel" type="Label" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "✦ MYTHIC ตำนานลับ ✦"
+horizontal_alignment = 1
+
+[node name="SpotlightAvatarStage" type="Control" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox"]
+custom_minimum_size = Vector2(0, 120)
+layout_mode = 2
+
+[node name="SpotlightAvatarAnchor" type="Control" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox/SpotlightAvatarStage"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SpotlightItemLabel" type="Label" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "[ปืนฉีดน้ำทองคำรุ่นปู่พระนคร]"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SpotlightQuoteLabel" type="Label" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "พี่เสือ ชัก [ปืนฉีดน้ำทองคำ - ตำนานลับ] ฟาดทั้งซอย!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="TickerPanel" type="PanelContainer" parent="ReplayRoot"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="TickerMargin" type="MarginContainer" parent="ReplayRoot/TickerPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="TickerLabel" type="Label" parent="ReplayRoot/TickerPanel/TickerMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "กำลังเริ่มการปะทะ..."
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ReactionBar" type="HBoxContainer" parent="ReplayRoot"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ReactionToastLabel" type="Label" parent="ReplayRoot"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="SummaryOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+
+[node name="SummaryCenter" type="CenterContainer" parent="SummaryOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SummaryCard" type="PanelContainer" parent="SummaryOverlay/SummaryCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(440, 0)
+layout_mode = 2
+
+[node name="SummaryMargin" type="MarginContainer" parent="SummaryOverlay/SummaryCenter/SummaryCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="SummaryVBox" type="VBoxContainer" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SummaryTitleLabel" type="Label" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "🏆 ชัยชนะ!"
+horizontal_alignment = 1
+
+[node name="SummaryBodyLabel" type="Label" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "สรุปผลการปะทะ"
+autowrap_mode = 3
+
+[node name="ShareFeedbackLabel" type="Label" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnShareTelegram" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "📤 แชร์ลง Telegram"
+
+[node name="BtnBidMvp" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "💰 ขอซื้อตัว MVP เลย!"
+
+[node name="SummaryFooterRow" type="HBoxContainer" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnReplayAgain" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox/SummaryFooterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "🔁 ดูซ้ำ"
+
+[node name="BtnBackToPrep" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox/SummaryFooterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "← กลับหน้าเตรียมศึก"

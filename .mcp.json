@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "godot": {
+      "command": "node",
+      "args": [
+        "C:\\Work\\12-gemini\\Game\\tools\\godot-mcp\\server\\dist\\index.js"
+      ],
+      "env": {
+        "GODOT_MCP_LITE": "1"
+      }
+    }
+  }
+}

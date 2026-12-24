@@ -1,0 +1,392 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/avatar/character_tab.gd" id="1_char_tab"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/kunio_avatar.tscn" id="2_kunio"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/skill_draft_panel.tscn" id="3_skill_draft"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/face_crop_modal.tscn" id="4_face_crop"]
+
+[node name="CharacterTab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_char_tab")
+
+[node name="MainScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="ContentVBox" type="VBoxContainer" parent="MainScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="AvatarCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="AvatarMargin" type="MarginContainer" parent="MainScroll/ContentVBox/AvatarCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="AvatarVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AvatarHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+layout_mode = 2
+
+[node name="AvatarTitleLabel" type="Label" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AvatarHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "ตัวละครอันธพาล 2499"
+
+[node name="AvatarTierLabel" type="Label" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AvatarHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Tier 1: เด็กเดินซอย"
+horizontal_alignment = 2
+
+[node name="AvatarStage" type="Panel" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 215)
+layout_mode = 2
+clip_contents = true
+
+[node name="AvatarAnchor" type="Control" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AvatarStage"]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="KunioAvatar" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AvatarStage/AvatarAnchor" instance=ExtResource("2_kunio")]
+unique_name_in_owner = true
+position = Vector2(0, 22)
+scale = Vector2(1.2, 1.2)
+
+[node name="AnimRow" type="HBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnAnimIdle" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AnimRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "หายใจ"
+
+[node name="BtnAnimWalk" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AnimRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "เดินโยก"
+
+[node name="BtnAnimShock" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AnimRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "ตกใจ"
+
+[node name="BtnAnimWeapon" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/AnimRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "ชูอาวุธ"
+
+[node name="CustomFaceRow" type="HBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnCustomFace" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/CustomFaceRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "🪪 บัตรสลักหน้าเจ้าพ่อ (อัปโหลดหน้าจริง)"
+
+[node name="BtnToggleHideFace" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/CustomFaceRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "หน้าการ์ตูนเดิม"
+
+[node name="StatsGrid" type="GridContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 6
+columns = 3
+
+[node name="DerivedStatsLabel" type="Label" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ITEM_DROP_RATE: 1.00% (1%–10%) | คูลดาวน์ขโมย: 60.0 วิ"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="EvolutionCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EvoMargin" type="MarginContainer" parent="MainScroll/ContentVBox/EvolutionCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="EvoVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/EvolutionCard/EvoMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="EvoTitleLabel" type="Label" parent="MainScroll/ContentVBox/EvolutionCard/EvoMargin/EvoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "ระบบอัปเกรด 4 ขั้น (Evolution)"
+
+[node name="EvoDetailLabel" type="Label" parent="MainScroll/ContentVBox/EvolutionCard/EvoMargin/EvoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "เงื่อนไขเลื่อนขั้น"
+autowrap_mode = 3
+
+[node name="BtnEvolve" type="Button" parent="MainScroll/ContentVBox/EvolutionCard/EvoMargin/EvoVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "เลื่อนขั้น"
+
+[node name="SkillsCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SkillsMargin" type="MarginContainer" parent="MainScroll/ContentVBox/SkillsCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="SkillsVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/SkillsCard/SkillsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SkillsTitleLabel" type="Label" parent="MainScroll/ContentVBox/SkillsCard/SkillsMargin/SkillsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "สกิลติดตัว (15 สกิล) & คอมโบ (6 ชุด)"
+
+[node name="SkillsSummaryBox" type="VBoxContainer" parent="MainScroll/ContentVBox/SkillsCard/SkillsMargin/SkillsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="CombosSummaryBox" type="VBoxContainer" parent="MainScroll/ContentVBox/SkillsCard/SkillsMargin/SkillsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnOpenSkillDraft" type="Button" parent="MainScroll/ContentVBox/SkillsCard/SkillsMargin/SkillsVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "เลือก / รีโรลสกิล (3 ใบเลือก 1)"
+
+[node name="InspectionCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="InspMargin" type="MarginContainer" parent="MainScroll/ContentVBox/InspectionCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="InspVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/InspectionCard/InspMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InspHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox"]
+layout_mode = 2
+
+[node name="InspTitleLabel" type="Label" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox/InspHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "สุ่มตรวจร่างกาย (Inspection Roll)"
+
+[node name="PityLabel" type="Label" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox/InspHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Pity: 0/20 (A+) | 0/50 (S+)"
+horizontal_alignment = 2
+
+[node name="BodyPartsList" type="VBoxContainer" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RollStatusLabel" type="Label" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ล็อค 0 ช่อง — ใช้ 20 Gems ต่อการสุ่ม 1 ครั้ง"
+autowrap_mode = 3
+
+[node name="BtnRollParts" type="Button" parent="MainScroll/ContentVBox/InspectionCard/InspMargin/InspVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "สุ่มตรวจร่างกาย (ใช้ 20 Gems)"
+
+[node name="EquipmentCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EquipMargin" type="MarginContainer" parent="MainScroll/ContentVBox/EquipmentCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="EquipVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EquipTitleLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "ช่องอุปกรณ์สวมใส่ 3 ช่อง & คลังไอเทม"
+
+[node name="EquipSlotsList" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="InventoryTitleLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "คลังไอเทม (0 ชิ้น)"
+
+[node name="InventoryList" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BossCardOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="ModalCenter" type="CenterContainer" parent="BossCardOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="BossCardModal" type="PanelContainer" parent="BossCardOverlay/ModalCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="ModalMargin" type="MarginContainer" parent="BossCardOverlay/ModalCenter/BossCardModal"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="ModalVBox" type="VBoxContainer" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ModalTitleLabel" type="Label" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "บัตรเจ้าพ่อระดับตำนาน (Paid Only)"
+horizontal_alignment = 1
+
+[node name="ModalBodyLabel" type="Label" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ปลดล็อก Tier 4: เจ้าพ่อระดับตำนาน\n• ออร่าสีทอง + ลูกสมุนบอดี้การ์ดซ้ายขวา\n• คูลดาวน์ขโมยเหลือ 15 วินาที\n• เรตดรอปไอเทมพื้นฐาน 10%\n• สิทธิ์ประกาศระดับจังหวัดและศึกชิงประเทศ\n\n(โหมดจำลองการซื้อสำหรับทดสอบ Day 2)"
+autowrap_mode = 3
+
+[node name="ModalButtons" type="HBoxContainer" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnCancelBossCard" type="Button" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox/ModalButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ยกเลิก"
+
+[node name="BtnConfirmBossCard" type="Button" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox/ModalButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ยืนยันซื้อบัตรเจ้าพ่อ"
+
+[node name="SkillDraftPanel" parent="." instance=ExtResource("3_skill_draft")]
+unique_name_in_owner = true
+layout_mode = 1
+
+[node name="FaceCropModal" parent="." instance=ExtResource("4_face_crop")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1

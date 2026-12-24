@@ -1,0 +1,404 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/soi_patrol/soi_patrol_tab.gd" id="1_patrol"]
+[ext_resource type="PackedScene" path="res://scenes/avatar/kunio_avatar.tscn" id="2_kunio"]
+
+[node name="SoiPatrolTab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("1_patrol")
+
+[node name="MainScroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="ContentVBox" type="VBoxContainer" parent="MainScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="HotTimeBanner" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HotTimeMargin" type="MarginContainer" parent="MainScroll/ContentVBox/HotTimeBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="HotTimeHBox" type="HBoxContainer" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HotTimeTextVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="HotTimeTitleLabel" type="Label" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Flash Hot-Time: รอเหตุการณ์พิเศษ"
+text_overrun_behavior = 3
+
+[node name="HotTimeDescLabel" type="Label" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "เหตุการณ์พิเศษ 15 นาที (ไฟดับหน้าซอย / สายตรวจพักเที่ยง / รถขายของหลุดโค้ง)"
+autowrap_mode = 3
+
+[node name="BtnDebugHotTime" type="Button" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 34)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "สลับ Hot-Time"
+
+[node name="PatrolStagePanel" type="Panel" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(0, 290)
+layout_mode = 2
+
+[node name="StreetWorld" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel"]
+unique_name_in_owner = true
+
+[node name="LayerSky" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+unique_name_in_owner = true
+
+[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerSky"]
+
+[node name="LayerShophouses" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+unique_name_in_owner = true
+
+[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerShophouses"]
+
+[node name="LayerCoffeeShop" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+unique_name_in_owner = true
+
+[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerCoffeeShop"]
+
+[node name="LayerRoad" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+unique_name_in_owner = true
+
+[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerRoad"]
+
+[node name="CharactersLayer" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+unique_name_in_owner = true
+
+[node name="PlayerAvatar" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer" instance=ExtResource("2_kunio")]
+unique_name_in_owner = true
+position = Vector2(115, 224)
+scale = Vector2(0.76, 0.76)
+
+[node name="PasserbyRoot" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer"]
+unique_name_in_owner = true
+
+[node name="StageOverlay" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="ActiveBadgePanel" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 10.0
+offset_top = 8.0
+offset_right = 132.0
+offset_bottom = 34.0
+mouse_filter = 2
+
+[node name="ActiveBadgeLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/ActiveBadgePanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Active x1.5"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="SoiCountBadge" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -148.0
+offset_top = 8.0
+offset_right = -10.0
+offset_bottom = 34.0
+grow_horizontal = 0
+mouse_filter = 2
+
+[node name="SoiCountLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/SoiCountBadge"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ซอย 1 • 100 คน"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="PasserbyInfoPanel" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 260.0
+offset_top = 122.0
+offset_right = 440.0
+offset_bottom = 160.0
+mouse_filter = 2
+
+[node name="PasserbyInfoLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/PasserbyInfoPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "กุ๊ยท้ายซอย"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="StealPopupButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(118, 34)
+layout_mode = 0
+offset_left = 280.0
+offset_top = 80.0
+offset_right = 398.0
+offset_bottom = 114.0
+theme_override_font_sizes/font_size = 13
+text = "[ล้วง/ขโมย!]"
+
+[node name="ActiveEventButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(220, 40)
+layout_mode = 0
+offset_left = 148.0
+offset_top = 42.0
+offset_right = 368.0
+offset_bottom = 82.0
+theme_override_font_sizes/font_size = 13
+text = "รถโอเลี้ยงตกหล่น! กดเก็บด่วน!"
+
+[node name="CounterAlertBanner" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = -42.0
+offset_right = -8.0
+offset_bottom = -6.0
+grow_horizontal = 2
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="CounterAlertLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/CounterAlertBanner"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "จับคาหนังคาเขา!"
+horizontal_alignment = 1
+vertical_alignment = 1
+text_overrun_behavior = 3
+
+[node name="FloatingTextLayer" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="StealControlCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="StealControlMargin" type="MarginContainer" parent="MainScroll/ContentVBox/StealControlCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="StealControlVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="CooldownRow" type="HBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CooldownStatusLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "คูลดาวน์ขโมย: พร้อมล้วง! (60.0s)"
+
+[node name="StaminaStatusLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "แต้มล้วง: 3/3"
+horizontal_alignment = 2
+
+[node name="CooldownBar" type="ProgressBar" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+max_value = 60.0
+value = 60.0
+show_percentage = false
+
+[node name="StealOddsLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "โอกาสขโมยสำเร็จ ~56% | เรตดรอปไอเทม 1.0% (ล็อก 1%–10%)"
+autowrap_mode = 3
+
+[node name="StealActionsRow" type="HBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnOliang" type="Button" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "โอเลี้ยงชูกำลัง (15 Gems) รีเซ็ต CD + เติมแต้ม"
+
+[node name="BtnTestPopup" type="Button" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(118, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "เทสป็อปอัปเงิน"
+
+[node name="SoiStatusCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SoiStatusMargin" type="MarginContainer" parent="MainScroll/ContentVBox/SoiStatusCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="SoiStatusVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SoiPoolHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SoiPoolSummaryLabel" type="Label" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "Async Soi Pool: 100 คน"
+
+[node name="BtnSimCounterAlert" type="Button" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(138, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "จำลองจับคาหนังคาเขา"
+
+[node name="PendingCounterList" type="VBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="RecentLogLabel" type="Label" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "กำลังเดินลาดตระเวนในซอย 2499..."
+autowrap_mode = 3
+
+[node name="CelebrationOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.0666667, 0.0941176, 0.152941, 0.78)
+
+[node name="CelebrationCenter" type="CenterContainer" parent="CelebrationOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CelebrationModal" type="PanelContainer" parent="CelebrationOverlay/CelebrationCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="ModalMargin" type="MarginContainer" parent="CelebrationOverlay/CelebrationCenter/CelebrationModal"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="ModalVBox" type="VBoxContainer" parent="CelebrationOverlay/CelebrationCenter/CelebrationModal/ModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="CelebrationTitleLabel" type="Label" parent="CelebrationOverlay/CelebrationCenter/CelebrationModal/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "ของแรร์แตกกลางซอย!"
+horizontal_alignment = 1
+
+[node name="CelebrationBodyLabel" type="Label" parent="CelebrationOverlay/CelebrationCenter/CelebrationModal/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "รายละเอียดไอเทม"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnCloseCelebration" type="Button" parent="CelebrationOverlay/CelebrationCenter/CelebrationModal/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "เก็บเข้าคลัง!"

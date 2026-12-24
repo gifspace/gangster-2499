@@ -1,0 +1,289 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/activities/activities_tab.gd" id="1_tab"]
+
+[node name="ActivitiesTab" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_tab")
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="ContentMargin" type="MarginContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 12
+
+[node name="MainVBox" type="VBoxContainer" parent="Scroll/ContentMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="FreeEnvelopeCard" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="EnvMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="EnvHBox" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EnvInfo" type="VBoxContainer" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="EnvTitleRow" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox/EnvInfo"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EnvelopeTitleLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox/EnvInfo/EnvTitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "✉️ ซองขาวฟรีทุก 4 ชม."
+
+[node name="EnvelopeReadyBadge" type="Label" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox/EnvInfo/EnvTitleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "● พร้อมรับ!"
+
+[node name="EnvelopeStatusLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox/EnvInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ซองขาวฟรีพร้อมเปิด! รับ Cash + Gems"
+autowrap_mode = 3
+
+[node name="BtnClaimEnvelope" type="Button" parent="Scroll/ContentMargin/MainVBox/FreeEnvelopeCard/EnvMargin/EnvHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(124, 42)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 13
+text = "[เปิดซองขาวฟรี!]"
+
+[node name="RollCallCard" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RollMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/RollCallCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="RollHBox" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/RollCallCard/RollMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="RollInfo" type="VBoxContainer" parent="Scroll/ContentMargin/MainVBox/RollCallCard/RollMargin/RollHBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="RollCallTitleLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/RollCallCard/RollMargin/RollHBox/RollInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "📣 เช็กชื่อรวมพลหน้าซอย"
+
+[node name="RollCallStatusLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/RollCallCard/RollMargin/RollHBox/RollInfo"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เช็กชื่อประจำวัน รับ Cash + 10 Gems"
+autowrap_mode = 3
+
+[node name="BtnRollCall" type="Button" parent="Scroll/ContentMargin/MainVBox/RollCallCard/RollMargin/RollHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(124, 42)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 13
+text = "[ลงชื่อคุมซอย]"
+
+[node name="OccupationCard" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="OccMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="OccVBox" type="VBoxContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="OccTopRow" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox"]
+layout_mode = 2
+
+[node name="OccHeaderLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/OccTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "💼 อาชีพประจำซอย & อาชีพลับ"
+
+[node name="OccSecretCountLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/OccTopRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "อาชีพลับเข้าถังสุ่ม: 0/6"
+
+[node name="OccNameLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "อาชีพปัจจุบัน: ยังไม่มีอาชีพ"
+autowrap_mode = 3
+
+[node name="OccBuffLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ผลบัฟ: -"
+autowrap_mode = 3
+
+[node name="OccButtonsRow" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnRerollOcc" type="Button" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/OccButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "รีโรลอาชีพ (30 Gems)"
+
+[node name="BtnFortuneSlip" type="Button" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/OccButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "ใบดูดวงลับ (15 Gems)"
+
+[node name="FortuneHintPanel" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="FortuneMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/FortuneHintPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+
+[node name="FortuneHintLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/OccupationCard/OccMargin/OccVBox/FortuneHintPanel/FortuneMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "🔮 ซื้อ \"ใบดูดวงลับ\" เพื่อแอบส่องสถิติที่ใกล้ปลดล็อกอาชีพลับที่สุด!"
+autowrap_mode = 3
+
+[node name="WaveControlCard" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="WaveMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/WaveControlCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="WaveVBox" type="VBoxContainer" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="WaveHeaderLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "กิจกรรมประจำซอย — เปิด Wave 1 (4 / 10 กิจกรรม)"
+
+[node name="WaveBtnRow" type="HBoxContainer" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnWave1" type="Button" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox/WaveBtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "W1 (4)"
+
+[node name="BtnWave2" type="Button" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox/WaveBtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "W1-2 (7)"
+
+[node name="BtnWave3" type="Button" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox/WaveBtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "W1-3 (10)"
+
+[node name="BtnResetCd" type="Button" parent="Scroll/ContentMargin/MainVBox/WaveControlCard/WaveMargin/WaveVBox/WaveBtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "รีเซ็ต CD"
+
+[node name="ResultBannerCard" type="PanelContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="BannerMargin" type="MarginContainer" parent="Scroll/ContentMargin/MainVBox/ResultBannerCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="ResultBannerLabel" type="Label" parent="Scroll/ContentMargin/MainVBox/ResultBannerCard/BannerMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "เลือกทำกิจกรรมด้านล่างเพื่อสะสมเงิน EXP และปลดล็อกอาชีพลับ!"
+autowrap_mode = 3
+
+[node name="ActivitiesList" type="VBoxContainer" parent="Scroll/ContentMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8

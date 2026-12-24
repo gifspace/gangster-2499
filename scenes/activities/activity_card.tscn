@@ -1,0 +1,96 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/activities/activity_card.gd" id="1_card"]
+
+[node name="ActivityCard" type="PanelContainer"]
+size_flags_horizontal = 3
+script = ExtResource("1_card")
+
+[node name="CardMargin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="CardVBox" type="VBoxContainer" parent="CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="CardMargin/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="WaveBadgePanel" type="PanelContainer" parent="CardMargin/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="WaveBadgeMargin" type="MarginContainer" parent="CardMargin/CardVBox/HeaderRow/WaveBadgePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 2
+
+[node name="WaveBadgeLabel" type="Label" parent="CardMargin/CardVBox/HeaderRow/WaveBadgePanel/WaveBadgeMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "W1"
+
+[node name="ActivityNameLabel" type="Label" parent="CardMargin/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ชื่อกิจกรรม"
+autowrap_mode = 3
+
+[node name="ReadyBadgePanel" type="PanelContainer" parent="CardMargin/CardVBox/HeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+
+[node name="ReadyBadgeMargin" type="MarginContainer" parent="CardMargin/CardVBox/HeaderRow/ReadyBadgePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 6
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 6
+theme_override_constants/margin_bottom = 2
+
+[node name="ReadyBadgeLabel" type="Label" parent="CardMargin/CardVBox/HeaderRow/ReadyBadgePanel/ReadyBadgeMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "พร้อมรับ!"
+
+[node name="BodyRow" type="HBoxContainer" parent="CardMargin/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InfoVBox" type="VBoxContainer" parent="CardMargin/CardVBox/BodyRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="RewardLabel" type="Label" parent="CardMargin/CardVBox/BodyRow/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "รางวัลหลัก: -"
+autowrap_mode = 3
+
+[node name="CooldownLabel" type="Label" parent="CardMargin/CardVBox/BodyRow/InfoVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เหลือเวลา: 00:00"
+
+[node name="ActionButton" type="Button" parent="CardMargin/CardVBox/BodyRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(104, 42)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 13
+text = "[ทำเลย!]"
