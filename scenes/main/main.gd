@@ -554,9 +554,10 @@ func _on_open_shop_requested(_focus_section: String = "") -> void:
 
 
 func _handle_telegram_start_param() -> void:
-	if not has_node("/root/TelegramBridge"):
+	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
+	if tg_bridge == null or not tg_bridge.has_method("get_start_param"):
 		return
-	var sp: String = TelegramBridge.get_start_param()
+	var sp: String = str(tg_bridge.call("get_start_param"))
 	if sp.is_empty():
 		return
 	if sp.begins_with("bid_") or sp == "tab_social_chat":

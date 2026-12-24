@@ -270,6 +270,10 @@ func share_rare_weapon_spotlight(item_name: String, rarity: String, owner_name: 
 	return share_to_telegram_group(share_text, "rare_weapon_%s" % rarity.to_lower())
 
 
+func share_game_link(share_text: String, deep_link_param: String = "idle_x2") -> Dictionary:
+	return share_to_telegram_group(share_text, deep_link_param)
+
+
 func share_to_telegram_group(share_text: String, deep_link_param: String = "") -> Dictionary:
 	var dispatch_mode: String = "clipboard_fallback"
 	var safe_text: String = share_text.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ")

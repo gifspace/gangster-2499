@@ -96,7 +96,8 @@ func _refresh_wallet() -> void:
 	var gems: int = int(SaveManager.state.get("gems", 0))
 	wallet_gems_label.text = "💎 Gems: %d  |  💵 Cash: %d" % [gems, cash]
 
-	var tg_info: Dictionary = TelegramBridge.get_user_summary()
+	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
+	var tg_info: Dictionary = tg_bridge.call("get_user_summary") if (tg_bridge != null and tg_bridge.has_method("get_user_summary")) else {}
 	var uname: String = str(tg_info.get("username", ""))
 	if bool(tg_info.get("is_telegram", false)):
 		tg_status_label.text = "TG: @%s" % (uname if not uname.is_empty() else str(tg_info.get("user_id", "")))
@@ -300,13 +301,16 @@ func _on_invoice_created(ok: bool, response: Dictionary, product_id: String, pay
 		return
 
 	var invoice_id: String = str(response.get("invoice_id", ""))
+	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
 	if payment_method == "telegram_stars":
 		var invoice_url: String = str(response.get("invoice_url", ""))
 		status_label.text = "⭐ เปิดหน้าต่างชำระ Telegram Stars..."
-		TelegramBridge.open_invoice(invoice_url, _on_telegram_invoice_closed.bind(product_id, invoice_id))
+		if tg_bridge != null and tg_bridge.has_method("open_invoice"):
+			tg_bridge.call("open_invoice", invoice_url, _on_telegram_invoice_closed.bind(product_id, invoice_id))
 	else:
 		var checkout_url: String = str(response.get("checkout_url", ""))
-		TelegramBridge.open_external_checkout(checkout_url)
+		if tg_bridge != null and tg_bridge.has_method("open_external_checkout"):
+			tg_bridge.call("open_external_checkout", checkout_url)
 		_pending_promptpay_invoice = {
 			"product_id": product_id,
 			"invoice_id": invoice_id,

@@ -3551,8 +3551,9 @@ func claim_idle_offline_reward(mode: String = "normal") -> Dictionary:
 		gems_spent = cost
 		doubled = true
 	elif mode == "double_share":
-		if has_node("/root/TelegramBridge"):
-			TelegramBridge.share_game_link("ตื่นมาซอย 2499 รับทรัพย์ตอนหลับ x2!")
+		var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
+		if tg_bridge != null and tg_bridge.has_method("share_game_link"):
+			tg_bridge.call("share_game_link", "ตื่นมาซอย 2499 รับทรัพย์ตอนหลับ x2!")
 		doubled = true
 
 	var mult: int = 2 if doubled else 1

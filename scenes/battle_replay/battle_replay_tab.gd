@@ -1297,17 +1297,22 @@ func _on_reaction_pressed(reaction_text: String) -> void:
 
 
 func _on_share_telegram_pressed() -> void:
-	var share_res: Dictionary = TelegramBridge.share_victory_card(_active_replay)
+	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
+	var share_res: Dictionary = {}
+	if tg_bridge != null and tg_bridge.has_method("share_victory_card"):
+		share_res = tg_bridge.call("share_victory_card", _active_replay)
 	# Also attach rare weapon spotlight highlight if any spotlight occurred in this match
 	var events: Array = _active_replay.get("events", []) as Array
 	for ev in events:
 		if ev is Dictionary and str((ev as Dictionary).get("type", "")) == "rare_spotlight":
-			TelegramBridge.share_rare_weapon_spotlight(
-				str((ev as Dictionary).get("item_name", "")),
-				str((ev as Dictionary).get("rarity", "S")),
-				str((ev as Dictionary).get("attacker_name", "")),
-				str((ev as Dictionary).get("quote", ""))
-			)
+			if tg_bridge != null and tg_bridge.has_method("share_rare_weapon_spotlight"):
+				tg_bridge.call(
+					"share_rare_weapon_spotlight",
+					str((ev as Dictionary).get("item_name", "")),
+					str((ev as Dictionary).get("rarity", "S")),
+					str((ev as Dictionary).get("attacker_name", "")),
+					str((ev as Dictionary).get("quote", ""))
+				)
 			break
 	var mode_str: String = str(share_res.get("mode", "clipboard_fallback"))
 	if mode_str == "telegram_inline_share":
