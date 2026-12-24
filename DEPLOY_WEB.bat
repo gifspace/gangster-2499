@@ -53,9 +53,15 @@ if not exist ".git" (
     git init -b main
 )
 git add .
-git commit -m "Release Day 7: 2499 Gangster Web PWA and Telegram Mini App"
-echo Creating GitHub repo and pushing...
-gh repo create gangster-2499 --private --source=. --remote=origin --push
+git commit -m "Update Web PWA and GitHub Actions workflow"
+git remote get-url origin >nul 2>&1
+if errorlevel 1 (
+    echo Creating GitHub repo and pushing...
+    gh repo create gangster-2499 --private --source=. --remote=origin --push
+) else (
+    echo Pushing latest changes to GitHub...
+    git push origin main
+)
 echo.
 echo Done! Check GitHub Actions tab for build/web artifact or Cloudflare deploy.
 pause

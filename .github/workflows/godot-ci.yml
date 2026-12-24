@@ -2,15 +2,9 @@
 # https://github.com/abarichello/godot-ci/issues/123
 # https://github.com/abarichello/godot-ci/pull/113
 
-name: Godot Export
+name: Godot Export (Legacy 4.2.1 - Disabled)
 on:
-  push:
-    branches:
-      - main
-    paths-ignore:
-      - "README.md"
-      - ".gitattributes"
-      - ".gitignore"
+  workflow_dispatch:
 
 env:
   GODOT_VERSION: 4.2.1
