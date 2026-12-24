@@ -19,9 +19,8 @@ pause
 exit /b 0
 
 :ENSURE_BUILD
-if exist "build\web\index.html" exit /b 0
 if not exist "build\web" mkdir "build\web"
-echo Exporting Single-Threaded Web PWA...
+echo Re-exporting latest Single-Threaded Web PWA to build\web...
 godot_console --headless --path "%~dp0." --export-release "Web" build/web/index.html
 if errorlevel 1 (
     echo.
