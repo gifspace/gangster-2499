@@ -27,6 +27,8 @@ const STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
 @onready var btn_anim_weapon: Button = %BtnAnimWeapon
 @onready var btn_custom_face: Button = %BtnCustomFace
 @onready var btn_toggle_hide_face: Button = %BtnToggleHideFace
+@onready var gender_info_label: Label = %GenderInfoLabel
+@onready var btn_gender_change: Button = %BtnGenderChange
 @onready var face_crop_modal: Control = %FaceCropModal
 @onready var stats_grid: GridContainer = %StatsGrid
 @onready var derived_stats_label: Label = %DerivedStatsLabel
@@ -53,6 +55,15 @@ const STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
 @onready var equipment_card: PanelContainer = %EquipmentCard
 @onready var equip_title_label: Label = %EquipTitleLabel
 @onready var equip_slots_list: VBoxContainer = %EquipSlotsList
+@onready var shards_panel: PanelContainer = %ShardsPanel
+@onready var shards_summary_label: Label = %ShardsSummaryLabel
+@onready var btn_salvage_all_dupes: Button = %BtnSalvageAllDupes
+@onready var forge_slot_label: Label = %ForgeSlotLabel
+@onready var forge_slot_option: OptionButton = %ForgeSlotOption
+@onready var btn_forge_s: Button = %BtnForgeS
+@onready var btn_forge_legend: Button = %BtnForgeLegend
+@onready var btn_forge_mythic: Button = %BtnForgeMythic
+@onready var shards_feedback_label: Label = %ShardsFeedbackLabel
 @onready var inventory_title_label: Label = %InventoryTitleLabel
 @onready var inventory_list: VBoxContainer = %InventoryList
 
@@ -63,14 +74,37 @@ const STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
 @onready var btn_cancel_boss_card: Button = %BtnCancelBossCard
 @onready var btn_confirm_boss_card: Button = %BtnConfirmBossCard
 
+@onready var gender_change_overlay: ColorRect = %GenderChangeOverlay
+@onready var gender_change_modal: PanelContainer = %GenderChangeModal
+@onready var gender_modal_title_label: Label = %GenderModalTitleLabel
+@onready var gender_modal_body_label: Label = %GenderModalBodyLabel
+@onready var btn_pick_male: Button = %BtnPickMale
+@onready var btn_pick_female: Button = %BtnPickFemale
+@onready var btn_pick_queen: Button = %BtnPickQueen
+@onready var btn_pick_tomdee: Button = %BtnPickTomdee
+@onready var gender_modal_feedback_label: Label = %GenderModalFeedbackLabel
+@onready var btn_cancel_gender_change: Button = %BtnCancelGenderChange
+
 var _stat_value_labels: Dictionary = {}
 
 
 func _ready() -> void:
 	_apply_theme()
+	_setup_forge_slot_options()
 	_build_stat_grid()
 	_connect_signals()
 	refresh_all()
+
+
+func _setup_forge_slot_options() -> void:
+	forge_slot_option.clear()
+	forge_slot_option.add_item("อาวุธ (Weapon)", 0)
+	forge_slot_option.set_item_metadata(0, "weapon")
+	forge_slot_option.add_item("ของขลัง (Charm)", 1)
+	forge_slot_option.set_item_metadata(1, "charm")
+	forge_slot_option.add_item("อวดเบ่ง (Flex)", 2)
+	forge_slot_option.set_item_metadata(2, "flex")
+	forge_slot_option.select(0)
 
 
 func _apply_theme() -> void:
@@ -78,29 +112,45 @@ func _apply_theme() -> void:
 		card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
 
 	avatar_stage.add_theme_stylebox_override("panel", _make_box(COLOR_STAGE_BG, COLOR_CRIMSON, 8, 2))
+	shards_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_CRIMSON, 8, 2))
 	boss_card_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	gender_change_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
 
-	for title_lbl in [avatar_title_label, evo_title_label, skills_title_label, insp_title_label, equip_title_label, modal_title_label]:
+	for title_lbl in [avatar_title_label, evo_title_label, skills_title_label, insp_title_label, equip_title_label, modal_title_label, gender_modal_title_label]:
 		title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
 
 	avatar_tier_label.add_theme_color_override("font_color", COLOR_GOLD)
+	gender_info_label.add_theme_color_override("font_color", COLOR_DARK)
 	derived_stats_label.add_theme_color_override("font_color", COLOR_DARK)
 	evo_detail_label.add_theme_color_override("font_color", COLOR_DARK)
 	pity_label.add_theme_color_override("font_color", COLOR_GOLD)
 	roll_status_label.add_theme_color_override("font_color", COLOR_DARK)
+	shards_summary_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	forge_slot_label.add_theme_color_override("font_color", COLOR_DARK)
+	shards_feedback_label.add_theme_color_override("font_color", COLOR_MUTED)
 	inventory_title_label.add_theme_color_override("font_color", COLOR_DARK)
 	modal_body_label.add_theme_color_override("font_color", COLOR_DARK)
+	gender_modal_body_label.add_theme_color_override("font_color", COLOR_DARK)
+	gender_modal_feedback_label.add_theme_color_override("font_color", COLOR_CRIMSON)
 
 	for anim_btn in [btn_anim_idle, btn_anim_walk, btn_anim_shock, btn_anim_weapon]:
 		_style_button(anim_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 
 	_style_button(btn_custom_face, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	_style_button(btn_toggle_hide_face, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	_style_button(btn_gender_change, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_evolve, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_open_skill_draft, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_roll_parts, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	_style_button(btn_salvage_all_dupes, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	_style_button(btn_forge_s, Color("#d97706"), COLOR_CRIMSON, COLOR_CREAM)
+	_style_button(btn_forge_legend, Color("#b91c1c"), COLOR_GOLD, COLOR_CREAM)
+	_style_button(btn_forge_mythic, Color("#7e22ce"), Color("#fbbf24"), COLOR_CREAM)
 	_style_button(btn_cancel_boss_card, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
 	_style_button(btn_confirm_boss_card, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	_style_button(btn_cancel_gender_change, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	for g_btn in [btn_pick_male, btn_pick_female, btn_pick_queen, btn_pick_tomdee]:
+		_style_button(g_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -167,15 +217,29 @@ func _connect_signals() -> void:
 	btn_anim_weapon.pressed.connect(_on_anim_weapon_pressed)
 	btn_custom_face.pressed.connect(_on_custom_face_pressed)
 	btn_toggle_hide_face.pressed.connect(_on_toggle_hide_face_pressed)
+	btn_gender_change.pressed.connect(_on_open_gender_change_pressed)
 
 	btn_evolve.pressed.connect(_on_evolve_pressed)
 	btn_open_skill_draft.pressed.connect(_on_open_skill_draft_pressed)
 	btn_roll_parts.pressed.connect(_on_roll_parts_pressed)
+	btn_salvage_all_dupes.pressed.connect(_on_salvage_all_dupes_pressed)
+	btn_forge_s.pressed.connect(_on_forge_shard_pressed.bind("S"))
+	btn_forge_legend.pressed.connect(_on_forge_shard_pressed.bind("LEGEND"))
+	btn_forge_mythic.pressed.connect(_on_forge_shard_pressed.bind("MYTHIC"))
 	btn_cancel_boss_card.pressed.connect(_on_cancel_boss_card_pressed)
 	btn_confirm_boss_card.pressed.connect(_on_confirm_boss_card_pressed)
 
+	btn_pick_male.pressed.connect(_on_pick_new_gender_pressed.bind("male"))
+	btn_pick_female.pressed.connect(_on_pick_new_gender_pressed.bind("female"))
+	btn_pick_queen.pressed.connect(_on_pick_new_gender_pressed.bind("queen"))
+	btn_pick_tomdee.pressed.connect(_on_pick_new_gender_pressed.bind("tomdee"))
+	btn_cancel_gender_change.pressed.connect(_on_cancel_gender_change_pressed)
+
 	EventBus.currency_changed.connect(_on_currency_or_exp_changed)
 	EventBus.exp_changed.connect(_on_exp_changed)
+	EventBus.level_changed.connect(_on_level_changed)
+	EventBus.gender_changed.connect(_on_gender_changed)
+	EventBus.shards_changed.connect(_on_shards_changed)
 	EventBus.stats_recalculated.connect(_on_stats_recalculated)
 	EventBus.tier_upgraded.connect(_on_tier_upgraded)
 	EventBus.body_parts_changed.connect(_on_body_parts_changed)
@@ -200,11 +264,19 @@ func refresh_all() -> void:
 func _refresh_avatar_and_stats() -> void:
 	var st: Dictionary = SaveManager.state
 	var tier_num: int = int(st.get("tier", 1))
+	var lv_num: int = int(st.get("level", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
 	var occ_info: Dictionary = SaveManager.get_current_occupation_info()
 	var occ_tag: String = "★ " if bool(occ_info.get("is_secret", false)) else ""
 	var occ_label: String = str(occ_info.get("name", "")) if not str(occ_info.get("id", "")).is_empty() else "ยังไม่สุ่มอาชีพ"
-	avatar_tier_label.text = "Tier %d: %s  |  %s%s" % [tier_num, str(tier_data.get("name", "")), occ_tag, occ_label]
+	avatar_tier_label.text = "Lv.%d • ขั้น %d: %s  |  %s%s" % [lv_num, tier_num, str(tier_data.get("name", "")), occ_tag, occ_label]
+
+	var gender_id: String = str(st.get("gender", "male"))
+	var gender_data: Dictionary = ConfigManager.get_gender_data(gender_id)
+	var g_name: String = str(gender_data.get("name", gender_id))
+	var ticket_gems: int = ConfigManager.get_gender_change_ticket_gems()
+	gender_info_label.text = "เพศปัจจุบัน: %s (%s)" % [g_name, str(gender_data.get("label", ""))]
+	btn_gender_change.text = "💄 ตั๋วแปลงโฉม 2499 (%d Gems)" % ticket_gems
 
 	if kunio_avatar != null and kunio_avatar.has_method("apply_from_state"):
 		kunio_avatar.call("apply_from_state", st)
@@ -230,43 +302,50 @@ func _refresh_avatar_and_stats() -> void:
 func _refresh_evolution() -> void:
 	var evo: Dictionary = SaveManager.get_evolution_status()
 	if bool(evo.get("is_max", false)):
-		evo_detail_label.text = "คุณก้าวสู่จุดสูงสุดแล้ว! Tier %d: เจ้าพ่อระดับตำนาน (ปลดล็อกออร่าทอง + บอดี้การ์ด + 6 ช่องร่างกาย)" % int(evo.get("cur_tier", 4))
-		btn_evolve.text = "ระดับสูงสุดแล้ว (MAX TIER)"
+		evo_detail_label.text = "คุณก้าวสู่จุดสูงสุดแล้ว! ขั้น %d: เจ้าพ่อระดับตำนาน (ปลดล็อกออร่าทอง + บอดี้การ์ด + ช็อตซูมอาชีพขั้น 6 + 6 ช่องร่างกาย)" % int(evo.get("cur_tier", 6))
+		btn_evolve.text = "ระดับสูงสุดแล้ว (MAX TIER 6)"
 		btn_evolve.disabled = true
 		return
 
 	var next_tier: int = int(evo["next_tier"])
 	var next_name: String = str(evo["next_name"])
-	var cur_h: float = float(evo["active_hours_cur"])
-	var req_h: float = float(evo["active_hours_req"])
+	var cur_lv: int = int(evo.get("level_cur", int(SaveManager.state.get("level", 1))))
+	var req_lv: int = int(evo.get("level_req", 10))
 	var cur_cash: int = int(evo["cash_cur"])
 	var req_cash: int = int(evo["cash_req"])
 	var unlock_type: String = str(evo["unlock_type"])
-	var has_exp: bool = bool(evo["has_exp"])
+	var has_level: bool = bool(evo.get("has_level", evo.get("has_exp", false)))
 	var has_cash: bool = bool(evo["has_cash"])
+	var promo_s: int = int(evo.get("first_promo_guarantee_s", 0))
 
-	var exp_mark: String = "[ผ่าน]" if has_exp else "[ยังไม่ครบ]"
+	var lv_mark: String = "[ผ่าน]" if has_level else "[ยังไม่ครบ]"
 	var cash_mark: String = "[ผ่าน]" if has_cash else "[ยังไม่ครบ]"
 	var paid_line: String = "\n• สิทธิ์พิเศษ: บังคับใช้ บัตรเจ้าพ่อ (Paid Only)" if unlock_type == "paid_only" else "\n• สิทธิ์เลื่อนขั้น: ฟรี (Free)"
+	var reward_line: String = ""
+	if promo_s > 0:
+		reward_line = "\n• การันตีเลื่อนขั้นครั้งแรก: อุปกรณ์เกรด S x%d ชิ้น (ไม่การันตี Legend/Mythic)" % promo_s
+	if next_tier == 2:
+		reward_line += " + ปลดล็อกช่องรอยสัก (Tattoo)"
 
-	evo_detail_label.text = "ขั้นถัดไป: Tier %d — %s\n• Active EXP: %.2f / %.0f ชม. %s\n• เงินสด Cash: %d / %d %s%s" % [
+	evo_detail_label.text = "ขั้นถัดไป: ขั้น %d — %s\n• เลเวล: Lv.%d / Lv.%d %s\n• เงินสด Cash: %d / %d %s%s%s" % [
 		next_tier,
 		next_name,
-		cur_h,
-		req_h,
-		exp_mark,
+		cur_lv,
+		req_lv,
+		lv_mark,
 		cur_cash,
 		req_cash,
 		cash_mark,
 		paid_line,
+		reward_line,
 	]
 
 	if unlock_type == "paid_only":
-		btn_evolve.text = "เลื่อนขั้นเป็น Tier %d (ต้องซื้อบัตรเจ้าพ่อ)" % next_tier
-		btn_evolve.disabled = not (has_exp and has_cash)
+		btn_evolve.text = "เลื่อนขั้นเป็น ขั้น %d (ต้องซื้อบัตรเจ้าพ่อ)" % next_tier
+		btn_evolve.disabled = not (has_level and has_cash)
 	else:
-		btn_evolve.text = "เลื่อนขั้นเป็น Tier %d (%s)" % [next_tier, next_name]
-		btn_evolve.disabled = not (has_exp and has_cash)
+		btn_evolve.text = "เลื่อนขั้นเป็น ขั้น %d (%s)" % [next_tier, next_name]
+		btn_evolve.disabled = not (has_level and has_cash)
 
 
 func _refresh_inspection_roll() -> void:
@@ -474,9 +553,11 @@ func _refresh_equipment_and_inventory() -> void:
 			_style_button(action_btn, COLOR_MUTED, COLOR_DARK, COLOR_CREAM_CARD)
 		hbox.add_child(action_btn)
 
+	_refresh_shards_section()
+
 	# Inventory section
 	var inv: Array = SaveManager.state.get("inventory", [])
-	inventory_title_label.text = "คลังไอเทม (%d ชิ้น — กดสวมใส่เพื่ออัปเดตตัวละครทันที)" % inv.size()
+	inventory_title_label.text = "คลังไอเทม (%d ชิ้น — กดสวมใส่หรือย่อยเป็น Cash/Shards)" % inv.size()
 
 	if inv.is_empty():
 		var empty_lbl := Label.new()
@@ -499,6 +580,7 @@ func _refresh_equipment_and_inventory() -> void:
 		var slot_unlocked: bool = SaveManager.is_equipment_slot_unlocked(slot_id)
 		var equipped_entry: Dictionary = equipped_map.get(slot_id, {})
 		var is_equipped: bool = str(equipped_entry.get("uid", "")) == uid
+		var is_dupe: bool = SaveManager.is_duplicate_inventory_item(uid)
 
 		var item_panel := PanelContainer.new()
 		var border_col: Color = ConfigManager.get_rarity_color(rarity)
@@ -511,25 +593,27 @@ func _refresh_equipment_and_inventory() -> void:
 		item_panel.add_child(item_margin)
 
 		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
+		hbox.add_theme_constant_override("separation", 6)
 		item_margin.add_child(hbox)
 
+		var dupe_tag: String = " [ซ้ำ]" if is_dupe else ""
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_lbl.add_theme_font_size_override("font_size", 12)
-		info_lbl.text = "[%s] %s (%s)\n%s" % [
+		info_lbl.text = "[%s] %s (%s)%s\n%s" % [
 			rarity,
 			item_name,
 			_slot_short_name(slot_id),
+			dupe_tag,
 			_format_mod_summary(item.get("mod", {})),
 		]
 		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
 		hbox.add_child(info_lbl)
 
 		var equip_btn := Button.new()
-		equip_btn.custom_minimum_size = Vector2(82, 34)
-		equip_btn.add_theme_font_size_override("font_size", 12)
+		equip_btn.custom_minimum_size = Vector2(68, 34)
+		equip_btn.add_theme_font_size_override("font_size", 11)
 		if is_equipped:
 			equip_btn.text = "ใส่อยู่"
 			equip_btn.disabled = true
@@ -543,6 +627,15 @@ func _refresh_equipment_and_inventory() -> void:
 			_style_button(equip_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 			equip_btn.pressed.connect(_on_equip_item_pressed.bind(uid))
 		hbox.add_child(equip_btn)
+
+		if not is_equipped and not ConfigManager.get_duplicate_salvage_reward(rarity).is_empty():
+			var salvage_btn := Button.new()
+			salvage_btn.custom_minimum_size = Vector2(56, 34)
+			salvage_btn.add_theme_font_size_override("font_size", 11)
+			salvage_btn.text = "ย่อย"
+			_style_button(salvage_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+			salvage_btn.pressed.connect(_on_salvage_item_pressed.bind(uid))
+			hbox.add_child(salvage_btn)
 
 
 func _slot_short_name(slot_id: String) -> String:
@@ -659,6 +752,19 @@ func _on_currency_or_exp_changed(_a: int, _b: int) -> void:
 
 func _on_exp_changed(_exp: float, _tier: int) -> void:
 	_refresh_evolution()
+
+
+func _on_level_changed(_lv: int, _exp: int, _next_exp: int) -> void:
+	_refresh_avatar_and_stats()
+	_refresh_evolution()
+
+
+func _on_gender_changed(_new_gender: String) -> void:
+	refresh_all()
+
+
+func _on_shards_changed(_shards: Dictionary) -> void:
+	_refresh_shards_section()
 
 
 func _on_stats_recalculated(_stats_dict: Dictionary) -> void:
@@ -790,3 +896,123 @@ func _update_custom_face_buttons() -> void:
 	else:
 		btn_toggle_hide_face.disabled = true
 		btn_toggle_hide_face.text = "หน้าการ์ตูนเดิม"
+
+
+# --- Gender Change Ticket (150 Gems) ---
+
+
+func _on_open_gender_change_pressed() -> void:
+	var ticket_gems: int = ConfigManager.get_gender_change_ticket_gems()
+	var cur_gender: String = str(SaveManager.state.get("gender", "male"))
+	var cur_gems: int = int(SaveManager.state.get("gems", 0))
+	gender_modal_title_label.text = "💄 ตั๋วแปลงโฉม 2499 (%d Gems)" % ticket_gems
+	gender_modal_body_label.text = "เลือกเพศใหม่ที่ต้องการเปลี่ยน (มี %d Gems)\n• สถิติทั้งหมดและชิ้นส่วนร่างกายที่ล็อคไว้จะยังคงอยู่" % cur_gems
+	gender_modal_feedback_label.text = ""
+	var btn_map: Dictionary = {
+		"male": btn_pick_male,
+		"female": btn_pick_female,
+		"queen": btn_pick_queen,
+		"tomdee": btn_pick_tomdee,
+	}
+	for g_id in btn_map.keys():
+		var btn: Button = btn_map[g_id]
+		var g_data: Dictionary = ConfigManager.get_gender_data(str(g_id))
+		var is_cur: bool = str(g_id) == cur_gender
+		btn.text = "%s%s" % [str(g_data.get("name", g_id)), " (ปัจจุบัน)" if is_cur else ""]
+		btn.disabled = is_cur or cur_gems < ticket_gems
+		_style_button(btn, COLOR_OK if is_cur else COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	gender_change_overlay.visible = true
+
+
+func _on_cancel_gender_change_pressed() -> void:
+	gender_change_overlay.visible = false
+
+
+func _on_pick_new_gender_pressed(new_gender: String) -> void:
+	var res: Dictionary = SaveManager.buy_and_use_gender_change_ticket(new_gender)
+	if bool(res.get("ok", false)):
+		gender_change_overlay.visible = false
+		refresh_all()
+	else:
+		gender_modal_feedback_label.text = str(res.get("reason", "เปลี่ยนเพศไม่สำเร็จ"))
+
+
+# --- Item Shards & Duplicate Salvage ---
+
+
+func _refresh_shards_section() -> void:
+	var shards: Dictionary = SaveManager.get_shards()
+	var s_cnt: int = int(shards.get("S", 0))
+	var l_cnt: int = int(shards.get("LEGEND", 0))
+	var m_cnt: int = int(shards.get("MYTHIC", 0))
+	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+	shards_summary_label.text = "เศษ Shard: S %d | LEGEND %d | MYTHIC %d" % [s_cnt, l_cnt, m_cnt]
+
+	var rec_s: Dictionary = ConfigManager.get_shard_craft_recipe("S")
+	var rec_l: Dictionary = ConfigManager.get_shard_craft_recipe("LEGEND")
+	var rec_m: Dictionary = ConfigManager.get_shard_craft_recipe("MYTHIC")
+	var need_s: int = int(rec_s.get("shards_required", 30))
+	var cash_s: int = int(rec_s.get("cash_fee", 50000))
+	var need_l: int = int(rec_l.get("shards_required", 50))
+	var cash_l: int = int(rec_l.get("cash_fee", 250000))
+	var need_m: int = int(rec_m.get("shards_required", 100))
+	var cash_m: int = int(rec_m.get("cash_fee", 1000000))
+
+	btn_forge_s.text = "หลอม S (%d/%d • %dk)" % [s_cnt, need_s, int(cash_s / 1000)]
+	btn_forge_s.disabled = s_cnt < need_s or cur_cash < cash_s
+	btn_forge_legend.text = "หลอม L (%d/%d • %dk)" % [l_cnt, need_l, int(cash_l / 1000)]
+	btn_forge_legend.disabled = l_cnt < need_l or cur_cash < cash_l
+	btn_forge_mythic.text = "หลอม M (%d/%d • %.1fM)" % [m_cnt, need_m, float(cash_m) / 1000000.0]
+	btn_forge_mythic.disabled = m_cnt < need_m or cur_cash < cash_m
+
+
+func _on_salvage_item_pressed(item_uid: String) -> void:
+	var res: Dictionary = SaveManager.salvage_item(item_uid)
+	if bool(res.get("ok", false)):
+		var cash_gain: int = int(res.get("cash_gained", 0))
+		var shard_r: String = str(res.get("shard_rarity", ""))
+		var shard_amt: int = int(res.get("shard_amount", 0))
+		if cash_gain > 0:
+			shards_feedback_label.text = "ย่อยสำเร็จ! ได้รับ +%d Cash" % cash_gain
+		else:
+			shards_feedback_label.text = "ย่อยสำเร็จ! ได้รับ +%d เศษ %s Shard" % [shard_amt, shard_r]
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+		_refresh_equipment_and_inventory()
+	else:
+		shards_feedback_label.text = str(res.get("reason", "ย่อยไม่สำเร็จ"))
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+
+
+func _on_salvage_all_dupes_pressed() -> void:
+	var res: Dictionary = SaveManager.salvage_all_duplicates()
+	var count: int = int(res.get("count", 0))
+	if count <= 0:
+		shards_feedback_label.text = "ไม่มีไอเทมซ้ำในคลังให้ย่อย"
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_MUTED)
+		return
+	var sg: Dictionary = res.get("shards_gained", {})
+	shards_feedback_label.text = "ย่อยซ้ำ %d ชิ้น! +%d Cash | +S:%d +L:%d +M:%d" % [
+		count,
+		int(res.get("cash_gained", 0)),
+		int(sg.get("S", 0)),
+		int(sg.get("LEGEND", 0)),
+		int(sg.get("MYTHIC", 0)),
+	]
+	shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+	_refresh_equipment_and_inventory()
+
+
+func _on_forge_shard_pressed(target_rarity: String) -> void:
+	var sel_idx: int = forge_slot_option.selected
+	var slot_id: String = str(forge_slot_option.get_item_metadata(sel_idx)) if sel_idx >= 0 else "weapon"
+	var res: Dictionary = SaveManager.craft_item_from_shards(target_rarity, slot_id)
+	if bool(res.get("ok", false)):
+		var crafted: Dictionary = res.get("item", {})
+		shards_feedback_label.text = "🔥 หลอมสำเร็จ! ได้รับ [%s] %s" % [str(crafted.get("rarity", target_rarity)), str(crafted.get("name", ""))]
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
+			kunio_avatar.call("play_raise_weapon")
+		_refresh_equipment_and_inventory()
+	else:
+		shards_feedback_label.text = str(res.get("reason", "หลอมไม่สำเร็จ"))
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)

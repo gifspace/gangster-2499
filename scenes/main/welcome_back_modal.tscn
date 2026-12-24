@@ -1,0 +1,127 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/main/welcome_back_modal.gd" id="1_welcome_back"]
+
+[node name="WelcomeBackModal" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.72)
+script = ExtResource("1_welcome_back")
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalPanel" type="PanelContainer" parent="CenterBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="ModalMargin" type="MarginContainer" parent="CenterBox/ModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="ModalVBox" type="VBoxContainer" parent="CenterBox/ModalPanel/ModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "🌅 ตื่นมาซอยเป็นไงบ้าง?"
+horizontal_alignment = 1
+
+[node name="DurationLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ออฟไลน์ไป 0 ชม. 0 นาที (เพดาน 8 ชม.)"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="RulesLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "โหมด Idle: ดรอปลดลง 70% (x0.30) • คูลดาวน์ x5 • สูงสุด 3 ชิ้น/รอบ • ไม่ดรอป Legend/Mythic"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="RewardsPanel" type="PanelContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="RewardsMargin" type="MarginContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="RewardsVBox" type="VBoxContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="RewardsSummaryLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin/RewardsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "💰 เงินสด Cash: +0\n⭐ EXP: +0"
+autowrap_mode = 3
+
+[node name="ItemsHeaderLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin/RewardsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "🎒 ไอเทมที่ได้ตอนหลับ (0 ชิ้น):"
+
+[node name="ItemsListBox" type="VBoxContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin/RewardsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="FeedbackLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnClaimNormal" type="Button" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "รับปกติ"
+
+[node name="DoubleRow" type="HBoxContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnClaimDoubleShare" type="Button" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/DoubleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "📢 รับ x2 (แชร์ Telegram)"
+
+[node name="BtnClaimDoubleGems" type="Button" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/DoubleRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "💎 รับ x2 (20 Gems)"

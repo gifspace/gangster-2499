@@ -139,6 +139,24 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "หน้าการ์ตูนเดิม"
 
+[node name="GenderChangeRow" type="HBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="GenderInfoLabel" type="Label" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/GenderChangeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "เพศปัจจุบัน: ชาย"
+
+[node name="BtnGenderChange" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/GenderChangeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 32)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "💄 ตั๋วแปลงโฉม 2499 (150 Gems)"
+
 [node name="StatsGrid" type="GridContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -173,7 +191,7 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "ระบบอัปเกรด 4 ขั้น (Evolution)"
+text = "ระบบเลื่อนขั้น 6 ขั้น (Level + Cash)"
 
 [node name="EvoDetailLabel" type="Label" parent="MainScroll/ContentVBox/EvolutionCard/EvoMargin/EvoVBox"]
 unique_name_in_owner = true
@@ -304,6 +322,91 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 6
 
+[node name="ShardsPanel" type="PanelContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="ShardsMargin" type="MarginContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="ShardsVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShardsHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShardsSummaryLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ShardsHeaderRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "เศษ Shard: S 0 | LEGEND 0 | MYTHIC 0"
+autowrap_mode = 3
+
+[node name="BtnSalvageAllDupes" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ShardsHeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(124, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "♻️ ย่อยซ้ำทั้งหมด"
+
+[node name="ForgeSlotRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ForgeSlotLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeSlotRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "หลอมเข้าช่อง (S/MYTHIC):"
+
+[node name="ForgeSlotOption" type="OptionButton" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeSlotRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+
+[node name="ForgeButtonsRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnForgeS" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "หลอม S (30)"
+
+[node name="BtnForgeLegend" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "หลอม LEGEND (50)"
+
+[node name="BtnForgeMythic" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
+text = "หลอม MYTHIC (100)"
+
+[node name="ShardsFeedbackLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "ย่อยไอเทมซ้ำเป็น Cash/Shards แล้วหลอมเป็นอุปกรณ์ระดับสูงได้"
+autowrap_mode = 3
+
 [node name="InventoryTitleLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -361,7 +464,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "ปลดล็อก Tier 4: เจ้าพ่อระดับตำนาน\n• ออร่าสีทอง + ลูกสมุนบอดี้การ์ดซ้ายขวา\n• คูลดาวน์ขโมยเหลือ 15 วินาที\n• เรตดรอปไอเทมพื้นฐาน 10%\n• สิทธิ์ประกาศระดับจังหวัดและศึกชิงประเทศ\n\n(โหมดจำลองการซื้อสำหรับทดสอบ Day 2)"
+text = "ปลดล็อกขั้น 6: เจ้าพ่อระดับตำนาน (Paid Only)\n• การันตีอุปกรณ์เกรด S จำนวน 5 ชิ้น (ไม่การันตี Legend/Mythic)\n• ออร่าสีทอง + ลูกสมุนบอดี้การ์ด + ช็อตซูมอาชีพขั้น 6\n• คูลดาวน์ขโมยเหลือ 12 วินาที | เรตดรอปพื้นฐาน 10%\n• สิทธิ์ประกาศระดับจังหวัดและศึกชิงประเทศ"
 autowrap_mode = 3
 
 [node name="ModalButtons" type="HBoxContainer" parent="BossCardOverlay/ModalCenter/BossCardModal/ModalMargin/ModalVBox"]
@@ -381,6 +484,103 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 text = "ยืนยันซื้อบัตรเจ้าพ่อ"
+
+[node name="GenderChangeOverlay" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="GenderModalCenter" type="CenterContainer" parent="GenderChangeOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="GenderChangeModal" type="PanelContainer" parent="GenderChangeOverlay/GenderModalCenter"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="GenderModalMargin" type="MarginContainer" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="GenderModalVBox" type="VBoxContainer" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GenderModalTitleLabel" type="Label" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "💄 ตั๋วแปลงโฉม 2499 (150 Gems)"
+horizontal_alignment = 1
+
+[node name="GenderModalBodyLabel" type="Label" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เลือกเพศใหม่ที่ต้องการเปลี่ยน (คงสถิติและชิ้นส่วนที่ล็อคไว้ทั้งหมด)"
+autowrap_mode = 3
+
+[node name="GenderModalGrid" type="GridContainer" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 2
+
+[node name="BtnPickMale" type="Button" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox/GenderModalGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ชาย"
+
+[node name="BtnPickFemale" type="Button" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox/GenderModalGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "หญิง"
+
+[node name="BtnPickQueen" type="Button" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox/GenderModalGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "เกย์/กะเทย"
+
+[node name="BtnPickTomdee" type="Button" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox/GenderModalGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "ทอม/ดี้"
+
+[node name="GenderModalFeedbackLabel" type="Label" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnCancelGenderChange" type="Button" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+text = "ปิดหน้าต่าง"
 
 [node name="SkillDraftPanel" parent="." instance=ExtResource("3_skill_draft")]
 unique_name_in_owner = true

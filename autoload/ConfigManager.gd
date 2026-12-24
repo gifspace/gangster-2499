@@ -540,21 +540,191 @@ func generate_random_equipment_item(slot_id: String = "", forced_rarity: String 
 	}
 
 
-func get_genders() -> Array[String]:
-	var raw_arr: Variant = _config.get("genders", ["male", "female"])
-	var result: Array[String] = []
+func get_exp_formula_config() -> Dictionary:
+	var constants_cfg: Dictionary = _config.get("constants", {})
+	var formula_var: Variant = constants_cfg.get("exp_formula", {})
+	if formula_var is Dictionary and not (formula_var as Dictionary).is_empty():
+		return formula_var as Dictionary
+	return {"base": 150, "exponent": 1.35}
+
+
+func get_exp_to_next_level(level: int) -> int:
+	var lv: int = maxi(level, 1)
+	var cfg: Dictionary = get_exp_formula_config()
+	var base_val: float = float(cfg.get("base", 150.0))
+	var exp_val: float = float(cfg.get("exponent", 1.35))
+	return maxi(int(round(base_val * pow(float(lv), exp_val))), 1)
+
+
+func get_idle_offline_config() -> Dictionary:
+	var constants_cfg: Dictionary = _config.get("constants", {})
+	var idle_var: Variant = constants_cfg.get("idle_offline", {})
+	if idle_var is Dictionary and not (idle_var as Dictionary).is_empty():
+		return (idle_var as Dictionary).duplicate(true)
+	return {
+		"drop_rate_mult": 0.3,
+		"cooldown_mult": 5.0,
+		"max_offline_sec_free": 28800,
+		"max_offline_sec_pass": 43200,
+		"max_items_per_claim": 3,
+		"allowed_rarities": ["C", "B", "A", "S"],
+		"allow_legend_or_mythic": false,
+		"welcome_back_min_sec": 1800,
+		"double_claim_gems_cost": 20,
+		"double_claim_allow_share": true,
+	}
+
+
+func get_onboarding_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("onboarding", {})
+	if cfg_var is Dictionary and not (cfg_var as Dictionary).is_empty():
+		return (cfg_var as Dictionary).duplicate(true)
+	return {
+		"selectable_parts": ["arm", "hand", "leg", "face", "hair"],
+		"exclude_parts": ["tattoo"],
+		"starter_rarity": "C",
+		"tutorial_guarantee": {"rarity": "A", "count": 1},
+		"gender_change_ticket_gems": 150,
+	}
+
+
+func get_gender_change_ticket_gems() -> int:
+	var cfg: Dictionary = get_onboarding_config()
+	return maxi(int(cfg.get("gender_change_ticket_gems", 150)), 1)
+
+
+func get_item_shards_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("item_shards", {})
+	if cfg_var is Dictionary and not (cfg_var as Dictionary).is_empty():
+		return (cfg_var as Dictionary).duplicate(true)
+	return {
+		"craft_recipes": {
+			"S": {"shards_req": 30, "cash_fee": 50000, "choose_slot": true},
+			"LEGEND": {"shards_req": 50, "cash_fee": 250000, "choose_slot": false},
+			"MYTHIC": {"shards_req": 100, "cash_fee": 1000000, "choose_slot": true},
+		},
+		"duplicate_salvage": {
+			"C": {"cash": 500},
+			"B": {"cash": 2000},
+			"A": {"shard_type": "S", "amount": 2},
+			"S": {"shard_type": "LEGEND", "amount": 5},
+			"LEGEND": {"shard_type": "MYTHIC", "amount": 10},
+		},
+	}
+
+
+func get_shard_craft_recipe(rarity: String) -> Dictionary:
+	var cfg: Dictionary = get_item_shards_config()
+	var recipes_var: Variant = cfg.get("craft_recipes", {})
+	if recipes_var is Dictionary:
+		var key: String = rarity.strip_edges().to_upper()
+		if (recipes_var as Dictionary).has(key) and (recipes_var as Dictionary)[key] is Dictionary:
+			return ((recipes_var as Dictionary)[key] as Dictionary).duplicate(true)
+	return {}
+
+
+func get_duplicate_salvage_reward(rarity: String) -> Dictionary:
+	var cfg: Dictionary = get_item_shards_config()
+	var salvage_var: Variant = cfg.get("duplicate_salvage", {})
+	if salvage_var is Dictionary:
+		var key: String = rarity.strip_edges().to_upper()
+		if (salvage_var as Dictionary).has(key) and (salvage_var as Dictionary)[key] is Dictionary:
+			return ((salvage_var as Dictionary)[key] as Dictionary).duplicate(true)
+	return {}
+
+
+func is_tier6_occupation_spotlight_enabled() -> bool:
+	var cfg: Dictionary = get_battle_replay_config()
+	return bool(cfg.get("spotlight_tier6_occupation", true))
+
+
+func is_occupation_allowed_for_gender(occ_dict: Dictionary, gender: String) -> bool:
+	var allowed_var: Variant = occ_dict.get("allowed_genders", [])
+	if not (allowed_var is Array) or (allowed_var as Array).is_empty():
+		return true
+	var clean_gender: String = gender.strip_edges().to_lower()
+	for entry in (allowed_var as Array):
+		if str(entry).strip_edges().to_lower() == clean_gender:
+			return true
+	return false
+
+
+func get_occupations_for_gender(gender: String) -> Array:
+	var result: Array = []
+	for entry in get_all_occupations():
+		if entry is Dictionary and is_occupation_allowed_for_gender(entry as Dictionary, gender):
+			result.append(entry as Dictionary)
+	return result
+
+
+func get_occupation_evolution_stage(tier: int, is_secret: bool = false) -> int:
+	if is_secret:
+		return 2 if tier >= 6 else 1
+	if tier >= 6:
+		return 4
+	if tier >= 4:
+		return 3
+	if tier == 3:
+		return 2
+	return 1
+
+
+func get_occupation_display_name(occ_dict: Dictionary, tier: int, is_secret: bool = false) -> String:
+	var evos_var: Variant = occ_dict.get("evolutions", [])
+	if evos_var is Array and not (evos_var as Array).is_empty():
+		var evos: Array = evos_var as Array
+		var stage: int = get_occupation_evolution_stage(tier, is_secret)
+		var idx: int = clampi(stage - 1, 0, evos.size() - 1)
+		return str(evos[idx])
+	return str(occ_dict.get("name", occ_dict.get("id", "")))
+
+
+func get_gender_entries() -> Array[Dictionary]:
+	var raw_arr: Variant = _config.get("genders", [])
+	var result: Array[Dictionary] = []
 	if raw_arr is Array:
 		for entry in (raw_arr as Array):
-			var g: String = str(entry).strip_edges().to_lower()
-			if not g.is_empty():
-				result.append(g)
+			if entry is Dictionary:
+				var d: Dictionary = (entry as Dictionary).duplicate(true)
+				var gid: String = str(d.get("id", "")).strip_edges().to_lower()
+				if not gid.is_empty():
+					d["id"] = gid
+					result.append(d)
+			else:
+				var gid_str: String = str(entry).strip_edges().to_lower()
+				if not gid_str.is_empty():
+					result.append({"id": gid_str, "name": gid_str, "label": gid_str})
 	if result.is_empty():
-		return ["male", "female"]
+		return [
+			{"id": "male", "name": "ชาย", "label": "หนุ่มหล่อพระนคร"},
+			{"id": "female", "name": "หญิง", "label": "สาวแสบ 2499"},
+			{"id": "queen", "name": "เกย์/กะเทย", "label": "สายตัวแม่ปากซอย"},
+			{"id": "tomdee", "name": "ทอม/ดี้", "label": "สายเท่ลุยซอย"},
+		]
+	return result
+
+
+func get_gender_data(gender_id: String) -> Dictionary:
+	var clean_id: String = gender_id.strip_edges().to_lower()
+	for entry in get_gender_entries():
+		if str(entry.get("id", "")) == clean_id:
+			return entry
+	return {"id": "male", "name": "ชาย", "label": "หนุ่มหล่อพระนคร"}
+
+
+func get_genders() -> Array[String]:
+	var result: Array[String] = []
+	for entry in get_gender_entries():
+		var gid: String = str(entry.get("id", "")).strip_edges().to_lower()
+		if not gid.is_empty():
+			result.append(gid)
+	if result.is_empty():
+		return ["male", "female", "queen", "tomdee"]
 	return result
 
 
 func get_provinces() -> Array[String]:
-	var raw_arr: Variant = _config.get("provinces", ["พระนคร", "ธนบุรี", "เชียงใหม่", "ขอนแก่น", "สงขลา"])
+	var raw_arr: Variant = _config.get("provinces", ["พระนคร", "ธนบุรี", "เชียงใหม่", "ขอนแก่น", "สงขลา", "ชลบุรี", "นครราชสีมา"])
 	var result: Array[String] = []
 	if raw_arr is Array:
 		for entry in (raw_arr as Array):
@@ -567,30 +737,100 @@ func get_provinces() -> Array[String]:
 
 
 func get_starter_preset(gender: String) -> Dictionary:
+	var key: String = gender.strip_edges().to_lower()
 	var presets: Variant = _config.get("starter_presets", {})
 	if presets is Dictionary:
 		var presets_dict: Dictionary = presets
-		var key: String = gender.to_lower()
 		if presets_dict.has(key) and presets_dict[key] is Dictionary:
 			return (presets_dict[key] as Dictionary).duplicate(true)
-		if presets_dict.has("male") and presets_dict["male"] is Dictionary:
-			return (presets_dict["male"] as Dictionary).duplicate(true)
-	return {
-		"id": "male_2499_starter",
-		"label": "ชาย",
-		"default_name": "ไอ้หนุ่มซอย 1",
-		"body_shape": "male_chunky",
-		"skin_color": "#f6c9a2",
-		"top_color": "#8b1e24",
-		"inner_color": "#faf6ef",
-		"bottom_color": "#374151",
-		"default_parts": {},
-	}
+
+	var gdata: Dictionary = get_gender_data(key)
+	var g_name: String = str(gdata.get("name", "ชาย"))
+	match key:
+		"female":
+			return {
+				"id": "female_2499_starter",
+				"label": g_name,
+				"outfit_name": "ชุดสาวแสบ 2499",
+				"default_name": "อีสาวซอย 1",
+				"body_shape": "female_slim",
+				"skin_color": "#fde1c8",
+				"top_color": "#be185d",
+				"inner_color": "#fffbeb",
+				"bottom_color": "#1f2937",
+				"default_parts": {
+					"hair": "hair_female_bob",
+					"face": "face_female_smirk",
+					"arm": "arm_sleeve_roll",
+					"hand": "hand_bare_fist",
+					"leg": "leg_runner_stance",
+				},
+			}
+		"queen":
+			return {
+				"id": "queen_2499_starter",
+				"label": g_name,
+				"outfit_name": "ชุดตัวแม่ปากซอย 2499",
+				"default_name": "เจ๊ตัวแม่ซอย 1",
+				"body_shape": "queen_glam",
+				"skin_color": "#fce2ca",
+				"top_color": "#9333ea",
+				"inner_color": "#fef3c7",
+				"bottom_color": "#312e81",
+				"default_parts": {
+					"hair": "hair_queen_wave",
+					"face": "face_queen_glam",
+					"arm": "arm_sleeve_roll",
+					"hand": "hand_bare_fist",
+					"leg": "leg_runner_stance",
+				},
+			}
+		"tomdee":
+			return {
+				"id": "tomdee_2499_starter",
+				"label": g_name,
+				"outfit_name": "แจ็กเก็ตสายเท่ 2499",
+				"default_name": "พี่เท่ซอย 1",
+				"body_shape": "tomdee_cool",
+				"skin_color": "#f4c8a0",
+				"top_color": "#1e3a8a",
+				"inner_color": "#f8fafc",
+				"bottom_color": "#1f2937",
+				"default_parts": {
+					"hair": "hair_tomdee_slick",
+					"face": "face_tomdee_cool",
+					"arm": "arm_sleeve_roll",
+					"hand": "hand_bare_fist",
+					"leg": "leg_runner_stance",
+				},
+			}
+		_:
+			return {
+				"id": "male_2499_starter",
+				"label": g_name,
+				"outfit_name": "เสื้อกล้ามเชิ้ต 2499",
+				"default_name": "ไอ้หนุ่มซอย 1",
+				"body_shape": "male_chunky",
+				"skin_color": "#f6c9a2",
+				"top_color": "#8b1e24",
+				"inner_color": "#faf6ef",
+				"bottom_color": "#374151",
+				"default_parts": {
+					"hair": "hair_male_pompadour",
+					"face": "face_male_smirk",
+					"arm": "arm_sleeve_roll",
+					"hand": "hand_bare_fist",
+					"leg": "leg_runner_stance",
+				},
+			}
 
 
 func get_starter_body_slot_ids() -> Array[String]:
-	var body_parts_cfg: Dictionary = _config.get("body_parts", {})
-	var raw_slots: Variant = body_parts_cfg.get("starter_slots", ["hair", "face", "arm", "hand", "leg"])
+	var onboarding_cfg: Dictionary = get_onboarding_config()
+	var raw_slots: Variant = onboarding_cfg.get("selectable_parts", [])
+	if not (raw_slots is Array) or (raw_slots as Array).is_empty():
+		var body_parts_cfg: Dictionary = _config.get("body_parts", {})
+		raw_slots = body_parts_cfg.get("starter_slots", ["arm", "hand", "leg", "face", "hair"])
 	var result: Array[String] = []
 	if raw_slots is Array:
 		for entry in (raw_slots as Array):
@@ -599,8 +839,56 @@ func get_starter_body_slot_ids() -> Array[String]:
 			if not slot_id.is_empty() and slot_id != "tattoo":
 				result.append(slot_id)
 	if result.is_empty():
-		return ["hair", "face", "arm", "hand", "leg"]
+		return ["arm", "hand", "leg", "face", "hair"]
 	return result
+
+
+func _get_fallback_starter_grade_c_parts() -> Dictionary:
+	return {
+		"hair": [
+			{"id": "hair_male_pompadour", "name": "ปอมปาดัวร์ 2499", "style": "male_pompadour", "gender": "male", "bonus_pct": 3},
+			{"id": "hair_male_spiky", "name": "ตั้งเด่เด็กซอย", "style": "male_spiky", "gender": "male", "bonus_pct": 4},
+			{"id": "hair_male_parted", "name": "แสกข้างเด็กเรียนแสบ", "style": "male_parted", "gender": "male", "bonus_pct": 3},
+			{"id": "hair_female_bob", "name": "บ๊อบสั้นสาวพระนคร", "style": "female_bob", "gender": "female", "bonus_pct": 3},
+			{"id": "hair_female_ponytail", "name": "หางม้าสายลุย", "style": "female_ponytail", "gender": "female", "bonus_pct": 4},
+			{"id": "hair_female_ribbon", "name": "ผูกโบว์ดาวงานวัด", "style": "female_ribbon", "gender": "female", "bonus_pct": 3},
+			{"id": "hair_queen_wave", "name": "ลอนใหญ่ตัวแม่ 2499", "style": "queen_wave", "gender": "queen", "bonus_pct": 4},
+			{"id": "hair_queen_beehive", "name": "ตีโป่งราชินีซอย", "style": "queen_beehive", "gender": "queen", "bonus_pct": 3},
+			{"id": "hair_queen_bob", "name": "บ๊อบเชิดปากซอย", "style": "female_bob", "gender": "queen", "bonus_pct": 3},
+			{"id": "hair_tomdee_slick", "name": "เสยเรียบสายเท่", "style": "tomdee_slick", "gender": "tomdee", "bonus_pct": 4},
+			{"id": "hair_tomdee_spiky", "name": "รองทรงซอยสั้น", "style": "male_spiky", "gender": "tomdee", "bonus_pct": 3},
+			{"id": "hair_tomdee_parted", "name": "แสกข้างมาดนิ่ง", "style": "male_parted", "gender": "tomdee", "bonus_pct": 3},
+		],
+		"face": [
+			{"id": "face_male_smirk", "name": "ยิ้มกวนตีน", "style": "male_smirk", "gender": "male", "bonus_pct": 3},
+			{"id": "face_male_glare", "name": "คิ้วขมวดหาเรื่อง", "style": "male_glare", "gender": "male", "bonus_pct": 4},
+			{"id": "face_male_cool", "name": "มาดนิ่งจิบโอเลี้ยง", "style": "male_cool", "gender": "male", "bonus_pct": 3},
+			{"id": "face_female_smirk", "name": "ยิ้มร้ายสายแสบ", "style": "female_smirk", "gender": "female", "bonus_pct": 3},
+			{"id": "face_female_wink", "name": "ขยิบตาพิฆาต", "style": "female_wink", "gender": "female", "bonus_pct": 4},
+			{"id": "face_female_fierce", "name": "ตาดุคุมซอย", "style": "female_fierce", "gender": "female", "bonus_pct": 3},
+			{"id": "face_queen_glam", "name": "ตาคมปากจี๊ดตัวแม่", "style": "queen_glam", "gender": "queen", "bonus_pct": 4},
+			{"id": "face_queen_wink", "name": "จิกกล้องแตก", "style": "female_wink", "gender": "queen", "bonus_pct": 3},
+			{"id": "face_queen_fierce", "name": "สายตาวีนระดับตำนาน", "style": "female_fierce", "gender": "queen", "bonus_pct": 3},
+			{"id": "face_tomdee_cool", "name": "ยิ้มมุมปากสายเท่", "style": "tomdee_cool", "gender": "tomdee", "bonus_pct": 4},
+			{"id": "face_tomdee_glare", "name": "ตาดุดันลุยซอย", "style": "male_glare", "gender": "tomdee", "bonus_pct": 3},
+			{"id": "face_tomdee_smirk", "name": "หน้ากวนขวัญใจซอย", "style": "male_smirk", "gender": "tomdee", "bonus_pct": 3},
+		],
+		"arm": [
+			{"id": "arm_sleeve_roll", "name": "พับแขนเสื้อพร้อมบวก", "style": "rolled_sleeve", "gender": "all", "bonus_pct": 3},
+			{"id": "arm_wrist_band", "name": "ผ้าพันข้อมือนักมวย", "style": "wrist_band", "gender": "all", "bonus_pct": 4},
+			{"id": "arm_watch_retro", "name": "นาฬิกาเหล็ก 2499", "style": "retro_watch", "gender": "all", "bonus_pct": 3},
+		],
+		"hand": [
+			{"id": "hand_bare_fist", "name": "หมัดเปล่าเด็กซอย", "style": "bare_fist", "gender": "all", "bonus_pct": 3},
+			{"id": "hand_tape_wrap", "name": "พันผ้าดิบกันมือแตก", "style": "tape_wrap", "gender": "all", "bonus_pct": 4},
+			{"id": "hand_lucky_ring", "name": "แหวนทองเหลืองนำโชค", "style": "lucky_ring", "gender": "all", "bonus_pct": 3},
+		],
+		"leg": [
+			{"id": "leg_runner_stance", "name": "ท่ายืนพร้อมวิ่งหนี", "style": "runner_stance", "gender": "all", "bonus_pct": 3},
+			{"id": "leg_wide_stance", "name": "กางขาข่มขวัญ", "style": "wide_stance", "gender": "all", "bonus_pct": 4},
+			{"id": "leg_sneaker_retro", "name": "ผ้าใบเก่าเก๋าซอย", "style": "retro_sneaker", "gender": "all", "bonus_pct": 3},
+		],
+	}
 
 
 func get_starter_grade_c_parts(slot_id: String, gender: String = "male") -> Array[Dictionary]:
@@ -610,6 +898,8 @@ func get_starter_grade_c_parts(slot_id: String, gender: String = "male") -> Arra
 	var clean_gender: String = gender.strip_edges().to_lower()
 	var body_parts_cfg: Dictionary = _config.get("body_parts", {})
 	var starter_map: Variant = body_parts_cfg.get("starter_grade_c_parts", {})
+	if not (starter_map is Dictionary) or (starter_map as Dictionary).is_empty():
+		starter_map = _get_fallback_starter_grade_c_parts()
 	var result: Array[Dictionary] = []
 	if starter_map is Dictionary:
 		var slot_list: Variant = (starter_map as Dictionary).get(clean_slot, [])
@@ -629,6 +919,8 @@ func get_starter_part_by_id(slot_id: String, part_id: String) -> Dictionary:
 		return {}
 	var body_parts_cfg: Dictionary = _config.get("body_parts", {})
 	var starter_map: Variant = body_parts_cfg.get("starter_grade_c_parts", {})
+	if not (starter_map is Dictionary) or (starter_map as Dictionary).is_empty():
+		starter_map = _get_fallback_starter_grade_c_parts()
 	if starter_map is Dictionary:
 		var slot_list: Variant = (starter_map as Dictionary).get(clean_slot, [])
 		if slot_list is Array:
@@ -640,9 +932,53 @@ func get_starter_part_by_id(slot_id: String, part_id: String) -> Dictionary:
 
 func get_shop_config() -> Dictionary:
 	var shop_cfg: Variant = _config.get("shop", {})
-	if shop_cfg is Dictionary:
+	if shop_cfg is Dictionary and not (shop_cfg as Dictionary).is_empty():
 		return (shop_cfg as Dictionary).duplicate(true)
-	return {}
+	return {
+		"real_money_items": [
+			{
+				"id": "tier4_boss_card",
+				"name": "บัตรเจ้าพ่อระดับตำนาน (Tier 6)",
+				"description": "ปลดล็อกสิทธิ์เลื่อนขั้นเป็นเจ้าพ่อขั้น 6 + ออร่าทอง + บอดี้การ์ด",
+				"price_thb": 199,
+				"price_stars": 250,
+				"grants": {"has_boss_card": true},
+			},
+			{
+				"id": "custom_face_card",
+				"name": "บัตรสลักหน้าเจ้าพ่อ",
+				"description": "อัปโหลดหน้าจริงพร้อมฟิลเตอร์ซีเปีย 2499 แปะทับตัวละคร",
+				"price_thb": 99,
+				"price_stars": 120,
+				"grants": {"has_face_engraving_card": true},
+			},
+		],
+		"gem_packs": [
+			{
+				"id": "gems_pack_starter",
+				"name": "ถุงเพชรเริ่มต้น (120 Gems)",
+				"description": "ใช้รีโรลอวัยวะ ปลดล็อกช่องอุปกรณ์ หรือซื้อตั๋วแปลงโฉม",
+				"price_thb": 35,
+				"price_stars": 50,
+				"grants": {"gems": 120},
+			},
+			{
+				"id": "gems_pack_boss",
+				"name": "หีบเพชรเจ้าพ่อ (500 Gems)",
+				"description": "คุ้มสุดสำหรับสายรีโรลและบิดดิ้งข้ามซอย",
+				"price_thb": 129,
+				"price_stars": 160,
+				"grants": {"gems": 500},
+			},
+		],
+		"gem_utilities": [
+			{"id": "oliang_drink", "name": "น้ำโอเลี้ยงชูกำลัง", "description": "ฟื้นแต้มขโมย +1 ทันที", "gems_cost": 15},
+			{"id": "anti_steal_safe", "name": "ตู้เซฟกันล้วง 6 ชม.", "description": "ป้องกันโดนล้วงกระเป๋า 6 ชั่วโมง", "gems_cost": 35},
+			{"id": "soi_megaphone", "name": "โทรโข่งประกาศทั้งซอย", "description": "ส่งข้อความประกาศเด่นกลางแชตซอย", "gems_cost": 25},
+			{"id": "secret_fortune_slip", "name": "ใบดูดวงลับอาชีพลับ", "description": "ส่องเงื่อนไขอาชีพลับที่ใกล้ปลดล็อกที่สุด", "gems_cost": 15},
+			{"id": "gender_change_ticket", "name": "ตั๋วแปลงโฉม 2499", "description": "เปลี่ยนเพศตัวละครโดยคงสถิติและชิ้นส่วนที่ล็อคไว้", "gems_cost": 150},
+		],
+	}
 
 
 func get_shop_real_money_items() -> Array[Dictionary]:
@@ -689,4 +1025,5 @@ func get_shop_item_by_id(item_id: String) -> Dictionary:
 		if str(entry.get("id", "")) == item_id:
 			return entry
 	return {}
+
 

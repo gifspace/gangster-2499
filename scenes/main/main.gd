@@ -17,6 +17,7 @@ const BATTLE_REPLAY_TAB_SCENE: PackedScene = preload("res://scenes/battle_replay
 const SOCIAL_CHAT_TAB_SCENE: PackedScene = preload("res://scenes/social_chat/social_chat_tab.tscn")
 const CHARACTER_CREATOR_SCENE: PackedScene = preload("res://scenes/onboarding/character_creator.tscn")
 const SHOP_MODAL_SCENE: PackedScene = preload("res://scenes/main/shop_modal.tscn")
+const WELCOME_BACK_MODAL_SCENE: PackedScene = preload("res://scenes/main/welcome_back_modal.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "soi_patrol", "label": "เดินซอย", "subtitle": "Async Soi Patrol (Day 3)"},
@@ -54,6 +55,7 @@ var _active_tab_id: String = "avatar"
 var _active_sub_scene: Node = null
 var _onboarding_overlay: Control = null
 var _shop_modal: Control = null
+var _welcome_back_modal: Control = null
 var _nav_buttons: Dictionary = {}
 var _auto_logs: Array[String] = []
 var _pending_bidding_target: Dictionary = {}
@@ -69,6 +71,7 @@ func _ready() -> void:
 	_refresh_hud()
 	_select_tab("soi_patrol")
 	_check_and_show_onboarding()
+	_check_and_show_welcome_back()
 	_handle_telegram_start_param()
 	EventBus.post_auto_log("ยินดีต้อนรับสู่ %s — พร้อมลุยซอย!" % str(ConfigManager.get_meta_info().get("project", "2499")), "system")
 
@@ -76,6 +79,13 @@ func _ready() -> void:
 func _check_and_show_onboarding() -> void:
 	if not bool(SaveManager.state.get("onboarding_completed", false)):
 		_show_onboarding_creator()
+
+
+func _check_and_show_welcome_back() -> void:
+	if not bool(SaveManager.state.get("onboarding_completed", false)):
+		return
+	if SaveManager.has_pending_idle_reward():
+		open_welcome_back_modal(SaveManager.get_pending_idle_reward())
 
 
 func _show_onboarding_creator() -> void:
@@ -194,6 +204,8 @@ func _connect_signals() -> void:
 
 	EventBus.currency_changed.connect(_on_currency_changed)
 	EventBus.exp_changed.connect(_on_exp_changed)
+	EventBus.level_changed.connect(_on_level_changed)
+	EventBus.idle_reward_ready.connect(_on_idle_reward_ready)
 	EventBus.stats_recalculated.connect(_on_stats_recalculated)
 	EventBus.auto_log_posted.connect(_on_auto_log_posted)
 	EventBus.tier_upgraded.connect(_on_tier_upgraded)
@@ -385,15 +397,16 @@ func _update_placeholder_body() -> void:
 func _refresh_hud() -> void:
 	var st: Dictionary = SaveManager.state
 	var tier_num: int = int(st.get("tier", 1))
+	var lv_num: int = int(st.get("level", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
-	var tier_name: String = str(tier_data.get("name", "Tier %d" % tier_num))
+	var tier_name: String = str(tier_data.get("name", "ขั้น %d" % tier_num))
 
 	player_name_label.text = str(st.get("player_name", ""))
 	location_label.text = "%s • %s" % [str(st.get("province", "")), str(st.get("soi_id", ""))]
-	tier_badge_label.text = "Tier %d: %s" % [tier_num, tier_name]
+	tier_badge_label.text = "Lv.%d • ขั้น %d: %s" % [lv_num, tier_num, tier_name]
 
 	_update_currency_labels(int(st.get("cash", 0)), int(st.get("gems", 0)))
-	_update_exp_bar(float(st.get("active_exp", 0.0)), tier_num)
+	_update_exp_bar(float(st.get("exp", 0)), tier_num)
 	_update_stamina_label()
 
 
@@ -402,17 +415,13 @@ func _update_currency_labels(cash: int, gems: int) -> void:
 	gems_label.text = "Gems: %d" % gems
 
 
-func _update_exp_bar(exp_val: float, tier_num: int) -> void:
-	var next_req: float = SaveManager.get_next_tier_exp_req()
-	var active_mult: float = float(SaveManager.computed_stats.get("active_exp_mult", 1.5))
-	if next_req <= 0.0:
-		exp_bar.max_value = 100.0
-		exp_bar.value = 100.0
-		exp_label.text = "Active EXP: MAX (Tier %d) | x%.2f" % [tier_num, active_mult]
-	else:
-		exp_bar.max_value = next_req
-		exp_bar.value = clampf(exp_val, 0.0, next_req)
-		exp_label.text = "Active EXP: %.2f / %.1f ชม. (x%.2f)" % [exp_val / 3600.0, next_req / 3600.0, active_mult]
+func _update_exp_bar(_exp_val: float, _tier_num: int) -> void:
+	var lv: int = int(SaveManager.state.get("level", 1))
+	var cur_exp: int = int(SaveManager.state.get("exp", 0))
+	var exp_to_next: int = SaveManager.get_exp_to_next_level(lv)
+	exp_bar.max_value = float(maxi(exp_to_next, 1))
+	exp_bar.value = clampf(float(cur_exp), 0.0, float(maxi(exp_to_next, 1)))
+	exp_label.text = "Lv.%d | EXP %d / %d" % [lv, cur_exp, exp_to_next]
 	_update_stamina_label()
 
 
@@ -470,6 +479,15 @@ func _on_exp_changed(exp_val: float, tier_num: int) -> void:
 	_update_exp_bar(exp_val, tier_num)
 
 
+func _on_level_changed(_lv: int, _exp: int, _exp_to_next: int) -> void:
+	_refresh_hud()
+
+
+func _on_idle_reward_ready(summary: Dictionary) -> void:
+	if bool(SaveManager.state.get("onboarding_completed", false)):
+		open_welcome_back_modal(summary)
+
+
 func _on_stats_recalculated(_stats_dict: Dictionary) -> void:
 	_refresh_hud()
 	_update_placeholder_body()
@@ -511,6 +529,24 @@ func open_shop_modal() -> Control:
 
 func get_shop_modal() -> Control:
 	return _shop_modal
+
+
+func open_welcome_back_modal(summary: Dictionary = {}) -> Control:
+	var data: Dictionary = summary if not summary.is_empty() else SaveManager.get_pending_idle_reward()
+	if _welcome_back_modal != null and is_instance_valid(_welcome_back_modal):
+		if _welcome_back_modal.has_method("open_with_summary"):
+			_welcome_back_modal.call("open_with_summary", data)
+		return _welcome_back_modal
+	var modal: Control = WELCOME_BACK_MODAL_SCENE.instantiate() as Control
+	add_child(modal)
+	_welcome_back_modal = modal
+	if modal.has_method("open_with_summary"):
+		modal.call("open_with_summary", data)
+	return modal
+
+
+func get_welcome_back_modal() -> Control:
+	return _welcome_back_modal
 
 
 func _on_open_shop_requested(_focus_section: String = "") -> void:

@@ -134,21 +134,44 @@ theme_override_font_sizes/font_size = 14
 text = "เพศ:"
 vertical_alignment = 1
 
-[node name="BtnGenderMale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+[node name="GenderGrid" type="GridContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+columns = 2
+
+[node name="BtnGenderMale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
 text = "ชาย"
 
-[node name="BtnGenderFemale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+[node name="BtnGenderFemale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 38)
+custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 13
 text = "หญิง"
+
+[node name="BtnGenderQueen" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "เกย์/กะเทย"
+
+[node name="BtnGenderTomdee" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 13
+text = "ทอม/ดี้"
 
 [node name="NameRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
 layout_mode = 2

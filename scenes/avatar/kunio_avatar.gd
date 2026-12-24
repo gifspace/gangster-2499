@@ -93,22 +93,34 @@ func is_tattoo_visible() -> bool:
 	return layer_tattoo != null and layer_tattoo.visible
 
 
+func _is_feminine_gender() -> bool:
+	return _current_gender == "female" or _current_gender == "queen"
+
+
+func _normalize_gender(gender: String) -> String:
+	var clean: String = gender.strip_edges().to_lower()
+	if clean in ["male", "female", "queen", "tomdee"]:
+		return clean
+	return "male"
+
+
 func set_gender(gender: String) -> void:
-	var clean_gender: String = gender.strip_edges().to_lower()
-	if clean_gender != "female":
-		clean_gender = "male"
+	var clean_gender: String = _normalize_gender(gender)
 	if _current_gender == clean_gender:
 		return
 	_current_gender = clean_gender
-	if clean_gender == "female":
-		if not str(_part_styles.get("hair", "")).begins_with("female_"):
+	match clean_gender:
+		"female":
 			_part_styles["hair"] = "female_bob"
-		if not str(_part_styles.get("face", "")).begins_with("female_"):
 			_part_styles["face"] = "female_smirk"
-	else:
-		if not str(_part_styles.get("hair", "")).begins_with("male_"):
+		"queen":
+			_part_styles["hair"] = "female_wavy"
+			_part_styles["face"] = "female_cute_sass"
+		"tomdee":
+			_part_styles["hair"] = "male_spiky"
+			_part_styles["face"] = "male_cheeky"
+		_:
 			_part_styles["hair"] = "male_pompadour"
-		if not str(_part_styles.get("face", "")).begins_with("male_"):
 			_part_styles["face"] = "male_smirk"
 	if not _placeholder_groups.is_empty():
 		_rebuild_gendered_layers()
@@ -135,9 +147,7 @@ func _sync_sprite_slot_visibility() -> void:
 
 
 func apply_from_state(player_state: Dictionary) -> void:
-	var gender_val: String = str(player_state.get("gender", "male")).strip_edges().to_lower()
-	if gender_val != "female":
-		gender_val = "male"
+	var gender_val: String = _normalize_gender(str(player_state.get("gender", "male")))
 	var gender_changed: bool = (_current_gender != gender_val)
 	_current_gender = gender_val
 
@@ -228,9 +238,21 @@ func _resolve_part_style(slot_id: String, part_dict: Dictionary) -> String:
 			return cfg_style
 	match slot_id:
 		"hair":
-			return "female_bob" if _current_gender == "female" else "male_pompadour"
+			if _current_gender == "queen":
+				return "female_wavy"
+			if _current_gender == "female":
+				return "female_bob"
+			if _current_gender == "tomdee":
+				return "male_spiky"
+			return "male_pompadour"
 		"face":
-			return "female_smirk" if _current_gender == "female" else "male_smirk"
+			if _current_gender == "queen":
+				return "female_cute_sass"
+			if _current_gender == "female":
+				return "female_smirk"
+			if _current_gender == "tomdee":
+				return "male_cheeky"
+			return "male_smirk"
 		"arm":
 			return "rolled_sleeve"
 		"hand":
@@ -310,15 +332,21 @@ func _apply_body_part_tint(slot_id: String, part_data: Dictionary) -> void:
 				elif target_layer == "tattoo":
 					poly.color = rarity_col.darkened(0.15) if rarity != "C" else Color("#1f2937")
 				elif target_layer == "hair":
-					var base_hair: Color = HAIR_CHESTNUT_BASE if _current_gender == "female" else HAIR_DARK_BASE
+					var base_hair: Color = HAIR_DARK_BASE
+					if _current_gender == "female":
+						base_hair = HAIR_CHESTNUT_BASE
+					elif _current_gender == "queen":
+						base_hair = Color("#581c87")
+					elif _current_gender == "tomdee":
+						base_hair = Color("#1e293b")
 					poly.color = rarity_col if rarity != "C" else base_hair
 				elif target_layer == "hand":
 					poly.color = rarity_col if rarity != "C" else skin_col
 				elif target_layer == "leg":
-					var default_leg_col: Color = skin_col if _current_gender == "female" else Color("#374151")
+					var default_leg_col: Color = skin_col if _is_feminine_gender() else Color("#374151")
 					poly.color = rarity_col if rarity != "C" else default_leg_col
 				elif target_layer == "arm":
-					var default_arm_col: Color = skin_col if _current_gender == "female" else Color("#9ca3af")
+					var default_arm_col: Color = skin_col if _is_feminine_gender() else (Color("#1e3a8a") if _current_gender == "tomdee" else Color("#9ca3af"))
 					poly.color = rarity_col if rarity != "C" else default_arm_col
 				else:
 					poly.color = rarity_col
@@ -331,7 +359,7 @@ func _apply_body_part_tint(slot_id: String, part_data: Dictionary) -> void:
 
 
 func _get_skin_color() -> Color:
-	return SKIN_COLOR_FEMALE if _current_gender == "female" else SKIN_COLOR_MALE
+	return SKIN_COLOR_FEMALE if _is_feminine_gender() else SKIN_COLOR_MALE
 
 
 func set_equipment(slot_id: String, item_data: Dictionary) -> void:
@@ -666,7 +694,7 @@ func _rebuild_leg_visual() -> void:
 	var leg_style: String = str(_part_styles.get("leg", "runner_stance"))
 	var spread: float = 4.0 if leg_style == "wide_stance" else (2.0 if leg_style == "agile_step" else 0.0)
 
-	if _current_gender == "female":
+	if _is_feminine_gender():
 		var skin_col: Color = _get_skin_color()
 		var left_leg := _add_outlined_poly(
 			leg_holder,
@@ -733,26 +761,29 @@ func _rebuild_body_visual() -> void:
 	var body_holder: Node2D = _placeholder_groups["body_base"]
 	_clear_holder(body_holder)
 
-	if _current_gender == "female":
+	if _is_feminine_gender():
+		var top_col: Color = Color("#9333ea") if _current_gender == "queen" else FEMALE_TOP_BASE
+		var bow_col: Color = Color("#f59e0b") if _current_gender == "queen" else Color("#f43f5e")
+		var skirt_col: Color = Color("#312e81") if _current_gender == "queen" else FEMALE_SKIRT_BASE
 		# Retro 2499 sleeveless blouse (tapered Kunio torso)
 		_add_outlined_poly(
 			body_holder,
 			PackedVector2Array([Vector2(-20, -12), Vector2(20, -12), Vector2(17, 13), Vector2(-17, 13)]),
-			FEMALE_TOP_BASE,
+			top_col,
 			3.2
 		)
 		# Retro collar bow / trim
 		_add_outlined_poly(
 			body_holder,
 			PackedVector2Array([Vector2(-8, -12), Vector2(8, -12), Vector2(4, -3), Vector2(-4, -3)]),
-			Color("#f43f5e"),
+			bow_col,
 			2.0
 		)
 		# Flared retro 2499 A-line skirt
 		_add_outlined_poly(
 			body_holder,
 			PackedVector2Array([Vector2(-18, 12), Vector2(18, 12), Vector2(27, 32), Vector2(-27, 32)]),
-			FEMALE_SKIRT_BASE,
+			skirt_col,
 			3.2
 		)
 		# Gold waist sash
@@ -763,11 +794,12 @@ func _rebuild_body_visual() -> void:
 			2.0
 		)
 	else:
+		var jacket_col: Color = Color("#1e3a8a") if _current_gender == "tomdee" else JACKET_BASE
 		# Chunky Kunio torso & 1956 collar shirt/jacket
 		_add_outlined_poly(
 			body_holder,
 			PackedVector2Array([Vector2(-24, -12), Vector2(24, -12), Vector2(26, 26), Vector2(-26, 26)]),
-			JACKET_BASE,
+			jacket_col,
 			3.5
 		)
 		_add_outlined_poly(
@@ -797,7 +829,7 @@ func _rebuild_arm_visual() -> void:
 	var left_arm: Polygon2D
 	var right_arm: Polygon2D
 
-	if _current_gender == "female":
+	if _is_feminine_gender():
 		var skin_col: Color = _get_skin_color()
 		left_arm = _add_outlined_poly(
 			arm_holder,
@@ -898,11 +930,11 @@ func _rebuild_head_visual() -> void:
 	_aura_polygons["head_face"] = face_aura
 
 	var skin_col: Color = _get_skin_color()
-	var face_style: String = str(_part_styles.get("face", "female_smirk" if _current_gender == "female" else "male_smirk"))
+	var face_style: String = str(_part_styles.get("face", "female_smirk" if _is_feminine_gender() else "male_smirk"))
 
 	# Oversized 2-head-tall Kunio chibi head
 	var head_pts: PackedVector2Array
-	if _current_gender == "female":
+	if _is_feminine_gender():
 		head_pts = PackedVector2Array([
 			Vector2(-29, -73), Vector2(29, -73),
 			Vector2(34, -60), Vector2(33, -23),
@@ -921,7 +953,7 @@ func _rebuild_head_visual() -> void:
 	_rarity_tint_targets["head_face"] = [head_poly]
 
 	# Ears
-	var ear_x: float = 33.0 if _current_gender == "female" else 34.0
+	var ear_x: float = 33.0 if _is_feminine_gender() else 34.0
 	_add_outlined_poly(head_holder, PackedVector2Array([Vector2(-ear_x - 5, -50), Vector2(-ear_x, -50), Vector2(-ear_x, -36), Vector2(-ear_x - 5, -36)]), skin_col, 2.4)
 	_add_outlined_poly(head_holder, PackedVector2Array([Vector2(ear_x, -50), Vector2(ear_x + 5, -50), Vector2(ear_x + 5, -36), Vector2(ear_x, -36)]), skin_col, 2.4)
 
@@ -929,7 +961,7 @@ func _rebuild_head_visual() -> void:
 	_eye_normal_node = Node2D.new()
 	head_holder.add_child(_eye_normal_node)
 
-	if _current_gender == "female":
+	if _is_feminine_gender():
 		# Rosy chibi blush cheeks
 		_eye_normal_node.add_child(_make_circle_poly(Vector2(-21, -30), 5.5, 10, Color(BLUSH_COLOR.r, BLUSH_COLOR.g, BLUSH_COLOR.b, 0.7)))
 		_eye_normal_node.add_child(_make_circle_poly(Vector2(21, -30), 5.5, 10, Color(BLUSH_COLOR.r, BLUSH_COLOR.g, BLUSH_COLOR.b, 0.7)))
@@ -1021,8 +1053,18 @@ func _rebuild_hair_visual() -> void:
 	hair_holder.add_child(hair_aura)
 	_aura_polygons["hair"] = hair_aura
 
-	var hair_style: String = str(_part_styles.get("hair", "female_bob" if _current_gender == "female" else "male_pompadour"))
-	var base_hair_col: Color = HAIR_CHESTNUT_BASE if _current_gender == "female" else HAIR_DARK_BASE
+	var hair_style: String = str(_part_styles.get("hair", "female_bob" if _is_feminine_gender() else "male_pompadour"))
+	if hair_style == "queen_wave" or hair_style == "queen_beehive":
+		hair_style = "female_wavy"
+	elif hair_style == "tomdee_slick":
+		hair_style = "male_pompadour"
+	var base_hair_col: Color = HAIR_DARK_BASE
+	if _current_gender == "female":
+		base_hair_col = HAIR_CHESTNUT_BASE
+	elif _current_gender == "queen":
+		base_hair_col = Color("#581c87")
+	elif _current_gender == "tomdee":
+		base_hair_col = Color("#1e293b")
 	var tint_list: Array = []
 
 	match hair_style:

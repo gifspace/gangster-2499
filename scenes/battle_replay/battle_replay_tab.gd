@@ -663,6 +663,8 @@ func get_fighter_spotlight_info(fighter: Dictionary) -> Dictionary:
 	var avatar_state: Dictionary = fighter.get("avatar_state", {})
 	var equip_dict: Dictionary = avatar_state.get("equipment", {})
 	var fighter_name: String = str(fighter.get("name", "นักเลง"))
+	var tier_num: int = int(avatar_state.get("tier", int(fighter.get("tier", 1))))
+	var occ_name: String = str(fighter.get("occupation_name", str(avatar_state.get("occupation_name", ""))))
 
 	var best_rarity: String = ""
 	var best_rank: int = -1
@@ -679,9 +681,8 @@ func get_fighter_spotlight_info(fighter: Dictionary) -> Dictionary:
 					best_rarity = r
 					best_item_name = str(item.get("name", "อาวุธลับ"))
 
-	var tier_num: int = int(avatar_state.get("tier", int(fighter.get("tier", 1))))
-	if not best_rarity.is_empty():
-		var rarity_th: String = "ตำนานลับ" if best_rarity == "MYTHIC" else ("ระดับตำนาน" if best_rarity == "LEGEND" else "ระดับ S")
+	if best_rarity == "MYTHIC" or best_rarity == "LEGEND":
+		var rarity_th: String = "ตำนานลับ" if best_rarity == "MYTHIC" else "ระดับตำนาน"
 		return {
 			"eligible": true,
 			"rarity": best_rarity,
@@ -690,13 +691,35 @@ func get_fighter_spotlight_info(fighter: Dictionary) -> Dictionary:
 			"quote": "%s ชัก [%s - %s] ฟาดทั้งซอย!" % [fighter_name, best_item_name, rarity_th],
 		}
 
-	if tier_num >= 4:
+	# Patch A: Tier 6 Occupation 1.0s zoom spotlight
+	if tier_num >= 6 and ConfigManager.is_tier6_occupation_spotlight_enabled() and not occ_name.is_empty():
 		return {
 			"eligible": true,
-			"rarity": "TIER 4",
-			"item_name": "ออร่าเจ้าพ่อระดับตำนาน",
+			"rarity": "TIER 6",
+			"item_name": occ_name,
+			"is_mythic": true,
+			"tier6_occupation": true,
+			"quote": "%s เปิดร่างแรร์ขั้น 6 [%s] สะเทือนทั้งซอย!" % [fighter_name, occ_name],
+		}
+
+	if not best_rarity.is_empty():
+		return {
+			"eligible": true,
+			"rarity": best_rarity,
+			"item_name": best_item_name,
 			"is_mythic": false,
-			"quote": "%s ระเบิดออร่า [เจ้าพ่อ Tier 4] ข่มขวัญทั้งซอย!" % fighter_name,
+			"quote": "%s ชัก [%s - ระดับ S] ฟาดทั้งซอย!" % [fighter_name, best_item_name],
+		}
+
+	if tier_num >= 4:
+		var tier_tag: String = "TIER %d" % tier_num
+		var aura_title: String = "ออร่าเจ้าพ่อระดับตำนาน" if tier_num >= 6 else "ออร่าขาใหญ่คุมซอย"
+		return {
+			"eligible": true,
+			"rarity": tier_tag,
+			"item_name": aura_title,
+			"is_mythic": tier_num >= 6,
+			"quote": "%s ระเบิดออร่า [%s] ข่มขวัญทั้งซอย!" % [fighter_name, aura_title],
 		}
 
 	return {"eligible": false}
@@ -717,10 +740,13 @@ func _rarity_order(rarity: String) -> int:
 func _build_player_team(player_pwr: int) -> Array[Dictionary]:
 	var team: Array[Dictionary] = []
 	var st: Dictionary = SaveManager.state
+	var occ_info: Dictionary = SaveManager.get_current_occupation_info()
 	var player_avatar_state: Dictionary = {
 		"gender": str(st.get("gender", "male")),
 		"base_character_id": str(st.get("base_character_id", "")),
 		"tier": int(st.get("tier", 1)),
+		"occupation_id": str(occ_info.get("id", "")),
+		"occupation_name": str(occ_info.get("name", "")),
 		"body_parts": (st.get("body_parts", {}) as Dictionary).duplicate(true),
 		"equipment": (st.get("equipment", {}) as Dictionary).duplicate(true),
 		"custom_face_enabled": bool(st.get("custom_face_enabled", false)),
@@ -731,6 +757,8 @@ func _build_player_team(player_pwr: int) -> Array[Dictionary]:
 		"key": "A_0",
 		"name": str(st.get("player_name", "ไอ้หนุ่มซอย 1")),
 		"tier": int(st.get("tier", 1)),
+		"occupation_id": str(occ_info.get("id", "")),
+		"occupation_name": str(occ_info.get("name", "")),
 		"power": player_pwr,
 		"max_hp": maxi(player_pwr * 2, 400),
 		"avatar_state": player_avatar_state,

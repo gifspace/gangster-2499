@@ -1,24 +1,36 @@
 {
   "meta": {
     "project": "2499 อันธพาลครองเมือง",
-    "version": "1.0.0-mvp",
+    "version": "2.0.0-full-spec",
     "engine": "Godot 4 (Compatibility WebGL 2.0, Single-threaded)",
     "art_style": "Retro Kunio-inspired oversized chibi head, cheeky 1956 Bangkok",
     "use_ai_in_game": false
   },
   "constants": {
     "soi_max_members": 100,
-    "hierarchy": ["soi", "province", "region", "country"],
+    "hierarchy": [
+      "soi",
+      "province",
+      "region",
+      "country"
+    ],
+    "exp_formula": {
+      "base": 150,
+      "exponent": 1.35,
+      "note": "exp_to_next = round(150 * pow(level, 1.35))"
+    },
     "steal_item_drop_rate_min": 0.01,
-    "steal_item_drop_rate_max": 0.10,
+    "steal_item_drop_rate_max": 0.1,
     "counter_steal_window_sec": 300,
     "bidding_window_min": 60,
     "free_envelope_interval_sec": 14400,
+    "safe_deposit_fee_pct": 0.05,
     "stamina": {
       "steal_max": 3,
       "steal_refill_sec": 2100,
       "brawl_max": 5,
-      "brawl_refill_sec": 1200
+      "brawl_refill_sec": 1200,
+      "arena_daily_tickets": 5
     },
     "reroll_lock_cost_gems": {
       "0": 20,
@@ -28,373 +40,982 @@
     },
     "pity": {
       "guarantee_A_plus": 20,
-      "guarantee_S_plus": 50
+      "guarantee_S_plus": 50,
+      "guarantee_legend_or_mythic": false
     },
-    "active_exp_multiplier_range": [1.5, 2.0],
+    "idle_offline": {
+      "drop_rate_mult": 0.3,
+      "cooldown_mult": 5,
+      "max_offline_sec_free": 28800,
+      "max_offline_sec_pass": 43200,
+      "max_items_per_claim": 3,
+      "allowed_rarities": [
+        "C",
+        "B",
+        "A",
+        "S"
+      ],
+      "allow_legend_or_mythic": false,
+      "welcome_back_min_sec": 1800,
+      "double_claim_gems_cost": 20,
+      "double_claim_allow_share": true
+    },
     "flash_hot_time": {
       "duration_sec": 900,
-      "interval_hours": [2, 3],
+      "interval_hours": [
+        2,
+        3
+      ],
       "events": [
-        { "id": "blackout", "name": "ไฟดับหน้าซอย", "steal_rate_bonus": 0.20, "steal_cd_mult": 0.5 },
-        { "id": "police_lunch", "name": "สายตรวจพักเที่ยง", "brawl_stamina_mult": 2.0, "no_loss_penalty": true },
-        { "id": "cart_crash", "name": "รถขายของหลุดโค้ง", "popup_cash_mult": 2.0 }
+        {
+          "id": "blackout",
+          "name": "ไฟดับหน้าซอย",
+          "steal_rate_bonus": 0.2,
+          "steal_cd_mult": 0.5
+        },
+        {
+          "id": "police_lunch",
+          "name": "สายตรวจพักเที่ยง",
+          "brawl_stamina_mult": 2,
+          "no_loss_penalty": true
+        },
+        {
+          "id": "cart_crash",
+          "name": "รถขายของหลุดโค้ง",
+          "popup_cash_mult": 2
+        }
       ]
     }
+  },
+  "genders": [
+    {
+      "id": "male",
+      "name": "ชาย",
+      "label": "หนุ่มหล่อพระนคร"
+    },
+    {
+      "id": "female",
+      "name": "หญิง",
+      "label": "สาวแสบ 2499"
+    },
+    {
+      "id": "queen",
+      "name": "เกย์/กะเทย",
+      "label": "สายตัวแม่ปากซอย"
+    },
+    {
+      "id": "tomdee",
+      "name": "ทอม/ดี้",
+      "label": "สายเท่ลุยซอย"
+    }
+  ],
+  "onboarding": {
+    "selectable_parts": [
+      "arm",
+      "hand",
+      "leg",
+      "face",
+      "hair"
+    ],
+    "exclude_parts": [
+      "tattoo"
+    ],
+    "starter_rarity": "C",
+    "tutorial_guarantee": {
+      "rarity": "A",
+      "count": 1
+    },
+    "gender_change_ticket_gems": 150
   },
   "tiers": [
     {
       "tier": 1,
       "name": "เด็กเดินซอย",
-      "active_hours_req": 0,
+      "level_req": 1,
       "cash_req": 0,
+      "target_active_pace": "เริ่มต้น",
       "unlock_type": "free",
       "steal_cooldown_sec": 60,
       "base_item_drop_rate": 0.01,
-      "unlocked_body_slots": 3,
-      "features": ["soi_patrol_npc", "cash_popup", "central_chat"]
+      "unlocked_body_slots": 5,
+      "tattoo_unlocked": false,
+      "first_promo_guarantee": {
+        "rarity": "A",
+        "total_guaranteed_count": 1,
+        "note": "หลังจบ Tutorial"
+      }
     },
     {
       "tier": 2,
       "name": "ขาโจ๋ประจำถิ่น",
-      "active_hours_req": 3,
+      "level_req": 10,
       "cash_req": 15000,
+      "target_active_pace": "~3 ชม.",
       "unlock_type": "free",
-      "steal_cooldown_sec": 45,
-      "base_item_drop_rate": 0.03,
-      "unlocked_body_slots": 5,
-      "features": ["job_roll", "skill_draft", "steal_real_player"]
+      "steal_cooldown_sec": 48,
+      "base_item_drop_rate": 0.025,
+      "unlocked_body_slots": 6,
+      "tattoo_unlocked": true,
+      "first_promo_guarantee": {
+        "rarity": "S",
+        "total_guaranteed_count": 1
+      }
     },
     {
       "tier": 3,
       "name": "นักเลงแถวหน้า",
-      "active_hours_req": 24,
+      "level_req": 25,
       "cash_req": 180000,
+      "target_active_pace": "~1 วัน",
       "unlock_type": "free",
-      "steal_cooldown_sec": 30,
-      "base_item_drop_rate": 0.06,
+      "steal_cooldown_sec": 38,
+      "base_item_drop_rate": 0.045,
       "unlocked_body_slots": 6,
-      "features": ["soi_boss_challenge", "soi_vs_soi", "bidding_eligible"]
+      "tattoo_unlocked": true,
+      "first_promo_guarantee": {
+        "rarity": "S",
+        "total_guaranteed_count": 2
+      }
     },
     {
       "tier": 4,
+      "name": "ขาใหญ่คุมซอย",
+      "level_req": 45,
+      "cash_req": 1200000,
+      "target_active_pace": "~3 วัน",
+      "unlock_type": "free",
+      "steal_cooldown_sec": 28,
+      "base_item_drop_rate": 0.065,
+      "unlocked_body_slots": 6,
+      "tattoo_unlocked": true,
+      "first_promo_guarantee": {
+        "rarity": "S",
+        "total_guaranteed_count": 3
+      }
+    },
+    {
+      "tier": 5,
+      "name": "เจ้าถิ่นประจำจังหวัด",
+      "level_req": 70,
+      "cash_req": 6500000,
+      "target_active_pace": "~7 วัน",
+      "unlock_type": "free",
+      "steal_cooldown_sec": 20,
+      "base_item_drop_rate": 0.085,
+      "unlocked_body_slots": 6,
+      "tattoo_unlocked": true,
+      "first_promo_guarantee": {
+        "rarity": "S",
+        "total_guaranteed_count": 4
+      }
+    },
+    {
+      "tier": 6,
       "name": "เจ้าพ่อระดับตำนาน",
-      "active_hours_req": 72,
-      "cash_req": 1500000,
+      "level_req": 70,
+      "cash_req": 10000000,
+      "target_active_pace": "หลังขั้น 5 (เติมเงิน)",
       "unlock_type": "paid_only",
       "steal_cooldown_sec": 15,
-      "base_item_drop_rate": 0.10,
+      "base_item_drop_rate": 0.1,
       "unlocked_body_slots": 6,
-      "features": ["golden_aura", "bodyguard_layer", "province_broadcast", "country_war", "rare_spotlight"]
+      "tattoo_unlocked": true,
+      "first_promo_guarantee": {
+        "rarity": "S",
+        "total_guaranteed_count": 5,
+        "no_legend_or_mythic_guarantee": true
+      },
+      "features": [
+        "golden_aura",
+        "bodyguard_layer",
+        "province_broadcast",
+        "country_war",
+        "rare_spotlight"
+      ]
     }
   ],
   "body_parts": {
     "total_assets": 66,
-    "rarity_weights": { "C": 0.45, "B": 0.30, "A": 0.16, "S": 0.07, "LEGEND": 0.02 },
-    "counts_per_part": { "C": 3, "B": 3, "A": 2, "S": 2, "LEGEND": 1 },
+    "rarity_weights": {
+      "C": 0.45,
+      "B": 0.3,
+      "A": 0.16,
+      "S": 0.07,
+      "LEGEND": 0.02
+    },
+    "counts_per_part": {
+      "C": 3,
+      "B": 3,
+      "A": 2,
+      "S": 2,
+      "LEGEND": 1
+    },
     "stat_bonus_percent": {
-      "C": [2, 5],
-      "B": [6, 10],
-      "A": [12, 18],
-      "S": [20, 30],
-      "LEGEND": [35, 45]
+      "C": [
+        2,
+        5
+      ],
+      "B": [
+        6,
+        10
+      ],
+      "A": [
+        12,
+        18
+      ],
+      "S": [
+        20,
+        30
+      ],
+      "LEGEND": [
+        35,
+        45
+      ]
     },
     "slots": [
-      { "id": "arm", "name": "แขน / หมัด", "stat": "PWR", "effect": "พลังโจมตีศึกตีซอย/จังหวัด และงัดข้อ" },
-      { "id": "hand", "name": "มือ / นิ้ว", "stat": "DEX", "effect": "โอกาสขโมยสำเร็จ, เรตดรอปไอเทม (ไม่เกิน 10%) และเงินป็อปอัป" },
-      { "id": "leg", "name": "ขา / ท่ายืน", "stat": "AGI", "effect": "หนีรอดตอนโดนขโมย และลดคูลดาวน์ขโมย" },
-      { "id": "face", "name": "ใบหน้า / สายตา", "stat": "CHA", "effect": "ค่าตัวตอนโดนบิดดิ้งซื้อตัว และลดเวลาพักฟื้น" },
-      { "id": "hair", "name": "ศีรษะ / ทรงผม", "stat": "LCK", "effect": "ตัวคูณ EXP เปิดจอ และลดโอกาสออกค่าติดลบตอนสุ่ม" },
-      { "id": "tattoo", "name": "รอยสัก", "stat": "AURA", "effect": "พลังรวมทีมตอนยกพวกตี และโอกาสติดช็อตซูมขิง" }
-    ],
-    "starter_slots": ["hair", "face", "arm", "hand", "leg"],
-    "starter_grade_c_parts": {
-      "hair": [
-        { "id": "hair_c_m_pompadour", "name": "ปอมปาดัวร์ 2499", "gender": "male", "rarity": "C", "bonus_pct": 3, "style": "male_pompadour" },
-        { "id": "hair_c_m_slick", "name": "หวีเสยน้ำมันตานี", "gender": "male", "rarity": "C", "bonus_pct": 4, "style": "male_slick" },
-        { "id": "hair_c_m_spiky", "name": "รองทรงซ่าปากซอย", "gender": "male", "rarity": "C", "bonus_pct": 5, "style": "male_spiky" },
-        { "id": "hair_c_f_bob", "name": "ผมบ๊อบย้อนยุค", "gender": "female", "rarity": "C", "bonus_pct": 3, "style": "female_bob" },
-        { "id": "hair_c_f_wavy", "name": "ผมดัดลอน 2499", "gender": "female", "rarity": "C", "bonus_pct": 4, "style": "female_wavy" },
-        { "id": "hair_c_f_ponytail", "name": "หางม้ากวนๆ", "gender": "female", "rarity": "C", "bonus_pct": 5, "style": "female_ponytail" }
-      ],
-      "face": [
-        { "id": "face_c_m_smirk", "name": "หน้ายิ้มมุมปาก", "gender": "male", "rarity": "C", "bonus_pct": 3, "style": "male_smirk" },
-        { "id": "face_c_m_scowl", "name": "หน้าขึงขังนักเลง", "gender": "male", "rarity": "C", "bonus_pct": 4, "style": "male_scowl" },
-        { "id": "face_c_m_cheeky", "name": "หน้าทะเล้นกวนโอ๊ย", "gender": "male", "rarity": "C", "bonus_pct": 5, "style": "male_cheeky" },
-        { "id": "face_c_f_smirk", "name": "หน้ายิ้มมุมปาก", "gender": "female", "rarity": "C", "bonus_pct": 3, "style": "female_smirk" },
-        { "id": "face_c_f_glare", "name": "หน้าจิกตา", "gender": "female", "rarity": "C", "bonus_pct": 4, "style": "female_glare" },
-        { "id": "face_c_f_cute_sass", "name": "หน้าแบ๊วแสบ", "gender": "female", "rarity": "C", "bonus_pct": 5, "style": "female_cute_sass" }
-      ],
-      "arm": [
-        { "id": "arm_c_01", "name": "แขนเสื้อพับเก๋า", "gender": "all", "rarity": "C", "bonus_pct": 3, "style": "rolled_sleeve" },
-        { "id": "arm_c_02", "name": "แขนกล้ามรุ่นเยาว์", "gender": "all", "rarity": "C", "bonus_pct": 4, "style": "athletic" },
-        { "id": "arm_c_03", "name": "แขนหมัดไว", "gender": "all", "rarity": "C", "bonus_pct": 5, "style": "wrapped_arm" }
-      ],
-      "hand": [
-        { "id": "hand_c_01", "name": "มือเบาฝึกหัด", "gender": "all", "rarity": "C", "bonus_pct": 3, "style": "bare_fist" },
-        { "id": "hand_c_02", "name": "นิ้วไวตลาดนัด", "gender": "all", "rarity": "C", "bonus_pct": 4, "style": "taped_knuckle" },
-        { "id": "hand_c_03", "name": "หมัดพันผ้าดิบ", "gender": "all", "rarity": "C", "bonus_pct": 5, "style": "cloth_wrap" }
-      ],
-      "leg": [
-        { "id": "leg_c_01", "name": "ขายาววิ่งไว", "gender": "all", "rarity": "C", "bonus_pct": 3, "style": "runner_stance" },
-        { "id": "leg_c_02", "name": "ท่ายืนกวนส้น", "gender": "all", "rarity": "C", "bonus_pct": 4, "style": "wide_stance" },
-        { "id": "leg_c_03", "name": "สเต็ปหลบไม้หน้าสาม", "gender": "all", "rarity": "C", "bonus_pct": 5, "style": "agile_step" }
-      ]
-    }
-  },
-  "genders": ["male", "female"],
-  "provinces": [
-    "พระนคร",
-    "ธนบุรี",
-    "เชียงใหม่",
-    "ขอนแก่น",
-    "นครราชสีมา",
-    "ชลบุรี",
-    "สงขลา",
-    "ภูเก็ต"
-  ],
-  "starter_presets": {
-    "male": {
-      "id": "male_2499_starter",
-      "label": "ชาย",
-      "default_name": "ไอ้หนุ่มซอย 1",
-      "body_shape": "male_chunky",
-      "skin_color": "#f6c9a2",
-      "outfit_name": "เสื้อกล้ามเชิ้ต 2499",
-      "top_color": "#8b1e24",
-      "inner_color": "#faf6ef",
-      "bottom_color": "#374151",
-      "default_parts": {
-        "hair": "hair_c_m_pompadour",
-        "face": "face_c_m_smirk",
-        "arm": "arm_c_01",
-        "hand": "hand_c_01",
-        "leg": "leg_c_01"
+      {
+        "id": "arm",
+        "name": "แขน / หมัด",
+        "stat": "PWR",
+        "role": "พลังโจมตี & ดาเมจในเวทีมวย, PvP, บอสซอย, ยกพวกตี"
+      },
+      {
+        "id": "hand",
+        "name": "มือ / นิ้ว",
+        "stat": "DEX",
+        "role": "โอกาสขโมยสำเร็จ & เรตดรอปไอเทม (เพดาน 10%)"
+      },
+      {
+        "id": "leg",
+        "name": "ขา / ท่ายืน",
+        "stat": "AGI",
+        "role": "ความไว, หลบหลีก, ออกหมัดก่อน & ลดคูลดาวน์ขโมย"
+      },
+      {
+        "id": "face",
+        "name": "ใบหน้า / ตา",
+        "stat": "CHA",
+        "role": "ค่าตัวบิดดิ้ง & รายได้กิจการในซอย"
+      },
+      {
+        "id": "hair",
+        "name": "ศีรษะ / ทรงผม",
+        "stat": "LCK",
+        "role": "โอกาสคริติคอล (Crit) & คูณ EXP จากกิจกรรม"
+      },
+      {
+        "id": "tattoo",
+        "name": "รอยสัก",
+        "stat": "AURA",
+        "role": "บัฟพลังทีมยกพวกตี 5v5, บอสซอย & โอกาสช็อตซูมขิง"
       }
-    },
-    "female": {
-      "id": "female_2499_starter",
-      "label": "หญิง",
-      "default_name": "อีหนูซอย 1",
-      "body_shape": "female_slim",
-      "skin_color": "#fad7bc",
-      "outfit_name": "เสื้อแขนกุดกระโปรง 2499",
-      "top_color": "#fff1f2",
-      "inner_color": "#f43f5e",
-      "bottom_color": "#9f1239",
-      "default_parts": {
-        "hair": "hair_c_f_bob",
-        "face": "face_c_f_smirk",
-        "arm": "arm_c_01",
-        "hand": "hand_c_01",
-        "leg": "leg_c_01"
-      }
-    }
+    ]
   },
   "equipment": {
     "total_assets": 69,
-    "obtain_method": "steal_only",
+    "obtain_method": "steal_and_war_loot_and_shard_craft",
     "rarity_weights": {
       "C": 0.48,
-      "B": 0.30,
+      "B": 0.3,
       "A": 0.14,
       "S": 0.055,
       "LEGEND": 0.02,
       "MYTHIC": 0.005
     },
-    "counts_per_slot": { "C": 4, "B": 4, "A": 4, "S": 5, "LEGEND": 4, "MYTHIC": 2 },
+    "counts_per_slot": {
+      "C": 4,
+      "B": 4,
+      "A": 4,
+      "S": 5,
+      "LEGEND": 4,
+      "MYTHIC": 2
+    },
     "slots": [
       {
         "slot": 1,
         "id": "weapon",
         "name": "อาวุธ / ของประจำกาย",
-        "unlock_currency": "cash",
-        "samples": {
-          "C": "รองเท้าช้างดาว",
-          "B": "ขวดน้ำอัดลม",
-          "A": "ไม้หน้าสาม",
-          "S": "โซ่เหล็กแต่ง",
-          "LEGEND": "กีตาร์โปร่งทองคำ",
-          "MYTHIC": "ปืนฉีดน้ำทองคำรุ่นปู่พระนคร"
-        }
+        "unlock_currency": "cash"
       },
       {
         "slot": 2,
         "id": "charm",
         "name": "ของขลัง / เครื่องรางป้องกัน",
-        "unlock_currency": "gems",
-        "samples": {
-          "C": "ผ้ายันต์ตลาดนัด",
-          "B": "ตะกรุดเงิน",
-          "A": "แหวนกันล้วง",
-          "S": "สร้อยเสือเหลียวหลัง",
-          "LEGEND": "กุญแจตู้เซฟทองคำ",
-          "MYTHIC": "เหรียญรุ่นแรกเจ้าพ่อพระนคร"
-        }
+        "unlock_currency": "gems"
       },
       {
         "slot": 3,
         "id": "flex",
         "name": "ของอวดเบ่ง / พาหนะ & สมุน",
-        "unlock_currency": "gems",
-        "samples": {
-          "C": "จักรยานเก่า",
-          "B": "วิทยุทรานซิสเตอร์",
-          "A": "เสื้อฮาวายลายพิเศษ",
-          "S": "เวสป้าแต่งซิ่ง",
-          "LEGEND": "ลูกสมุนถือพัด",
-          "MYTHIC": "รถเก๋งเปิดประทุน+ขบวนสมุน"
+        "unlock_currency": "gems"
+      }
+    ]
+  },
+  "item_shards": {
+    "craft_recipes": {
+      "S": {
+        "shards_req": 30,
+        "cash_fee": 50000,
+        "choose_slot": true
+      },
+      "LEGEND": {
+        "shards_req": 50,
+        "cash_fee": 250000,
+        "choose_slot": false
+      },
+      "MYTHIC": {
+        "shards_req": 100,
+        "cash_fee": 1000000,
+        "choose_slot": true
+      }
+    },
+    "duplicate_salvage": {
+      "C": {
+        "cash": 500
+      },
+      "B": {
+        "cash": 2000
+      },
+      "A": {
+        "shard_type": "S",
+        "amount": 2
+      },
+      "S": {
+        "shard_type": "LEGEND",
+        "amount": 5
+      },
+      "LEGEND": {
+        "shard_type": "MYTHIC",
+        "amount": 10
+      }
+    }
+  },
+  "cash_sinks": {
+    "stat_training": {
+      "base_cost": 100,
+      "cost_multiplier": 1.4,
+      "stat_gain_per_level": 1
+    },
+    "corner_shop_buffs": [
+      {
+        "id": "oliang_cold",
+        "name": "น้ำโอเลี้ยงเย็น",
+        "cash_cost": 1200,
+        "duration_sec": 600,
+        "effect": "steal_cd_reduce_15pct"
+      },
+      {
+        "id": "american_fried_rice",
+        "name": "ข้าวผัดอเมริกัน",
+        "cash_cost": 2500,
+        "duration_sec": 900,
+        "effect": "action_exp_plus_20pct"
+      },
+      {
+        "id": "tiger_balm",
+        "name": "ยาหม่องตราเสือ",
+        "cash_cost": 1800,
+        "duration_sec": 0,
+        "effect": "clear_injury_instant"
+      },
+      {
+        "id": "milk_toast",
+        "name": "ขนมปังปิ้งนมสด",
+        "cash_cost": 1500,
+        "duration_sec": 600,
+        "effect": "popup_freq_plus_25pct"
+      }
+    ],
+    "turf_businesses": [
+      {
+        "id": "coffee_stall",
+        "name": "ร้านโอเลี้ยงปากซอย",
+        "base_cost": 2000,
+        "cash_per_min": 30,
+        "stat_every_10_lv": {
+          "CHA": 0.005
+        }
+      },
+      {
+        "id": "snooker_hall",
+        "name": "โต๊ะสนุกเกอร์ท้ายซอย",
+        "base_cost": 12000,
+        "cash_per_min": 140,
+        "stat_every_10_lv": {
+          "DEX": 0.005
+        }
+      },
+      {
+        "id": "trishaw_queue",
+        "name": "คิวรถสามล้อ",
+        "base_cost": 45000,
+        "cash_per_min": 420,
+        "stat_every_10_lv": {
+          "AGI": 0.005
+        }
+      },
+      {
+        "id": "retro_cinema",
+        "name": "โรงหนังชั้นสอง",
+        "base_cost": 180000,
+        "cash_per_min": 1350,
+        "stat_every_10_lv": {
+          "AURA": 0.005
+        }
+      },
+      {
+        "id": "hilo_den",
+        "name": "บ่อนปั่นแปะ",
+        "base_cost": 650000,
+        "cash_per_min": 4200,
+        "stat_every_10_lv": {
+          "LCK": 0.005
         }
       }
     ]
   },
   "occupations": [
-    { "id": "herb_seller", "name": "หมอยาผีบอก", "buff": "พลังโจมตีศึกตีซอย +12%", "mod": { "soi_atk_pct": 0.12 } },
-    { "id": "lounge_star", "name": "ดาวรำวง / เสี่ยคุมบาร์", "buff": "ค่าตัวโดนบิดดิ้ง +25%", "mod": { "bid_value_pct": 0.25 } },
-    { "id": "old_market_thief", "name": "ตีนแมวตลาดเก่า", "buff": "โอกาสขโมยสำเร็จ +15%", "mod": { "steal_success_pct": 0.15 } },
-    { "id": "vespa_rider", "name": "เด็กแว้นเวสป้า", "buff": "ลดคูลดาวน์ขโมย/ตี 15%", "mod": { "cooldown_reduce_pct": 0.15 } },
-    { "id": "lumpini_boxer", "name": "หมัดเหล็กเวทีลุมพินี", "buff": "ชนะดวลยึดเงินเพิ่ม +20%", "mod": { "duel_loot_pct": 0.20 } },
-    { "id": "clinic_nurse", "name": "นางฟ้าห้องพยาบาล", "buff": "ลดเวลาพักฟื้น 30%", "mod": { "recover_reduce_pct": 0.30 } },
-    { "id": "hilo_master", "name": "เซียนไฮโลปากซอย", "buff": "เงินป็อปอัปหน้าจอ +20%", "mod": { "popup_cash_pct": 0.20 } },
-    { "id": "soi_barber", "name": "ช่างตัดผมทรงมหาชน", "buff": "EXP เปิดจอ +15%", "mod": { "active_exp_pct": 0.15 } }
+    {
+      "id": "medical_line",
+      "allowed_genders": [
+        "female",
+        "queen"
+      ],
+      "evolutions": [
+        "นางฟ้าห้องพยาบาล",
+        "หมอใหญ่ซอย",
+        "ศัลยแพทย์มือทอง",
+        "หมอแปลกจอมเวทย์พระนคร"
+      ],
+      "buff_summary": "พักฟื้นไวสุด + ขั้น 6 ย้อนเวลา/กันแพ้ในศึกตีซอย",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "boxer_line",
+      "allowed_genders": [
+        "male",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กค่ายมวย",
+        "นักมวยลุมพินี",
+        "แชมป์ไร้พ่าย",
+        "เทพมวยหมัดอัสนี"
+      ],
+      "buff_summary": "PWR สูงสุด + ยึดเงินเวทีมวยสนามเพิ่ม",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "diva_line",
+      "allowed_genders": [
+        "female",
+        "queen"
+      ],
+      "evolutions": [
+        "ดาวรำวงงานวัด",
+        "นักร้องไนต์คลับ",
+        "ราชินีคาบาเรต์",
+        "ดีว่าสะกดทั้งพระนคร"
+      ],
+      "buff_summary": "CHA พุ่ง + ดันค่าตัวบิดดิ้งและรายได้กิจการ",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "vespa_line",
+      "allowed_genders": [
+        "male",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กแว้นเวสป้า",
+        "หัวหน้าแก๊งซิ่ง",
+        "ราชาทางโค้ง",
+        "ปีศาจเวสป้าความเร็วแสง"
+      ],
+      "buff_summary": "AGI สูง + ลดคูลดาวน์ขโมยและกิจกรรมทุกชนิด",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "bar_boss_line",
+      "allowed_genders": [
+        "female",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กเสิร์ฟปากแซ่บ",
+        "เจ๊/เสี่ยคุมบาร์",
+        "เจ้าของตลาดสด",
+        "เจ้าสัวครองพระนคร"
+      ],
+      "buff_summary": "รายได้กิจการในซอยและภาษีจังหวัดสูงมาก",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "stylist_line",
+      "allowed_genders": [
+        "male",
+        "queen"
+      ],
+      "evolutions": [
+        "ช่างตัดผมทรงมหาชน",
+        "ช่างแต่งหน้าดารา",
+        "เจ้าพ่อแฟชั่น",
+        "ศาสดาทรงผมทองคำ"
+      ],
+      "buff_summary": "คูณ EXP + เพิ่มโอกาสออกเกรด S ตอนรีโรล",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "thief_line",
+      "allowed_genders": [
+        "male",
+        "female",
+        "queen",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กวิ่งราว",
+        "ตีนแมวตลาดเก่า",
+        "จอมโจรเงาจันทร์",
+        "จอมโจรลูแปง 2499"
+      ],
+      "buff_summary": "DEX สูง + ดันเรตดรอปไอเทม (ไม่เกิน 10%)",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "herbalist_line",
+      "allowed_genders": [
+        "male",
+        "female",
+        "queen",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กต้มยา",
+        "หมอยาผีบอก",
+        "ปรมาจารย์ยาต้ม",
+        "เทพสมุนไพรอมตะ"
+      ],
+      "buff_summary": "บัฟพลังตีซอย + เพิ่มผลร้านโชห่วย x2",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "gambler_line",
+      "allowed_genders": [
+        "male",
+        "female",
+        "queen",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กเก็บต๋ง",
+        "เซียนไฮโลปากซอย",
+        "เจ้ามือบ่อนใหญ่",
+        "โคตรเซียนตัดเซียน"
+      ],
+      "buff_summary": "LCK คริติคอลหนัก + โบนัสเงินป็อปอัป/พนัน",
+      "tier6_spotlight": true
+    },
+    {
+      "id": "spy_line",
+      "allowed_genders": [
+        "male",
+        "female",
+        "queen",
+        "tomdee"
+      ],
+      "evolutions": [
+        "เด็กส่งหนังสือพิมพ์",
+        "สายลับสภากาแฟ",
+        "มือสืบราชการลับ",
+        "พยัคฆ์ร้าย 007 พระนคร"
+      ],
+      "buff_summary": "ยืดเวลาจับขโมยคาหนังคาเขา + ยึดเงินคืนสูงสุด",
+      "tier6_spotlight": true
+    }
   ],
   "secret_occupations": [
-    { "id": "broke_gambler", "name": "เซียนหมดตูดกลับใจ", "condition": { "gamble_loss": 15 }, "buff": "ชนะพนัน +20% และคืนปลอบใจ 20%" },
-    { "id": "soi_casanova", "name": "คาสโนวาปากซอย", "condition": { "flirt_success": 10, "flirt_caught": 10 }, "buff": "ค่าตัวบิดดิ้ง +40% และกรอบแชตชมพู" },
-    { "id": "unlucky_thief", "name": "โจรตกอับแต่ใจสู้", "condition": { "steal_caught": 12 }, "buff": "ลดค่าปรับโดนจับ 50% และหนีรอด +20%" },
-    { "id": "legend_crasher", "name": "แหกโค้งระดับตำนาน", "condition": { "vespa_crash": 10 }, "buff": "ลดคูลดาวน์ทุกกิจกรรม 10% และชื่อสีส้ม" },
-    { "id": "golden_herbalist", "name": "พ่อค้าสมุนไพรมือทอง", "condition": { "herb_and_delivery_total": 50 }, "buff": "เงินป็อปอัปและรางวัลทุกกิจกรรม +25%" },
-    { "id": "true_sugar_daddy", "name": "ป๋าประจำซอยตัวจริง", "condition": { "treat_soi_count": 7 }, "buff": "เพิ่มพลังรวมทั้งซอย +5% ตอนยกพวกตี" }
+    {
+      "id": "secret_male_gambler",
+      "allowed_genders": [
+        "male"
+      ],
+      "evolutions": [
+        "เซียนหมดตูดกลับใจ",
+        "เทพพนันฟ้าประทาน"
+      ],
+      "condition": {
+        "gamble_loss": 15
+      },
+      "buff": "ชนะพนัน +25%, คืนเงินปลอบใจ 25%, คริแรงสุดในเวทีมวย"
+    },
+    {
+      "id": "secret_female_heartbreaker",
+      "allowed_genders": [
+        "female"
+      ],
+      "evolutions": [
+        "แม่มดจีบซ้อน",
+        "นางพญาหักอกทั้งจังหวัด"
+      ],
+      "condition": {
+        "flirt_success": 10,
+        "flirt_caught": 10
+      },
+      "buff": "ค่าตัวบิดดิ้ง +45% และสะท้อนยึดเงินคนมาล้วงคืน 60%"
+    },
+    {
+      "id": "secret_queen_empress",
+      "allowed_genders": [
+        "queen"
+      ],
+      "evolutions": [
+        "ตัวแม่ปากแจ๋ว",
+        "จักรพรรดินีวีนแตก 2499"
+      ],
+      "condition": {
+        "chat_report_and_counter_steal": 12
+      },
+      "buff": "แชตกรอบสีพิเศษ + เพิ่มพลังรวมทั้งซอย +8% ตอนยกพวกตี"
+    },
+    {
+      "id": "secret_tomdee_roadking",
+      "allowed_genders": [
+        "tomdee"
+      ],
+      "evolutions": [
+        "พี่เท่แหกโค้ง",
+        "ราชาถนนพระนคร"
+      ],
+      "condition": {
+        "vespa_crash": 10,
+        "steal_success": 30
+      },
+      "buff": "ลดคูลดาวน์ทุกกิจกรรม 15%, หนีรอด +25%, ชื่อสีส้มทอง"
+    }
   ],
   "skills": [
-    { "id": "sticky_finger", "name": "นิ้วติดกาว", "group": "steal", "effect": "ขโมยสำเร็จ +10%" },
-    { "id": "cat_step", "name": "ฝีเท้าแมว", "group": "steal", "effect": "หนีรอด +12%" },
-    { "id": "safe_breaker", "name": "รู้แกวตู้เซฟ", "group": "steal", "effect": "เจาะการป้องกันขโมย" },
-    { "id": "ordered_fist", "name": "หมัดสั่ง", "group": "brawl", "effect": "PWR +12%" },
-    { "id": "revenge_rage", "name": "แรงแค้น", "group": "brawl", "effect": "พลังเอาคืน +20%" },
-    { "id": "stand_tall", "name": "ยืนหนึ่ง", "group": "brawl", "effect": "อึดขึ้นในศึกยกพวก" },
-    { "id": "sharp_eye", "name": "ตาไว", "group": "cash", "effect": "ความถี่ป็อปอัป +20%" },
-    { "id": "sweet_talk", "name": "ปากหวาน", "group": "cash", "effect": "เงินป็อปอัป +18%" },
-    { "id": "tribute_pro", "name": "เก็บส่วยเก่ง", "group": "cash", "effect": "เงิน Idle +12%" },
-    { "id": "scary_face", "name": "หน้าโหด", "group": "bid", "effect": "CHA +15%" },
-    { "id": "hard_to_get", "name": "เล่นตัว", "group": "bid", "effect": "ต้นทุนบิดดิ้ง +20%" },
-    { "id": "top_star", "name": "ตัวท็อป", "group": "bid", "effect": "ปันผลย้ายซอย +15%" },
-    { "id": "sharp_ears", "name": "หูทิพย์", "group": "defense", "effect": "ยืดเวลาจับขโมย +2 นาที" },
-    { "id": "tattletale", "name": "ขี้ฟ้อง", "group": "defense", "effect": "ประจานแรงและยึดเงินเพิ่ม" },
-    { "id": "big_connection", "name": "เส้นใหญ่", "group": "defense", "effect": "ลดค่าปรับแพ้ศึก 25%" }
+    {
+      "id": "sticky_finger",
+      "name": "นิ้วติดกาว",
+      "group": "steal",
+      "effect": "ขโมยสำเร็จ +10%"
+    },
+    {
+      "id": "cat_step",
+      "name": "ฝีเท้าแมว",
+      "group": "steal",
+      "effect": "หนีรอด +12%"
+    },
+    {
+      "id": "safe_breaker",
+      "name": "รู้แกวตู้เซฟ",
+      "group": "steal",
+      "effect": "เจาะการป้องกันขโมย"
+    },
+    {
+      "id": "ordered_fist",
+      "name": "หมัดสั่ง",
+      "group": "brawl",
+      "effect": "PWR +12%"
+    },
+    {
+      "id": "revenge_rage",
+      "name": "แรงแค้น",
+      "group": "brawl",
+      "effect": "พลังเอาคืน +20%"
+    },
+    {
+      "id": "stand_tall",
+      "name": "ยืนหนึ่ง",
+      "group": "brawl",
+      "effect": "อึดขึ้นในศึกยกพวก"
+    },
+    {
+      "id": "sharp_eye",
+      "name": "ตาไว",
+      "group": "cash",
+      "effect": "ความถี่ป็อปอัป +20%"
+    },
+    {
+      "id": "sweet_talk",
+      "name": "ปากหวาน",
+      "group": "cash",
+      "effect": "เงินป็อปอัป +18%"
+    },
+    {
+      "id": "tribute_pro",
+      "name": "เก็บส่วยเก่ง",
+      "group": "cash",
+      "effect": "เงิน Idle +12%"
+    },
+    {
+      "id": "scary_face",
+      "name": "หน้าโหด",
+      "group": "bid",
+      "effect": "CHA +15%"
+    },
+    {
+      "id": "hard_to_get",
+      "name": "เล่นตัว",
+      "group": "bid",
+      "effect": "ต้นทุนบิดดิ้ง +20%"
+    },
+    {
+      "id": "top_star",
+      "name": "ตัวท็อป",
+      "group": "bid",
+      "effect": "ปันผลย้ายซอย +15%"
+    },
+    {
+      "id": "sharp_ears",
+      "name": "หูทิพย์",
+      "group": "defense",
+      "effect": "ยืดเวลาจับขโมย +2 นาที"
+    },
+    {
+      "id": "tattletale",
+      "name": "ขี้ฟ้อง",
+      "group": "defense",
+      "effect": "ประจานแรงและยึดเงินเพิ่ม"
+    },
+    {
+      "id": "big_connection",
+      "name": "เส้นใหญ่",
+      "group": "defense",
+      "effect": "ลดค่าปรับแพ้ศึก 25%"
+    }
   ],
   "combos": [
-    { "id": "silent_thief", "name": "โจรเงียบ 2499", "skills": ["sticky_finger", "cat_step"], "effect": "ขโมยสำเร็จไม่ติดชื่อในแชตกลาง 35%" },
-    { "id": "soi_tycoon", "name": "เจ้าสัวปากซอย", "skills": ["sharp_eye", "sweet_talk"], "effect": "เงินป็อปอัป x1.5" },
-    { "id": "soi_superstar", "name": "ซุปตาร์ซุ้ม", "skills": ["scary_face", "hard_to_get"], "effect": "กรอบพิเศษบนใบประมูลและค่าเหนื่อยเพิ่ม" },
-    { "id": "avenger", "name": "นักเลงล้างแค้น", "skills": ["ordered_fist", "revenge_rage"], "effect": "ชนะศึกบัญชีแค้นยึดเงิน x1.4" },
-    { "id": "shadow_thief", "name": "ตีนแมวไร้เงา", "skills": ["safe_breaker", "big_connection"], "effect": "โดนจับคาหนังคาเขาเสียค่าปรับครึ่งเดียว" },
-    { "id": "soi_watcher", "name": "ตาเหยี่ยวเฝ้าซอย", "skills": ["sharp_ears", "tattletale"], "effect": "เตือนโดนล้วงไวขึ้นและยึดกลับได้ 70%" }
+    {
+      "id": "silent_thief",
+      "name": "โจรเงียบ 2499",
+      "skills": [
+        "sticky_finger",
+        "cat_step"
+      ],
+      "effect": "ขโมยสำเร็จไม่ติดชื่อในแชตกลาง 35%"
+    },
+    {
+      "id": "soi_tycoon",
+      "name": "เจ้าสัวปากซอย",
+      "skills": [
+        "sharp_eye",
+        "sweet_talk"
+      ],
+      "effect": "เงินป็อปอัป x1.5"
+    },
+    {
+      "id": "soi_superstar",
+      "name": "ซุปตาร์ซุ้ม",
+      "skills": [
+        "scary_face",
+        "hard_to_get"
+      ],
+      "effect": "กรอบพิเศษบนใบประมูลและค่าเหนื่อยเพิ่ม"
+    },
+    {
+      "id": "avenger",
+      "name": "นักเลงล้างแค้น",
+      "skills": [
+        "ordered_fist",
+        "revenge_rage"
+      ],
+      "effect": "ชนะศึกบัญชีแค้นยึดเงิน x1.4"
+    },
+    {
+      "id": "shadow_thief",
+      "name": "ตีนแมวไร้เงา",
+      "skills": [
+        "safe_breaker",
+        "big_connection"
+      ],
+      "effect": "โดนจับคาหนังคาเขาเสียค่าปรับครึ่งเดียว"
+    },
+    {
+      "id": "soi_watcher",
+      "name": "ตาเหยี่ยวเฝ้าซอย",
+      "skills": [
+        "sharp_ears",
+        "tattletale"
+      ],
+      "effect": "เตือนโดนล้วงไวขึ้นและยึดกลับได้ 70%"
+    }
   ],
   "activities": [
-    { "id": "sell_herbs", "wave": 1, "name": "เร่ขายสมุนไพรผีบอก", "cooldown_sec": 600, "reward": "cash_small + exp", "stat_key": "herb_and_delivery_total" },
-    { "id": "flirt_soi", "wave": 1, "name": "จีบหนุ่ม/จีบสาวประจำซอย", "cooldown_sec": 1800, "reward": "cha_buff + bid_value", "stat_key": "flirt_success" },
-    { "id": "hilo_market", "wave": 1, "name": "ปั่นแปะ / ไฮโลหลังตลาด", "cooldown_sec": 2700, "reward": "cash_mult_1.5_to_3", "stat_key": "gamble_loss" },
-    { "id": "rob_shop", "wave": 1, "name": "ปล้นร้านค้า / ตู้เซฟเจ๊ใหญ่", "cooldown_sec": 10800, "reward": "cash_big + item_roll", "stat_key": "rob_shop_count" },
-    { "id": "ambush_soi", "wave": 2, "name": "ดักตีหน้าปากซอย / เก็บส่วย", "cooldown_sec": 900, "reward": "cash + aura", "stat_key": "ambush_count" },
-    { "id": "scout_soi", "wave": 2, "name": "แอบซุ่มดูลาดเลาซอยอื่น", "cooldown_sec": 3600, "reward": "steal_and_drop_buff", "stat_key": "scout_count" },
-    { "id": "vespa_ride", "wave": 2, "name": "ขี่เวสป้าแว้นรอบพระนคร", "cooldown_sec": 7200, "reward": "exp_big + steal_cd_buff", "stat_key": "vespa_crash" },
-    { "id": "secret_delivery", "wave": 3, "name": "ส่งของลับท้ายตลาด", "cooldown_sec": 5400, "reward": "reroll_ticket_shards_or_gems", "stat_key": "herb_and_delivery_total" },
-    { "id": "temple_boxing", "wave": 3, "name": "ขึ้นเวทีมวยงานวัด", "cooldown_sec": 21600, "reward": "prize_cash + title", "stat_key": "boxing_count" },
-    { "id": "treat_soi", "wave": 3, "name": "เลี้ยงโอเลี้ยงโต๊ะจีนหน้าซอย", "cooldown_sec": 43200, "reward": "soi_100_buff_1h", "stat_key": "treat_soi_count" }
+    {
+      "id": "sell_herbs",
+      "wave": 1,
+      "name": "เร่ขายสมุนไพรผีบอก",
+      "cooldown_sec": 600,
+      "reward": "cash_small + exp",
+      "stat_key": "herb_total"
+    },
+    {
+      "id": "flirt_soi",
+      "wave": 1,
+      "name": "จีบหนุ่ม/จีบสาวประจำซอย",
+      "cooldown_sec": 1800,
+      "reward": "cha_buff + bid_value",
+      "stat_key": "flirt_success"
+    },
+    {
+      "id": "hilo_market",
+      "wave": 1,
+      "name": "ปั่นแปะ / ไฮโลหลังตลาด",
+      "cooldown_sec": 2700,
+      "reward": "cash_mult_1.5_to_3",
+      "stat_key": "gamble_loss"
+    },
+    {
+      "id": "rob_shop",
+      "wave": 1,
+      "name": "ปล้นร้านค้า / ตู้เซฟเจ๊ใหญ่",
+      "cooldown_sec": 10800,
+      "reward": "cash_big + war_loot_roll",
+      "stat_key": "rob_shop_count"
+    },
+    {
+      "id": "ambush_soi",
+      "wave": 2,
+      "name": "ดักตีหน้าปากซอย / เก็บส่วย",
+      "cooldown_sec": 900,
+      "reward": "cash + aura",
+      "stat_key": "ambush_count"
+    },
+    {
+      "id": "scout_soi",
+      "wave": 2,
+      "name": "แอบซุ่มดูลาดเลาซอยอื่น",
+      "cooldown_sec": 3600,
+      "reward": "steal_and_drop_buff",
+      "stat_key": "scout_count"
+    },
+    {
+      "id": "vespa_ride",
+      "wave": 2,
+      "name": "ขี่เวสป้าแว้นรอบพระนคร",
+      "cooldown_sec": 7200,
+      "reward": "exp_big + steal_cd_buff",
+      "stat_key": "vespa_crash"
+    },
+    {
+      "id": "secret_delivery",
+      "wave": 3,
+      "name": "ส่งของลับท้ายตลาด",
+      "cooldown_sec": 5400,
+      "reward": "s_shard_or_gems",
+      "stat_key": "delivery_total"
+    },
+    {
+      "id": "temple_boxing",
+      "wave": 3,
+      "name": "ขึ้นเวทีมวยงานวัด",
+      "cooldown_sec": 21600,
+      "reward": "prize_cash + arena_coin",
+      "stat_key": "boxing_count"
+    },
+    {
+      "id": "treat_soi",
+      "wave": 3,
+      "name": "เลี้ยงโอเลี้ยงโต๊ะจีนหน้าซอย",
+      "cooldown_sec": 43200,
+      "reward": "soi_100_buff_1h",
+      "stat_key": "treat_soi_count"
+    }
   ],
-  "battle_replay": {
-    "duration_sec": [10, 15],
-    "spotlight_rarities": ["S", "LEGEND", "MYTHIC"],
-    "spotlight_freeze_sec": 1.0,
-    "reactions": ["อย่างเถื่อน", "สมน้ำหน้า", "ขอซื้อตัวเลย!"]
+  "social_and_endgame": {
+    "soi_boss_raid_time_th": "20:00",
+    "soi_tournament_interval_days": 3,
+    "rally_war_window_min": 30,
+    "rally_war_min_participants": 5,
+    "province_landmarks": [
+      "ตลาดกลาง",
+      "สถานีรถไฟ",
+      "ท่าเรือ"
+    ],
+    "cross_province_war_day": "Saturday",
+    "daily_chat_reward": {
+      "exp_buff_pct": 0.1,
+      "duration_sec": 3600
+    },
+    "daily_share_reward": {
+      "oliang_refill": 1,
+      "gems": 20,
+      "limit_per_day": 1
+    },
+    "referral_reward": {
+      "gems_each": 100,
+      "free_steal_tickets": 3
+    },
+    "daily_quests": [
+      {
+        "id": "dq_chat",
+        "name": "พิมพ์คุยหรือกดรีแอ็กชันในแชตซอย 1 ครั้ง",
+        "points": 15
+      },
+      {
+        "id": "dq_share",
+        "name": "กดแชร์การ์ด/ลิงก์ลง Telegram 1 ครั้ง",
+        "points": 15
+      },
+      {
+        "id": "dq_steal",
+        "name": "กดขโมยในฉากเดินซอย 3 ครั้ง",
+        "points": 15
+      },
+      {
+        "id": "dq_activity",
+        "name": "กดป็อปอัปเงินหรือกิจกรรมคูลดาวน์ 2 ครั้ง",
+        "points": 15
+      },
+      {
+        "id": "dq_brawl",
+        "name": "ลงเวทีมวยสนามหรือร่วมทัพยกพวกตี 1 ครั้ง",
+        "points": 20
+      },
+      {
+        "id": "dq_spend",
+        "name": "ใช้เงินเกมฝึก Stat / อัปกิจการ / ร้านโชห่วย 1 ครั้ง",
+        "points": 10
+      },
+      {
+        "id": "dq_help",
+        "name": "กดช่วยเพื่อนซ่อมร้านหรือเช็กชื่อรวมพล 1 ครั้ง",
+        "points": 10
+      }
+    ],
+    "daily_quest_chests": [
+      {
+        "points": 30,
+        "reward": "cash + exp"
+      },
+      {
+        "points": 60,
+        "reward": "oliang_refill + arena_ticket"
+      },
+      {
+        "points": 100,
+        "reward": "gems + 2 S_shards + secret_warehouse_steal_1"
+      }
+    ]
   },
-  "shop": {
-    "currency_channels": ["telegram_stars", "promptpay"],
-    "promptpay_checkout_path": "/shop/checkout/promptpay",
-    "real_money_items": [
-      {
-        "id": "tier4_boss_card",
-        "category": "vip_card",
-        "name": "บัตรเลื่อนขั้นเจ้าพ่อ (Tier 4)",
-        "badge": "เงินจริงเท่านั้น",
-        "description": "ปลดล็อกสิทธิ์ขึ้นขั้น 4 เจ้าพ่อระดับตำนาน + ออร่าทองคำ + บอดี้การ์ด + ประกาศทั้งจังหวัด (แถม 50 Gems)",
-        "paid_only": true,
-        "one_time": true,
-        "stars_price": 250,
-        "thb_price": 149,
-        "grants": { "has_boss_card": true, "gems": 50 }
-      },
-      {
-        "id": "custom_face_card",
-        "category": "vip_card",
-        "name": "บัตรสลักหน้าเจ้าพ่อ (Custom Face)",
-        "badge": "สลักหน้าจริง 2499",
-        "description": "ปลดล็อกอัปโหลดรูปหน้าจริง + ฟิลเตอร์ซีเปีย/ฮาล์ฟโทน 2499 แปะทับหัวตัวละคร Kunio พร้อมระบบแจ้ง Report",
-        "paid_only": false,
-        "one_time": true,
-        "stars_price": 99,
-        "thb_price": 59,
-        "grants": { "has_face_engraving_card": true }
-      }
+  "battle_replay": {
+    "duration_sec": [
+      10,
+      15
     ],
-    "gem_packs": [
-      {
-        "id": "gems_pack_starter",
-        "category": "gem_pack",
-        "name": "ถุงเพชรเด็กซอย (120 Gems)",
-        "badge": "ยอดฮิต",
-        "description": "ใช้รีโรล/ล็อคอวัยวะ • เปิดช่องอุปกรณ์ 2–3 • บิดดิ้ง • โอเลี้ยง • ตู้เซฟกันล้วง • โทรโข่ง • ใบดูดวงลับ",
-        "stars_price": 49,
-        "thb_price": 29,
-        "grants": { "gems": 120 }
-      },
-      {
-        "id": "gems_pack_gangster",
-        "category": "gem_pack",
-        "name": "หีบเพชรขาโจ๋ (350 Gems)",
-        "badge": "คุ้ม +15%",
-        "description": "เหมาะสายปั้นอวัยวะ S+ และเปิดศึกประมูลบิดดิ้งซื้อตัวตึงข้ามซอย",
-        "stars_price": 129,
-        "thb_price": 79,
-        "grants": { "gems": 350 }
-      },
-      {
-        "id": "gems_pack_boss",
-        "category": "gem_pack",
-        "name": "ตู้เซฟเพชรเจ้าพ่อ (1,000 Gems)",
-        "badge": "คุ้มสุด +35%",
-        "description": "จัดเต็มสายเจ้าพ่อพระนคร ล็อคอวัยวะ 3 ช่อง + ตู้เซฟ + โทรโข่งไม่อั้น",
-        "stars_price": 329,
-        "thb_price": 199,
-        "grants": { "gems": 1000 }
-      }
+    "spotlight_rarities": [
+      "S",
+      "LEGEND",
+      "MYTHIC"
     ],
-    "gem_utilities": [
-      {
-        "id": "oliang_drink",
-        "name": "โอเลี้ยงชูกำลัง",
-        "description": "รีเซ็ตคูลดาวน์ขโมยทันที + เติมแต้มล้วงเต็ม 3/3",
-        "gem_cost": 15
-      },
-      {
-        "id": "anti_steal_safe",
-        "name": "ตู้เซฟกันล้วง (12 ชม.)",
-        "description": "ล็อกกระเป๋าป้องกันหัวขโมยซอยอื่นแอบล้วงนาน 12 ชั่วโมง",
-        "gem_cost": 25,
-        "duration_sec": 43200
-      },
-      {
-        "id": "soi_megaphone",
-        "name": "โทรโข่งประกาศทั้งจังหวัด",
-        "description": "ตะโกนประกาศข้อความเด่นสีทองกลางแชตซอย 2499",
-        "gem_cost": 20
-      },
-      {
-        "id": "secret_fortune_slip",
-        "name": "ใบดูดวงลับ (คำใบ้อาชีพลับ)",
-        "description": "เปิดคำใบ้เงื่อนไขปลดล็อก 6 อาชีพลับที่ยังไม่เคยได้",
-        "gem_cost": 15
-      }
+    "spotlight_tier6_occupation": true,
+    "spotlight_freeze_sec": 1,
+    "reactions": [
+      "อย่างเถื่อน",
+      "สมน้ำหน้า",
+      "ขอซื้อตัวเลย!"
     ]
   }
 }

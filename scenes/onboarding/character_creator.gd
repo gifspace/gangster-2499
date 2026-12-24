@@ -36,6 +36,8 @@ const SLOT_LABELS: Dictionary = {
 @onready var gender_label: Label = %GenderLabel
 @onready var btn_gender_male: Button = %BtnGenderMale
 @onready var btn_gender_female: Button = %BtnGenderFemale
+@onready var btn_gender_queen: Button = %BtnGenderQueen
+@onready var btn_gender_tomdee: Button = %BtnGenderTomdee
 @onready var name_label: Label = %NameLabel
 @onready var name_line_edit: LineEdit = %NameLineEdit
 @onready var province_label: Label = %ProvinceLabel
@@ -148,6 +150,8 @@ func _build_slot_tabs() -> void:
 func _connect_signals() -> void:
 	btn_gender_male.pressed.connect(_on_gender_button_pressed.bind("male"))
 	btn_gender_female.pressed.connect(_on_gender_button_pressed.bind("female"))
+	btn_gender_queen.pressed.connect(_on_gender_button_pressed.bind("queen"))
+	btn_gender_tomdee.pressed.connect(_on_gender_button_pressed.bind("tomdee"))
 	name_line_edit.text_changed.connect(_on_name_text_changed)
 	btn_randomize.pressed.connect(_on_randomize_pressed)
 	btn_prev_part.pressed.connect(_on_step_part.bind(-1))
@@ -164,21 +168,29 @@ func _on_name_text_changed(_new_text: String) -> void:
 
 
 func _select_gender(gender: String, force_default_name: bool) -> void:
-	var clean_gender: String = "female" if gender == "female" else "male"
+	var valid_genders: Array[String] = ConfigManager.get_genders()
+	var clean_gender: String = gender.strip_edges().to_lower()
+	if not valid_genders.has(clean_gender):
+		clean_gender = "male"
 	_selected_gender = clean_gender
 
-	_style_button(
-		btn_gender_male,
-		COLOR_CRIMSON if clean_gender == "male" else COLOR_DARK,
-		COLOR_GOLD if clean_gender == "male" else COLOR_MUTED,
-		COLOR_CREAM
-	)
-	_style_button(
-		btn_gender_female,
-		COLOR_CRIMSON if clean_gender == "female" else COLOR_DARK,
-		COLOR_GOLD if clean_gender == "female" else COLOR_MUTED,
-		COLOR_CREAM
-	)
+	var gender_btns: Dictionary = {
+		"male": btn_gender_male,
+		"female": btn_gender_female,
+		"queen": btn_gender_queen,
+		"tomdee": btn_gender_tomdee,
+	}
+	for g_key in gender_btns.keys():
+		var b: Button = gender_btns[g_key]
+		var g_info: Dictionary = ConfigManager.get_gender_data(str(g_key))
+		b.text = str(g_info.get("name", g_key))
+		var is_sel: bool = (str(g_key) == clean_gender)
+		_style_button(
+			b,
+			COLOR_CRIMSON if is_sel else COLOR_DARK,
+			COLOR_GOLD if is_sel else COLOR_MUTED,
+			COLOR_CREAM
+		)
 
 	var preset: Dictionary = ConfigManager.get_starter_preset(clean_gender)
 	if force_default_name or not _user_edited_name or name_line_edit.text.strip_edges().is_empty():

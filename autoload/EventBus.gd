@@ -67,6 +67,16 @@ signal shop_purchase_completed(receipt: Dictionary)
 signal telegram_ready(user_info: Dictionary)
 @warning_ignore("unused_signal")
 signal telegram_share_completed(result: Dictionary)
+@warning_ignore("unused_signal")
+signal level_changed(level: int, exp: int, exp_to_next: int)
+@warning_ignore("unused_signal")
+signal gender_changed(new_gender: String)
+@warning_ignore("unused_signal")
+signal shards_changed(shards: Dictionary)
+@warning_ignore("unused_signal")
+signal idle_reward_ready(summary: Dictionary)
+@warning_ignore("unused_signal")
+signal idle_reward_claimed(summary: Dictionary, doubled: bool)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:
