@@ -35,6 +35,10 @@ window/stretch/aspect="keep_width"
 
 enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
 
+[gui]
+
+theme/custom_font="res://assets/fonts/Sarabun-Regular.ttf"
+
 [physics]
 
 3d/physics_engine="Jolt Physics"
