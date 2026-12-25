@@ -1,0 +1,30 @@
+# Cloudflare Pages headers for 2499 อันธพาลครองเมือง
+# Godot 4.8 Single-Threaded Web PWA / Telegram Mini App (thread_support = false)
+# No COOP/COEP headers required — keeps Telegram WebApp & external embeds working cleanly.
+
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.service.worker.js
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/index.manifest.json
+  Cache-Control: no-cache, no-store, must-revalidate
+
+/*.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.wasm.gz
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.pck
+  Content-Type: application/octet-stream
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.webp
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.png
+  Cache-Control: public, max-age=604800

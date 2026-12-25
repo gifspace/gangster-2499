@@ -42,8 +42,11 @@ exit /b 0
 :DEPLOY_CLOUDFLARE
 call :ENSURE_BUILD
 if errorlevel 1 exit /b 1
-echo Deploying build\web to Cloudflare Pages...
-call npx --yes wrangler pages deploy build/web --project-name=gangster-2499
+echo Packaging build\web for Cloudflare Pages (^<= 25 MiB/file)...
+python tools\prepare_cf_pages.py build/web build/cf-pages --force-gz
+if errorlevel 1 exit /b 1
+echo Deploying build\cf-pages to Cloudflare Pages...
+call npx --yes wrangler pages deploy build/cf-pages --project-name=gangster-2499
 pause
 exit /b 0
 

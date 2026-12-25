@@ -158,6 +158,64 @@
 			} catch (e) {}
 
 			const GODOT_CONFIG = $GODOT_CONFIG;
+			const CF_WASM_GZ = /*__CF_WASM_GZ_CONFIG__*/null;
+			if (CF_WASM_GZ && CF_WASM_GZ.url) {
+				const wasmTarget = (GODOT_CONFIG.executable || 'index') + '.wasm';
+				const origFetch = window.fetch.bind(window);
+				window.fetch = async function (input, init) {
+					const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+					let pathname = '';
+					try {
+						pathname = new URL(rawUrl, window.location.href).pathname;
+					} catch (e) {
+						pathname = rawUrl;
+					}
+					if (rawUrl === wasmTarget || pathname === '/' + wasmTarget || pathname.endsWith('/' + wasmTarget)) {
+						const gzRes = await origFetch(CF_WASM_GZ.url, init);
+						if (!gzRes.ok || !gzRes.body) {
+							return gzRes;
+						}
+						const reader = gzRes.body.getReader();
+						const first = await reader.read();
+						const isGzip = !!(first.value && first.value.length >= 2 && first.value[0] === 0x1f && first.value[1] === 0x8b);
+						const rawStream = new ReadableStream({
+							start: function (controller) {
+								if (first.value) controller.enqueue(first.value);
+								if (first.done) {
+									controller.close();
+									return;
+								}
+								function pump() {
+									reader.read().then(function (res) {
+										if (res.done) {
+											controller.close();
+											return;
+										}
+										if (res.value) controller.enqueue(res.value);
+										pump();
+									}).catch(function (err) {
+										controller.error(err);
+									});
+								}
+								pump();
+							}
+						});
+						let outStream = rawStream;
+						if (isGzip) {
+							if (typeof DecompressionStream !== 'function') {
+								throw new Error('เบราว์เซอร์นี้ไม่รองรับ DecompressionStream กรุณาอัปเดตเบราว์เซอร์');
+							}
+							outStream = rawStream.pipeThrough(new DecompressionStream('gzip'));
+						}
+						return new Response(outStream, {
+							status: gzRes.status,
+							statusText: gzRes.statusText,
+							headers: new Headers({ 'Content-Type': 'application/wasm' }),
+						});
+					}
+					return origFetch(input, init);
+				};
+			}
 			const engine = new Engine(GODOT_CONFIG);
 
 			const overlay = document.getElementById('loader-overlay');
