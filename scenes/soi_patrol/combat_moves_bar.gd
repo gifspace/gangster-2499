@@ -110,6 +110,11 @@ func refresh_slots() -> void:
 			var mid: String = equipped[i]
 			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
 			btn.text = "%s\nLv.%d พร้อม!" % [str(md.get("name", mid)), SaveManager.get_combat_move_level(mid)]
+			var m_tex: Texture2D = _load_move_icon(md)
+			if m_tex != null:
+				btn.icon = m_tex
+				btn.expand_icon = true
+				btn.add_theme_constant_override("icon_max_width", 26)
 			_style_btn(btn, COLOR_CRIMSON, COLOR_GOLD)
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
@@ -133,8 +138,18 @@ func _refresh_upgrade_list() -> void:
 		var lv: int = SaveManager.get_combat_move_level(mid)
 		var cost: int = SaveManager.get_combat_move_upgrade_cost(mid)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 4)
+		row.add_theme_constant_override("separation", 6)
 		upgrade_list.add_child(row)
+
+		var m_tex: Texture2D = _load_move_icon(m)
+		if m_tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.texture = m_tex
+			icon_rect.custom_minimum_size = Vector2(36, 36)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			row.add_child(icon_rect)
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -152,6 +167,20 @@ func _refresh_upgrade_list() -> void:
 			_refresh_upgrade_list()
 		)
 		row.add_child(btn_up)
+
+
+static var _move_icon_cache: Dictionary = {}
+
+
+func _load_move_icon(move_data: Dictionary) -> Texture2D:
+	var path: String = str(move_data.get("icon_path", "")).strip_edges()
+	if path.is_empty():
+		return null
+	if _move_icon_cache.has(path):
+		return _move_icon_cache[path] as Texture2D
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_move_icon_cache[path] = tex
+	return tex
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:

@@ -24,7 +24,8 @@ const COLOR_OK := Color("#15803d")
 
 
 func _ready() -> void:
-	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	_setup_arena_bg()
+	modal_card.add_theme_stylebox_override("panel", _make_box(Color(COLOR_CREAM.r, COLOR_CREAM.g, COLOR_CREAM.b, 0.90), COLOR_GOLD, 12, 3))
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
 	tower_status_label.add_theme_color_override("font_color", COLOR_DARK)
 	pvp_status_label.add_theme_color_override("font_color", COLOR_DARK)
@@ -38,6 +39,24 @@ func _ready() -> void:
 	btn_close.pressed.connect(_on_close_pressed)
 	EventBus.arena_updated.connect(_on_arena_updated)
 	refresh()
+
+
+func _setup_arena_bg() -> void:
+	var bg_path: String = "res://assets/bg/arena_bg.webp"
+	if not ResourceLoader.exists(bg_path):
+		return
+	var bg_tex: Texture2D = load(bg_path) as Texture2D
+	if bg_tex == null:
+		return
+	var bg_rect := TextureRect.new()
+	bg_rect.name = "ArenaBgTexture"
+	bg_rect.texture = bg_tex
+	bg_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(bg_rect)
+	move_child(bg_rect, 0)
 
 
 func open_panel() -> void:

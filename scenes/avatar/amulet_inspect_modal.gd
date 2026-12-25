@@ -59,6 +59,21 @@ func _setup_amulet_icon_rect() -> void:
 	_amulet_icon_rect.visible = false
 	amulet_frame_box.add_child(_amulet_icon_rect)
 
+	var loupe_path: String = "res://assets/ui/loupe_10x.webp"
+	if loupe_ring != null and ResourceLoader.exists(loupe_path):
+		var l_tex: Texture2D = load(loupe_path) as Texture2D
+		if l_tex != null:
+			var l_lbl: Label = loupe_ring.get_node_or_null("LoupeLabel") as Label
+			if l_lbl != null:
+				l_lbl.visible = false
+			var l_icon := TextureRect.new()
+			l_icon.texture = l_tex
+			l_icon.custom_minimum_size = Vector2(80, 80)
+			l_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			l_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			l_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			loupe_ring.add_child(l_icon)
+
 
 func _load_item_texture(item_data: Dictionary) -> Texture2D:
 	var path: String = str(item_data.get("icon_path", "")).strip_edges()

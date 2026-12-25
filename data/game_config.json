@@ -2109,7 +2109,8 @@
         "swarm_min": 1,
         "swarm_max": 2,
         "cash_base": 45,
-        "exp_base": 25
+        "exp_base": 25,
+        "sprite_path": "res://assets/enemies/soi_dog.webp"
       },
       {
         "id": "stray_cat",
@@ -2121,7 +2122,8 @@
         "swarm_min": 1,
         "swarm_max": 1,
         "cash_base": 60,
-        "exp_base": 32
+        "exp_base": 32,
+        "sprite_path": "res://assets/enemies/stray_cat.webp"
       },
       {
         "id": "black_crow",
@@ -2134,7 +2136,8 @@
         "swarm_min": 1,
         "swarm_max": 2,
         "cash_base": 55,
-        "exp_base": 30
+        "exp_base": 30,
+        "sprite_path": "res://assets/enemies/black_crow.webp"
       },
       {
         "id": "fighting_cock",
@@ -2146,7 +2149,8 @@
         "swarm_min": 1,
         "swarm_max": 2,
         "cash_base": 58,
-        "exp_base": 28
+        "exp_base": 28,
+        "sprite_path": "res://assets/enemies/fighting_cock.webp"
       },
       {
         "id": "sewer_rat",
@@ -2158,7 +2162,8 @@
         "swarm_min": 2,
         "swarm_max": 3,
         "cash_base": 35,
-        "exp_base": 18
+        "exp_base": 18,
+        "sprite_path": "res://assets/enemies/sewer_rat.webp"
       },
       {
         "id": "alley_thug",
@@ -2170,7 +2175,8 @@
         "swarm_min": 1,
         "swarm_max": 1,
         "cash_base": 75,
-        "exp_base": 40
+        "exp_base": 40,
+        "sprite_path": "res://assets/enemies/alley_thug.webp"
       },
       {
         "id": "broom_auntie",
@@ -2182,7 +2188,8 @@
         "swarm_min": 1,
         "swarm_max": 1,
         "cash_base": 85,
-        "exp_base": 44
+        "exp_base": 44,
+        "sprite_path": "res://assets/enemies/broom_auntie.webp"
       },
       {
         "id": "poser_biker",
@@ -2194,7 +2201,8 @@
         "swarm_min": 1,
         "swarm_max": 1,
         "cash_base": 80,
-        "exp_base": 42
+        "exp_base": 42,
+        "sprite_path": "res://assets/enemies/poser_biker.webp"
       }
     ],
     "stage_bosses": [
@@ -2206,7 +2214,8 @@
         "atk_mult": 1.6,
         "cash_base": 600,
         "exp_base": 280,
-        "s_shard": 1
+        "s_shard": 1,
+        "sprite_path": "res://assets/enemies/boss_market_matron.webp"
       },
       {
         "id": "boss_sergeant_choey",
@@ -2216,7 +2225,8 @@
         "atk_mult": 1.75,
         "cash_base": 720,
         "exp_base": 320,
-        "s_shard": 1
+        "s_shard": 1,
+        "sprite_path": "res://assets/enemies/boss_sergeant_choey.webp"
       },
       {
         "id": "boss_black_tiger",
@@ -2226,7 +2236,8 @@
         "atk_mult": 1.9,
         "cash_base": 850,
         "exp_base": 380,
-        "s_shard": 2
+        "s_shard": 2,
+        "sprite_path": "res://assets/enemies/boss_black_tiger.webp"
       },
       {
         "id": "boss_one_eyed_alpha",
@@ -2236,7 +2247,8 @@
         "atk_mult": 1.8,
         "cash_base": 680,
         "exp_base": 300,
-        "s_shard": 1
+        "s_shard": 1,
+        "sprite_path": "res://assets/enemies/boss_one_eyed_alpha.webp"
       }
     ],
     "wave9_rival": {
@@ -2276,7 +2288,8 @@
         "power_mult": 0.55,
         "effect": "multi_hit_crit",
         "rarity": "C",
-        "desc": "ตีรัว 5 ฮิต ลุ้นคริ"
+        "desc": "ตีรัว 5 ฮิต ลุ้นคริ",
+        "icon_path": "res://assets/ui/move_rapid_fist.webp"
       },
       {
         "id": "changdao_boomerang",
@@ -2287,7 +2300,8 @@
         "aoe": true,
         "effect": "aoe_swarm",
         "rarity": "B",
-        "desc": "AoE ตีหมู่ฝูงหมา/หนูท่อ/อีกา"
+        "desc": "AoE ตีหมู่ฝูงหมา/หนูท่อ/อีกา",
+        "icon_path": "res://assets/ui/move_changdao_boomerang.webp"
       },
       {
         "id": "kick_2499",
@@ -2298,7 +2312,8 @@
         "stun_sec": 2.0,
         "effect": "heavy_stun",
         "rarity": "A",
-        "desc": "ดาเมจเดี่ยวหนัก + สตั๊นบอส 2 วิ"
+        "desc": "ดาเมจเดี่ยวหนัก + สตั๊นบอส 2 วิ",
+        "icon_path": "res://assets/ui/move_kick_2499.webp"
       },
       {
         "id": "hot_oliang_splash",
@@ -2309,7 +2324,8 @@
         "true_hit": true,
         "effect": "anti_evade",
         "rarity": "B",
-        "desc": "ลดหลบหลีกแมวจร/อีกา ตีโดน 100%"
+        "desc": "ลดหลบหลีกแมวจร/อีกา ตีโดน 100%",
+        "icon_path": "res://assets/ui/move_hot_oliang.webp"
       },
       {
         "id": "guitar_soundwave",
@@ -2320,7 +2336,8 @@
         "scale_stat": "AURA",
         "effect": "aura_wave",
         "rarity": "A",
-        "desc": "ดาเมจสเกลตามค่า AURA รอยสัก"
+        "desc": "ดาเมจสเกลตามค่า AURA รอยสัก",
+        "icon_path": "res://assets/ui/move_guitar_wave.webp"
       },
       {
         "id": "whistle_gang_rush",
@@ -2332,7 +2349,8 @@
         "summon_sec": 3.0,
         "effect": "summon_alley_boys",
         "rarity": "S",
-        "desc": "แรร์ — ซัมมอนเงาลูกซอย 3 คนวิ่งรุมตืบ 3 วิ"
+        "desc": "แรร์ — ซัมมอนเงาลูกซอย 3 คนวิ่งรุมตืบ 3 วิ",
+        "icon_path": "res://assets/ui/move_whistle_rush.webp"
       }
     ]
   }

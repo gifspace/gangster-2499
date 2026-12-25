@@ -241,6 +241,36 @@ func refresh_all() -> void:
 func _build_parallax_street() -> void:
 	_parallax_strips.clear()
 
+	# Prefer real illustrated 1956 Bangkok alley background (soi_1956_bg.webp)
+	var bg_path: String = "res://assets/bg/soi_1956_bg.webp"
+	if ResourceLoader.exists(bg_path):
+		var bg_tex: Texture2D = load(bg_path) as Texture2D
+		if bg_tex != null:
+			var tile_a := Sprite2D.new()
+			var tile_b := Sprite2D.new()
+			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
+			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
+			var scale_x: float = STAGE_SCROLL_WIDTH / tex_w
+			var crop_y: float = maxf(tex_h * 0.34, 0.0)
+			var crop_h: float = minf(tex_h * 0.44, tex_h - crop_y)
+			var scale_y: float = 290.0 / maxf(crop_h, 1.0)
+			for spr in [tile_a, tile_b]:
+				spr.texture = bg_tex
+				spr.centered = false
+				spr.region_enabled = true
+				spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
+				spr.scale = Vector2(scale_x, scale_y)
+			tile_a.position = Vector2(0.0, 0.0)
+			tile_b.position = Vector2(STAGE_SCROLL_WIDTH, 0.0)
+			layer_sky.add_child(tile_a)
+			layer_sky.add_child(tile_b)
+			_parallax_strips.append({
+				"tile_a": tile_a,
+				"tile_b": tile_b,
+				"speed_mult": 0.42,
+			})
+			return
+
 	# Layer 1: Sky (Retro 2499 warm sepia sunset)
 	var sky_bg := _make_poly([
 		Vector2(0, 0), Vector2(STAGE_SCROLL_WIDTH, 0),
@@ -1076,6 +1106,66 @@ func _sync_sidekick_visual() -> void:
 		_sidekick_node = null
 
 
+var _combat_enemy_sprite: Sprite2D = null
+var _enemy_bounce_tween: Tween = null
+var _enemy_hit_tween: Tween = null
+var _enemy_base_pos: Vector2 = Vector2(396.0, 212.0)
+static var _enemy_tex_cache: Dictionary = {}
+
+
+func _load_enemy_texture(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if _enemy_tex_cache.has(path):
+		return _enemy_tex_cache[path] as Texture2D
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_enemy_tex_cache[path] = tex
+	return tex
+
+
+func _update_combat_enemy_sprite(sprite_path: String, is_boss: bool) -> void:
+	if passerby_root == null:
+		return
+	var tex: Texture2D = _load_enemy_texture(sprite_path)
+	if tex == null:
+		if _combat_enemy_sprite != null and is_instance_valid(_combat_enemy_sprite):
+			_combat_enemy_sprite.visible = false
+		return
+	if _combat_enemy_sprite == null or not is_instance_valid(_combat_enemy_sprite):
+		_combat_enemy_sprite = Sprite2D.new()
+		_combat_enemy_sprite.name = "CombatEnemySprite"
+		_combat_enemy_sprite.centered = true
+		passerby_root.add_child(_combat_enemy_sprite)
+	_combat_enemy_sprite.texture = tex
+	_combat_enemy_sprite.visible = true
+	var s: float = 0.88 if is_boss else 0.62
+	_enemy_base_pos = Vector2(396.0, 198.0 if is_boss else 212.0)
+	_combat_enemy_sprite.position = _enemy_base_pos
+	_combat_enemy_sprite.scale = Vector2(s, s)
+	_combat_enemy_sprite.rotation_degrees = 0.0
+	_combat_enemy_sprite.modulate = Color.WHITE
+	if _enemy_bounce_tween != null and _enemy_bounce_tween.is_valid():
+		_enemy_bounce_tween.kill()
+	_enemy_bounce_tween = create_tween().set_loops()
+	_enemy_bounce_tween.tween_property(_combat_enemy_sprite, "position:y", _enemy_base_pos.y - (8.0 if is_boss else 6.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_enemy_bounce_tween.parallel().tween_property(_combat_enemy_sprite, "rotation_degrees", -4.0, 0.24)
+	_enemy_bounce_tween.tween_property(_combat_enemy_sprite, "position:y", _enemy_base_pos.y, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_enemy_bounce_tween.parallel().tween_property(_combat_enemy_sprite, "rotation_degrees", 2.0, 0.24)
+
+
+func _play_enemy_hit_feedback(is_heavy: bool = false) -> void:
+	if _combat_enemy_sprite == null or not is_instance_valid(_combat_enemy_sprite) or not _combat_enemy_sprite.visible:
+		return
+	if _enemy_hit_tween != null and _enemy_hit_tween.is_valid():
+		_enemy_hit_tween.kill()
+	var kb_x: float = 22.0 if is_heavy else 12.0
+	_combat_enemy_sprite.modulate = Color(2.2, 0.85, 0.85, 1.0) if is_heavy else Color(1.8, 1.8, 1.8, 1.0)
+	_enemy_hit_tween = create_tween()
+	_enemy_hit_tween.tween_property(_combat_enemy_sprite, "position:x", _enemy_base_pos.x + kb_x, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_enemy_hit_tween.parallel().tween_property(_combat_enemy_sprite, "modulate", Color.WHITE, 0.14)
+	_enemy_hit_tween.tween_property(_combat_enemy_sprite, "position:x", _enemy_base_pos.x, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
 func _spawn_wave(wave_num: int) -> void:
 	_current_wave = clampi(wave_num, 1, 10)
 	var stage_num: int = SaveManager.get_current_stage()
@@ -1099,9 +1189,12 @@ func _spawn_wave(wave_num: int) -> void:
 	_btn_wave9_share_tg.visible = keep_wave9_actions
 	_btn_retry_boss.visible = _boss_farm_mode
 
+	var enemy_sprite_path: String = ""
+	var is_boss_wave: bool = false
 	if _current_wave <= 8:
 		var enemies: Array[Dictionary] = ConfigManager.get_idle_enemies()
-		var e: Dictionary = enemies[randi() % enemies.size()] if not enemies.is_empty() else {"name": "หมาซอยปากจัด", "hp_mult": 1.0, "evade": 0.08, "cash_base": 45, "exp_base": 25, "swarm_min": 1, "swarm_max": 1}
+		var e: Dictionary = enemies[randi() % enemies.size()] if not enemies.is_empty() else {"id": "soi_dog", "name": "หมาซอยปากจัด", "hp_mult": 1.0, "evade": 0.08, "cash_base": 45, "exp_base": 25, "swarm_min": 1, "swarm_max": 1}
+		enemy_sprite_path = str(e.get("sprite_path", "res://assets/enemies/%s.webp" % str(e.get("id", "soi_dog"))))
 		var smin: int = maxi(int(e.get("swarm_min", 1)), 1)
 		var smax: int = maxi(int(e.get("swarm_max", 1)), smin)
 		_enemy_swarm_count = randi_range(smin, smax)
@@ -1113,6 +1206,7 @@ func _spawn_wave(wave_num: int) -> void:
 		_combat_header_lbl.text = "Stage %d-%d (เวฟปกติ)"% [stage_num, _current_wave]
 		_combat_boss_timer_lbl.text = ""
 	elif _current_wave == 9:
+		enemy_sprite_path = "res://assets/enemies/poser_biker.webp"
 		_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
 		var rs: Dictionary = _wave9_rival_data.get("computed_rival_stats", {}) as Dictionary
 		_enemy_swarm_count = 1
@@ -1125,8 +1219,10 @@ func _spawn_wave(wave_num: int) -> void:
 		_combat_boss_timer_lbl.text = "RIVAL"
 		_btn_reroll_rival.visible = true
 	else:
+		is_boss_wave = true
 		var bosses: Array[Dictionary] = ConfigManager.get_stage_bosses()
-		var b: Dictionary = bosses[(stage_num - 1) % bosses.size()] if not bosses.is_empty() else {"name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "cash_base": 600, "exp_base": 280, "s_shard": 1}
+		var b: Dictionary = bosses[(stage_num - 1) % bosses.size()] if not bosses.is_empty() else {"id": "boss_market_matron", "name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "cash_base": 600, "exp_base": 280, "s_shard": 1}
+		enemy_sprite_path = str(b.get("sprite_path", "res://assets/enemies/%s.webp" % str(b.get("id", "boss_market_matron"))))
 		_enemy_swarm_count = 1
 		_enemy_name = "BOSS: %s" % str(b.get("name", "บอสประจำด่าน"))
 		_enemy_max_hp = round(180.0 * stage_scale * float(b.get("hp_mult", 4.2)))
@@ -1138,6 +1234,7 @@ func _spawn_wave(wave_num: int) -> void:
 		_combat_boss_timer_lbl.text = "%.1fs" % _boss_timer_sec
 
 	_enemy_hp = _enemy_max_hp
+	_update_combat_enemy_sprite(enemy_sprite_path, is_boss_wave)
 	_sync_sidekick_visual()
 
 	# Patch D: Wave-start passives (wave_start_stun & wave_entry_ram)
@@ -1419,6 +1516,7 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 
 func _apply_enemy_damage(dmg: float, label_text: String) -> void:
 	_enemy_hp = maxf(_enemy_hp - dmg, 0.0)
+	_play_enemy_hit_feedback(label_text.contains("CRIT") or label_text.contains("Lv."))
 	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
 		_combat_log_lbl.text = label_text
 		_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)

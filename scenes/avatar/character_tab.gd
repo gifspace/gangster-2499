@@ -1105,6 +1105,7 @@ func _refresh_shards_section() -> void:
 	var m_cnt: int = int(shards.get("MYTHIC", 0))
 	var cur_cash: int = int(SaveManager.state.get("cash", 0))
 	shards_summary_label.text = "เศษ Shard: S %d | LEGEND %d | MYTHIC %d" % [s_cnt, l_cnt, m_cnt]
+	_ensure_shard_icons_row()
 
 	var rec_s: Dictionary = ConfigManager.get_shard_craft_recipe("S")
 	var rec_l: Dictionary = ConfigManager.get_shard_craft_recipe("LEGEND")
@@ -1122,6 +1123,22 @@ func _refresh_shards_section() -> void:
 	btn_forge_legend.disabled = l_cnt < need_l or cur_cash < cash_l
 	btn_forge_mythic.text = "หลอม M (%d/%d • %.1fM)" % [m_cnt, need_m, float(cash_m) / 1000000.0]
 	btn_forge_mythic.disabled = m_cnt < need_m or cur_cash < cash_m
+
+
+func _ensure_shard_icons_row() -> void:
+	var btn_map: Dictionary = {
+		btn_forge_s: "res://assets/ui/shard_s.webp",
+		btn_forge_legend: "res://assets/ui/shard_legend.webp",
+		btn_forge_mythic: "res://assets/ui/shard_mythic.webp",
+	}
+	for b in btn_map.keys():
+		var btn: Button = b as Button
+		if btn != null and btn.icon == null:
+			var p: String = str(btn_map[b])
+			if ResourceLoader.exists(p):
+				btn.icon = load(p) as Texture2D
+				btn.expand_icon = true
+				btn.add_theme_constant_override("icon_max_width", 18)
 
 
 func _on_salvage_item_pressed(item_uid: String) -> void:

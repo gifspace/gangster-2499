@@ -38,6 +38,7 @@ var _active_tab: String = "overview"
 func _ready() -> void:
 	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
 	altar_shelf_panel.add_theme_stylebox_override("panel", _make_box(COLOR_TEAK_WOOD, COLOR_GOLD_BRIGHT, 8, 2))
+	_setup_altar_bg()
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
 	bonus_label.add_theme_color_override("font_color", COLOR_OK)
 	altar_bonus_label.add_theme_color_override("font_color", COLOR_GOLD)
@@ -52,6 +53,23 @@ func _ready() -> void:
 	EventBus.codex_updated.connect(_on_codex_updated)
 	select_tab("overview")
 	refresh()
+
+
+func _setup_altar_bg() -> void:
+	var bg_path: String = "res://assets/bg/altar_wood_bg.webp"
+	if altar_shelf_panel == null or not ResourceLoader.exists(bg_path):
+		return
+	var bg_tex: Texture2D = load(bg_path) as Texture2D
+	if bg_tex == null:
+		return
+	var bg_rect := TextureRect.new()
+	bg_rect.name = "AltarWoodBg"
+	bg_rect.texture = bg_tex
+	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	altar_shelf_panel.add_child(bg_rect)
+	altar_shelf_panel.move_child(bg_rect, 0)
 
 
 func open_panel(initial_tab: String = "overview") -> void:

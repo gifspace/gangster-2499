@@ -68,6 +68,7 @@ var _placeholder_body: Label
 
 func _ready() -> void:
 	_apply_retro_theme()
+	_setup_hud_currency_icons()
 	_build_bottom_nav()
 	_build_patch_d_debug_row()
 	_connect_signals()
@@ -77,6 +78,29 @@ func _ready() -> void:
 	_check_and_show_welcome_back()
 	_handle_telegram_start_param()
 	EventBus.post_auto_log("ยินดีต้อนรับสู่ %s — พร้อมลุยซอย!" % str(ConfigManager.get_meta_info().get("project", "2499")), "system")
+
+
+func _setup_hud_currency_icons() -> void:
+	_insert_label_icon(cash_label, "res://assets/ui/icon_cash.webp", "CashIcon")
+	_insert_label_icon(gems_label, "res://assets/ui/icon_gem.webp", "GemIcon")
+
+
+func _insert_label_icon(target_lbl: Label, path: String, node_name: String) -> void:
+	if target_lbl == null or target_lbl.get_parent() == null or not ResourceLoader.exists(path):
+		return
+	var tex: Texture2D = load(path) as Texture2D
+	if tex == null:
+		return
+	var rect := TextureRect.new()
+	rect.name = node_name
+	rect.texture = tex
+	rect.custom_minimum_size = Vector2(20, 20)
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var parent: Node = target_lbl.get_parent()
+	parent.add_child(rect)
+	parent.move_child(rect, target_lbl.get_index())
 
 
 func _check_and_show_onboarding() -> void:
