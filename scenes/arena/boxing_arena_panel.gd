@@ -58,7 +58,10 @@ func refresh() -> void:
 	]
 	btn_tower_fight.text = "🥊 ท้าชกชั้น %d%s" % [floor_num, " (BOSS)" if is_boss else ""]
 
-	pvp_status_label.text = "⚔️ สนามประลอง PvP Arena\nตั๋ววันนี้: %d / %d • ชนะสะสม: %d • ตำรา Stat: %d เล่ม" % [
+	var rival: Dictionary = SaveManager.pick_wave9_rival_snapshot(-1, false)
+	var rival_plate: String = str(rival.get("nameplate", "คู่ปรับซอย Lv.1"))
+	pvp_status_label.text = "⚔️ สนามประลอง PvP Arena\nคู่ชก: %s\nตั๋ววันนี้: %d / %d • ชนะสะสม: %d • ตำรา Stat: %d เล่ม" % [
+		rival_plate,
 		tickets,
 		max_tickets,
 		int(st.get("pvp_wins", 0)),

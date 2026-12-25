@@ -1320,6 +1320,9 @@ func _on_share_telegram_pressed() -> void:
 		share_feedback_label.text = "✅ เปิดหน้าต่างแชร์การ์ดชัยชนะลงกลุ่ม Telegram แล้ว!"
 	else:
 		share_feedback_label.text = "✅ คัดลอกการ์ดชัยชนะ/อาวุธแรร์พร้อมแชร์ลง Telegram เรียบร้อย!"
+	var sm: Node = get_node_or_null("/root/ShareManager")
+	if sm != null:
+		sm.call("share_to_telegram", "ชนะศึกยกพวกตีในเกม 2499 อันธพาลครองเมือง!", "battle_replay")
 	EventBus.post_auto_log("📤 แชร์ผลศึกยกพวกตีและช็อตอาวุธแรร์ลง Telegram แล้ว!", "share")
 
 

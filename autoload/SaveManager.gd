@@ -240,6 +240,21 @@ func _create_default_state() -> Dictionary:
 		"battle_pass_level": 1,
 		"battle_pass_claimed_free": [],
 		"battle_pass_claimed_paid": [],
+		"base_face_id": "face_base_01",
+		"base_hair_id": "hair_base_01",
+		"current_stage": 1,
+		"equipped_moves": ["kunio_rapid_fist", "changdao_boomerang", "kick_2499"],
+		"move_levels": {
+			"kunio_rapid_fist": 1,
+			"changdao_boomerang": 1,
+			"kick_2499": 1,
+			"hot_oliang_splash": 1,
+			"guitar_soundwave": 1,
+			"whistle_gang_rush": 1,
+		},
+		"wave9_last_lost": false,
+		"wave9_reroll_ready_ts": 0,
+		"mock_level_snapshots": [],
 		"last_save_ts": now_ts,
 	}
 
@@ -3566,9 +3581,11 @@ func calculate_idle_offline_reward(override_elapsed_sec: float = -1.0) -> Dictio
 		return {"ready": false, "elapsed_sec": 0.0}
 
 	var tier_num: int = maxi(int(state.get("tier", 1)), 1)
+	var stage_num: int = maxi(int(state.get("current_stage", 1)), 1)
+	var stage_mult: float = 1.0 + float(stage_num - 1) * 0.25
 	var idle_cash_pct: float = float(computed_stats.get("idle_cash_pct", 0.0))
-	var cash_per_min: float = (40.0 * pow(float(tier_num), 1.45)) * (1.0 + idle_cash_pct)
-	var exp_per_min: float = 18.0 * pow(float(tier_num), 1.25)
+	var cash_per_min: float = (40.0 * pow(float(tier_num), 1.45)) * stage_mult * (1.0 + idle_cash_pct)
+	var exp_per_min: float = (18.0 * pow(float(tier_num), 1.25)) * stage_mult
 	var elapsed_min: float = elapsed_sec / 60.0
 	var cash_earned: int = maxi(int(round(cash_per_min * elapsed_min)), 1)
 	var exp_earned: int = maxi(int(round(exp_per_min * elapsed_min)), 1)
@@ -4634,7 +4651,7 @@ func claim_daily_share_reward() -> Dictionary:
 	save_game()
 	var tg: Node = get_node_or_null("/root/TelegramBridge")
 	if tg != null and tg.has_method("share_game_link"):
-		tg.call("share_game_link")
+		tg.call("share_game_link", "มาลุยกันใน 2499 อันธพาลครองเมือง!")
 	EventBus.post_auto_log("📣 แชร์เกมลง Telegram รับ +%d Gems + %d โอเลี้ยง!" % [gems_gain, oliang_gain], "social")
 	return {"ok": true, "gems": gems_gain, "oliang_refill": oliang_gain}
 
@@ -4814,4 +4831,243 @@ func claim_battle_pass_reward(day_level: int, is_paid: bool = false) -> Dictiona
 		add_shards("S", 2)
 	save_game()
 	return {"ok": true, "day_level": target_lv, "is_paid": is_paid, "cash": cash_gain, "gems": gems_gain}
+
+
+# ==============================================================================
+# PATCH C: Appearance Bases, Spawn Gacha, Wave 9 Rival, Combat Moves & Stage
+# ==============================================================================
+
+func format_player_nameplate(player_name: String, province: String, soi_id: String, level: int) -> String:
+	var clean_name: String = player_name.strip_edges()
+	if clean_name.is_empty():
+		clean_name = "นักเลงซอย"
+	var clean_prov: String = province.strip_edges()
+	if clean_prov.is_empty():
+		clean_prov = "พระนคร"
+	var clean_soi: String = soi_id.strip_edges()
+	if clean_soi.is_empty():
+		clean_soi = "ซอย 1"
+	return "%s [%s/%s] Lv.%d" % [clean_name, clean_prov, clean_soi, maxi(level, 1)]
+
+
+func set_appearance_bases(face_base_id: String, hair_base_id: String) -> void:
+	var f_id: String = face_base_id.strip_edges()
+	var h_id: String = hair_base_id.strip_edges()
+	if not f_id.is_empty():
+		state["base_face_id"] = f_id
+	if not h_id.is_empty():
+		state["base_hair_id"] = h_id
+	save_game()
+
+
+func roll_spawn_gacha_parts(gender: String = "") -> Dictionary:
+	# Rolls 5 starter body parts (NO tattoo): 4 from C/B + 1 guaranteed Grade A.
+	# Iron rule: NEVER overwrites base_face_id or base_hair_id.
+	var g: String = gender.strip_edges().to_lower()
+	if g.is_empty():
+		g = str(state.get("gender", "male"))
+	var saved_face: String = str(state.get("base_face_id", "face_base_01"))
+	var saved_hair: String = str(state.get("base_hair_id", "hair_base_01"))
+
+	var slots: Array[String] = ["arm", "hand", "leg", "face", "hair"]
+	var guaranteed_idx: int = randi() % slots.size()
+	var rolled: Dictionary = {}
+	var order: Array[Dictionary] = []
+
+	for i in range(slots.size()):
+		var slot_id: String = slots[i]
+		var rarity: String = "A" if i == guaranteed_idx else ("B" if randf() < 0.35 else "C")
+		var bonus_range: Array = ConfigManager.get_body_part_stat_bonus_range(rarity)
+		var b_min: float = float(bonus_range[0]) if bonus_range.size() >= 1 else 2.0
+		var b_max: float = float(bonus_range[1]) if bonus_range.size() >= 2 else 5.0
+		var bonus_pct: float = snappedf(randf_range(b_min, b_max), 1.0)
+		var pool: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts(slot_id, g)
+		var base_part: Dictionary = pool[randi() % pool.size()] if not pool.is_empty() else {"id": "%s_%s_01" % [slot_id, rarity.to_lower()], "name": slot_id, "style": ""}
+		var entry: Dictionary = {
+			"id": str(base_part.get("id", "%s_%s_01" % [slot_id, rarity.to_lower()])),
+			"name": str(base_part.get("name", slot_id)),
+			"style": str(base_part.get("style", "")),
+			"rarity": rarity,
+			"bonus_pct": bonus_pct,
+			"locked": false,
+		}
+		rolled[slot_id] = entry
+		order.append({"slot_id": slot_id, "part": entry})
+
+	rolled["tattoo"] = null
+	# Guarantee appearance ids stay untouched
+	state["base_face_id"] = saved_face
+	state["base_hair_id"] = saved_hair
+	return {
+		"parts": rolled,
+		"order": order,
+		"guaranteed_slot": slots[guaranteed_idx],
+		"base_face_id": saved_face,
+		"base_hair_id": saved_hair,
+	}
+
+
+func get_current_stage() -> int:
+	return maxi(int(state.get("current_stage", 1)), 1)
+
+
+func advance_stage() -> int:
+	var next_stage: int = get_current_stage() + 1
+	state["current_stage"] = next_stage
+	save_game()
+	EventBus.stage_changed.emit(next_stage)
+	EventBus.post_auto_log("🏁 ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle เพิ่มขึ้น!)" % next_stage, "stage")
+	return next_stage
+
+
+func get_unlocked_move_slot_count() -> int:
+	var tier_num: int = maxi(int(state.get("tier", 1)), 1)
+	var unlocks: Array[int] = ConfigManager.get_combat_move_slot_unlock_tiers()
+	var count: int = 0
+	for req_tier in unlocks:
+		if tier_num >= req_tier:
+			count += 1
+	return maxi(count, 1)
+
+
+func get_combat_move_level(move_id: String) -> int:
+	var lv_var: Variant = state.get("move_levels", {})
+	if lv_var is Dictionary:
+		return maxi(int((lv_var as Dictionary).get(move_id, 1)), 1)
+	return 1
+
+
+func get_combat_move_upgrade_cost(move_id: String) -> int:
+	var cfg: Dictionary = ConfigManager.get_combat_moves_config()
+	var uf: Dictionary = cfg.get("upgrade_formula", {"base_cost": 500, "mult": 1.45}) as Dictionary
+	var base_cost: float = float(uf.get("base_cost", 500.0))
+	var mult: float = float(uf.get("mult", 1.45))
+	var lv: int = get_combat_move_level(move_id)
+	return maxi(int(round(base_cost * pow(mult, float(lv - 1)))), 1)
+
+
+func upgrade_combat_move(move_id: String) -> Dictionary:
+	if ConfigManager.get_combat_move_data(move_id).is_empty():
+		return {"ok": false, "reason": "invalid_move"}
+	var cost: int = get_combat_move_upgrade_cost(move_id)
+	if int(state.get("cash", 0)) < cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+	add_cash(-cost)
+	var lv_var: Variant = state.get("move_levels", {})
+	var lv_dict: Dictionary = lv_var as Dictionary if lv_var is Dictionary else {}
+	var new_lv: int = maxi(int(lv_dict.get(move_id, 1)), 1) + 1
+	lv_dict[move_id] = new_lv
+	state["move_levels"] = lv_dict
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+	EventBus.combat_moves_changed.emit()
+	return {"ok": true, "move_id": move_id, "new_level": new_lv, "cost_paid": cost, "next_cost": get_combat_move_upgrade_cost(move_id)}
+
+
+func get_equipped_moves() -> Array[String]:
+	var eq_var: Variant = state.get("equipped_moves", ["kunio_rapid_fist", "changdao_boomerang", "kick_2499"])
+	var out: Array[String] = []
+	if eq_var is Array:
+		for entry in (eq_var as Array):
+			out.append(str(entry))
+	while out.size() < 3:
+		out.append("kunio_rapid_fist")
+	return out
+
+
+func equip_combat_move(slot_idx: int, move_id: String) -> Dictionary:
+	if slot_idx < 0 or slot_idx >= 3:
+		return {"ok": false, "reason": "invalid_slot"}
+	if slot_idx >= get_unlocked_move_slot_count():
+		return {"ok": false, "reason": "slot_locked"}
+	if ConfigManager.get_combat_move_data(move_id).is_empty():
+		return {"ok": false, "reason": "invalid_move"}
+	var eq: Array[String] = get_equipped_moves()
+	eq[slot_idx] = move_id
+	state["equipped_moves"] = eq
+	save_game()
+	EventBus.combat_moves_changed.emit()
+	return {"ok": true, "slot_idx": slot_idx, "move_id": move_id}
+
+
+func ensure_mock_level_snapshots() -> Array:
+	var cur_var: Variant = state.get("mock_level_snapshots", [])
+	if cur_var is Array and not (cur_var as Array).is_empty():
+		return cur_var as Array
+
+	var samples: Array[Dictionary] = [
+		{"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": 1, "tier": 1, "base_face_id": "face_base_01", "base_hair_id": "hair_base_01", "weapon_rarity": "C", "weapon_name": "ไม้หน้าสาม", "stats": {"PWR": 12.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "CHA": 8.0, "AURA": 0.0}},
+		{"user_id": "mock_p02", "name": "เจ๊หมวย คลองถม", "province": "พระนคร", "soi_id": "ซอย 2", "gender": "female", "level": 2, "tier": 1, "base_face_id": "face_base_05", "base_hair_id": "hair_base_04", "weapon_rarity": "B", "weapon_name": "สากกะเบือทองเหลือง", "stats": {"PWR": 18.0, "AGI": 14.0, "DEX": 12.0, "LCK": 10.0, "CHA": 14.0, "AURA": 4.0}},
+		{"user_id": "mock_p03", "name": "ปุ๊ ระเบิดขวด", "province": "ธนบุรี", "soi_id": "ซอย 4", "gender": "male", "level": 5, "tier": 2, "base_face_id": "face_base_06", "base_hair_id": "hair_base_02", "weapon_rarity": "A", "weapon_name": "โซ่เหล็กชุบโครม", "stats": {"PWR": 30.0, "AGI": 22.0, "DEX": 18.0, "LCK": 15.0, "CHA": 16.0, "AURA": 12.0}},
+		{"user_id": "mock_p04", "name": "เจ๊ตัวแม่ สะพานพุทธ", "province": "พระนคร", "soi_id": "ซอย 7", "gender": "queen", "level": 10, "tier": 3, "base_face_id": "face_base_08", "base_hair_id": "hair_base_10", "weapon_rarity": "S", "weapon_name": "พัดเหล็กทองคำ", "stats": {"PWR": 55.0, "AGI": 42.0, "DEX": 35.0, "LCK": 30.0, "CHA": 48.0, "AURA": 28.0}},
+		{"user_id": "mock_p05", "name": "พี่เท่ เยาวราช", "province": "เชียงใหม่", "soi_id": "ซอย 9", "gender": "tomdee", "level": 25, "tier": 4, "base_face_id": "face_base_09", "base_hair_id": "hair_base_14", "weapon_rarity": "LEGEND", "weapon_name": "กีตาร์โปร่งทองคำ", "stats": {"PWR": 110.0, "AGI": 85.0, "DEX": 70.0, "LCK": 60.0, "CHA": 65.0, "AURA": 58.0}},
+		{"user_id": "mock_p06", "name": "เจ้าพ่อมังกร ท่าเตียน", "province": "สงขลา", "soi_id": "ซอย 8", "gender": "male", "level": 45, "tier": 5, "base_face_id": "face_base_10", "base_hair_id": "hair_base_20", "weapon_rarity": "MYTHIC", "weapon_name": "ปืนฉีดน้ำทองคำรุ่นปู่พระนคร", "stats": {"PWR": 220.0, "AGI": 160.0, "DEX": 140.0, "LCK": 130.0, "CHA": 120.0, "AURA": 150.0}},
+	]
+	state["mock_level_snapshots"] = samples
+	return samples
+
+
+func pick_wave9_rival_snapshot(target_level: int = -1, is_retry: bool = false) -> Dictionary:
+	var snaps: Array = ensure_mock_level_snapshots()
+	var my_lv: int = target_level if target_level > 0 else maxi(int(state.get("level", 1)), 1)
+	# Match exact level first; if none, pick nearest. Do NOT exclude previous user_id!
+	var exact: Array[Dictionary] = []
+	var best_near: Dictionary = {}
+	var best_dist: int = 999999
+	for s_var in snaps:
+		if not (s_var is Dictionary):
+			continue
+		var s: Dictionary = s_var
+		var slv: int = int(s.get("level", 1))
+		if slv == my_lv:
+			exact.append(s)
+		var dist: int = absi(slv - my_lv)
+		if dist < best_dist:
+			best_dist = dist
+			best_near = s
+
+	var chosen: Dictionary = {}
+	if not exact.is_empty():
+		chosen = exact[randi() % exact.size()].duplicate(true)
+	elif not best_near.is_empty():
+		chosen = best_near.duplicate(true)
+	else:
+		chosen = {"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": my_lv, "tier": 1, "weapon_rarity": "C", "stats": {"PWR": 12.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "CHA": 8.0, "AURA": 0.0}}
+
+	chosen["level"] = my_lv
+	chosen["computed_rival_stats"] = compute_wave9_rival_stats(chosen, is_retry)
+	chosen["nameplate"] = format_player_nameplate(
+		str(chosen.get("name", "คู่ปรับซอย")),
+		str(chosen.get("province", "พระนคร")),
+		str(chosen.get("soi_id", "ซอย 1")),
+		my_lv
+	)
+	EventBus.wave9_rival_updated.emit(chosen)
+	return chosen
+
+
+func compute_wave9_rival_stats(snapshot: Dictionary, is_retry: bool = false) -> Dictionary:
+	var cfg: Dictionary = ConfigManager.get_wave9_rival_config()
+	var scale_arr: Variant = cfg.get("base_scale_range", [0.80, 0.90])
+	var s_min: float = float((scale_arr as Array)[0]) if (scale_arr is Array and (scale_arr as Array).size() >= 1) else 0.80
+	var s_max: float = float((scale_arr as Array)[1]) if (scale_arr is Array and (scale_arr as Array).size() >= 2) else 0.90
+	var base_scale: float = randf_range(s_min, s_max)
+
+	var handicap_map: Dictionary = cfg.get("gear_handicap", {}) as Dictionary
+	var w_rarity: String = str(snapshot.get("weapon_rarity", "C")).to_upper()
+	var gear_handicap: float = float(handicap_map.get(w_rarity, 1.0))
+
+	var cap_mult: float = float(cfg.get("retry_cap_mult", 0.85)) if is_retry else float(cfg.get("hard_cap_mult", 0.95))
+	var snap_stats: Dictionary = snapshot.get("stats", {}) as Dictionary
+	var out: Dictionary = {}
+	for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+		var my_val: float = maxf(float(computed_stats.get(skey, 10.0)), 1.0)
+		var snap_val: float = maxf(float(snap_stats.get(skey, my_val)), 1.0)
+		var scaled: float = snap_val * base_scale * gear_handicap
+		out[skey] = snappedf(minf(scaled, my_val * cap_mult), 0.1)
+	out["cap_mult"] = cap_mult
+	out["gear_handicap"] = gear_handicap
+	out["base_scale"] = snappedf(base_scale, 0.01)
+	return out
+
 

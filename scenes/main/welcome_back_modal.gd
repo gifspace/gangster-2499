@@ -36,6 +36,7 @@ func _ready() -> void:
 	btn_claim_normal.pressed.connect(_on_claim_pressed.bind("normal"))
 	btn_claim_double_share.pressed.connect(_on_claim_pressed.bind("double_share"))
 	btn_claim_double_gems.pressed.connect(_on_claim_pressed.bind("double_gems"))
+	_add_facebook_share_button()
 	if SaveManager.has_pending_idle_reward():
 		refresh_from_summary(SaveManager.get_pending_idle_reward())
 
@@ -138,9 +139,33 @@ func refresh_from_summary(summary: Dictionary) -> void:
 
 
 func _on_claim_pressed(mode: String) -> void:
+	if mode == "double_share":
+		var sm: Node = get_node_or_null("/root/ShareManager")
+		if sm != null:
+			sm.call("share_to_telegram", "ตื่นมาเก็บของ Idle x2 ในเกม 2499 อันธพาลครองเมือง!", "welcome_back_idle")
 	var res: Dictionary = SaveManager.claim_idle_offline_reward(mode)
 	if not bool(res.get("ok", false)):
 		feedback_label.text = "รับรางวัลไม่สำเร็จ: %s" % str(res.get("reason", ""))
 		return
 	visible = false
 	closed.emit(res)
+
+
+func _add_facebook_share_button() -> void:
+	var btn_parent: Node = btn_claim_double_share.get_parent()
+	if btn_parent == null:
+		return
+	var btn_fb := Button.new()
+	btn_fb.name = "BtnClaimDoubleFacebook"
+	btn_fb.custom_minimum_size = Vector2(0, 38)
+	btn_fb.text = "📘 รับ x2 (แชร์ Facebook)"
+	_style_button(btn_fb, Color("#1877f2"), COLOR_GOLD, COLOR_CREAM)
+	btn_fb.pressed.connect(func() -> void:
+		var sm: Node = get_node_or_null("/root/ShareManager")
+		if sm != null:
+			sm.call("share_to_facebook", "ตื่นมาเก็บของ Idle x2 ในเกม 2499 อันธพาลครองเมือง!", "welcome_back_idle")
+		_on_claim_pressed("double_share")
+	)
+	btn_parent.add_child(btn_fb)
+	btn_parent.move_child(btn_fb, btn_claim_double_share.get_index() + 1)
+
