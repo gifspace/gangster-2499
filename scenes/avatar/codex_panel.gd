@@ -123,15 +123,26 @@ func _rebuild_altar_shelf(discovered_ids: Array) -> void:
 		card.add_child(m)
 
 		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 2)
+		vb.add_theme_constant_override("separation", 3)
 		m.add_child(vb)
 
-		var glyph_lbl := Label.new()
-		glyph_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		glyph_lbl.add_theme_font_size_override("font_size", 18)
-		glyph_lbl.text = "พระแท้" if (owned and rar in ["S", "LEGEND", "MYTHIC"]) else ("พระ" if owned else "?")
-		glyph_lbl.add_theme_color_override("font_color", border_col if owned else COLOR_MUTED)
-		vb.add_child(glyph_lbl)
+		var am_tex: Texture2D = _load_item_texture(am_def)
+		if am_tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.texture = am_tex
+			icon_rect.custom_minimum_size = Vector2(68, 68)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			icon_rect.modulate = Color.WHITE if owned else Color(0.08, 0.05, 0.03, 0.72)
+			vb.add_child(icon_rect)
+		else:
+			var glyph_lbl := Label.new()
+			glyph_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			glyph_lbl.add_theme_font_size_override("font_size", 18)
+			glyph_lbl.text = "พระแท้" if (owned and rar in ["S", "LEGEND", "MYTHIC"]) else ("พระ" if owned else "?")
+			glyph_lbl.add_theme_color_override("font_color", border_col if owned else COLOR_MUTED)
+			vb.add_child(glyph_lbl)
 
 		var name_lbl := Label.new()
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -156,6 +167,25 @@ func _rebuild_altar_shelf(discovered_ids: Array) -> void:
 			sub_lbl.text = "ส่องหาจากล้วง/ตีซอย/หลอม Shard"
 			sub_lbl.add_theme_color_override("font_color", Color("#78716c"))
 		vb.add_child(sub_lbl)
+
+
+static var _item_tex_cache: Dictionary = {}
+
+
+func _load_item_texture(item_def: Dictionary) -> Texture2D:
+	var path: String = str(item_def.get("icon_path", "")).strip_edges()
+	if path.is_empty():
+		var cat: String = str(item_def.get("category", "amulet")).strip_edges()
+		var iid: String = str(item_def.get("id", "")).strip_edges()
+		if not iid.is_empty():
+			path = "res://assets/items/%s/%s.webp" % [cat, iid]
+	if path.is_empty():
+		return null
+	if _item_tex_cache.has(path):
+		return _item_tex_cache[path] as Texture2D
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_item_tex_cache[path] = tex
+	return tex
 
 
 func _on_codex_updated(_count: int) -> void:

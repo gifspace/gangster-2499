@@ -389,21 +389,30 @@
         "id": "weapon",
         "name": "อาวุธ",
         "icon": "[W]",
-        "focus_stats": ["PWR", "DEX"],
+        "focus_stats": [
+          "PWR",
+          "DEX"
+        ],
         "unlock_currency": "cash"
       },
       {
         "id": "amulet",
         "name": "พระเครื่อง",
         "icon": "[A]",
-        "focus_stats": ["AURA", "LCK"],
+        "focus_stats": [
+          "AURA",
+          "LCK"
+        ],
         "unlock_currency": "gems"
       },
       {
         "id": "drip",
         "name": "แต่งกาย",
         "icon": "[D]",
-        "focus_stats": ["AGI", "CHA"],
+        "focus_stats": [
+          "AGI",
+          "CHA"
+        ],
         "allow_hats": false,
         "unlock_currency": "cash"
       },
@@ -411,7 +420,10 @@
         "id": "flex",
         "name": "ของขิง",
         "icon": "[F]",
-        "focus_stats": ["CHA", "AURA"],
+        "focus_stats": [
+          "CHA",
+          "AURA"
+        ],
         "unlock_currency": "gems"
       }
     ],
@@ -448,12 +460,15 @@
         "category": "weapon",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "PWR": 8, "DEX": 3 },
+        "stats": {
+          "PWR": 8,
+          "DEX": 3
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "อาวุธพื้นฐานตีไว",
         "vfx_tag": "hit_wood",
-        "icon_path": "res://assets/equip/wp_bamboo_stick.webp"
+        "icon_path": "res://assets/items/weapon/wp_bamboo_stick.webp"
       },
       {
         "id": "wp_glass_bottle",
@@ -461,12 +476,15 @@
         "category": "weapon",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "PWR": 9, "DEX": 2 },
+        "stats": {
+          "PWR": 9,
+          "DEX": 2
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "ฟาดเสียงดังสะใจ",
         "vfx_tag": "hit_glass",
-        "icon_path": "res://assets/equip/wp_glass_bottle.webp"
+        "icon_path": "res://assets/items/weapon/wp_glass_bottle.webp"
       },
       {
         "id": "wp_iron_pipe",
@@ -474,12 +492,15 @@
         "category": "weapon",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "PWR": 10, "DEX": 4 },
+        "stats": {
+          "PWR": 10,
+          "DEX": 4
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "หนักแน่นกระแทกจุก",
         "vfx_tag": "hit_metal",
-        "icon_path": "res://assets/equip/wp_iron_pipe.webp"
+        "icon_path": "res://assets/items/weapon/wp_iron_pipe.webp"
       },
       {
         "id": "wp_chain_whip",
@@ -487,12 +508,15 @@
         "category": "weapon",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "PWR": 9, "DEX": 5 },
+        "stats": {
+          "PWR": 9,
+          "DEX": 5
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "เหวี่ยงไวแม่นยำ",
         "vfx_tag": "hit_chain",
-        "icon_path": "res://assets/equip/wp_chain_whip.webp"
+        "icon_path": "res://assets/items/weapon/wp_chain_whip.webp"
       },
       {
         "id": "wp_snooker_cue",
@@ -500,12 +524,15 @@
         "category": "weapon",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "PWR": 12, "DEX": 6 },
+        "stats": {
+          "PWR": 12,
+          "DEX": 6
+        },
         "passive_type": "crit_chance_bonus",
         "passive_value": 0.06,
         "passive_desc_th": "เพิ่มโอกาสคริติคอล +6%",
         "vfx_tag": "hit_cue",
-        "icon_path": "res://assets/equip/wp_snooker_cue.webp"
+        "icon_path": "res://assets/items/weapon/wp_snooker_cue.webp"
       },
       {
         "id": "wp_brass_knuckles",
@@ -513,12 +540,15 @@
         "category": "weapon",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "PWR": 13, "DEX": 5 },
+        "stats": {
+          "PWR": 13,
+          "DEX": 5
+        },
         "passive_type": "crit_chance_bonus",
         "passive_value": 0.07,
         "passive_desc_th": "ต่อยหนัก เพิ่มโอกาสคริ +7%",
         "vfx_tag": "hit_brass",
-        "icon_path": "res://assets/equip/wp_brass_knuckles.webp"
+        "icon_path": "res://assets/items/weapon/wp_brass_knuckles.webp"
       },
       {
         "id": "wp_gold_sandal",
@@ -526,12 +556,15 @@
         "category": "weapon",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "PWR": 16, "DEX": 8 },
+        "stats": {
+          "PWR": 16,
+          "DEX": 8
+        },
         "passive_type": "bounce_hit",
         "passive_value": 2.0,
         "passive_desc_th": "ปาช้างดาวชิ่งโดน 2 เป้าหมายพร้อมกัน",
         "vfx_tag": "gold_sandal_bounce",
-        "icon_path": "res://assets/equip/wp_gold_sandal.webp"
+        "icon_path": "res://assets/items/weapon/wp_gold_sandal.webp"
       },
       {
         "id": "wp_barbed_bat",
@@ -539,12 +572,15 @@
         "category": "weapon",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "PWR": 17, "DEX": 7 },
+        "stats": {
+          "PWR": 17,
+          "DEX": 7
+        },
         "passive_type": "bleed_dot",
         "passive_value": 0.25,
         "passive_desc_th": "ตีติดสถานะเลือดไหล DoT +25% ดาเมจต่อเนื่อง",
         "vfx_tag": "barbed_bleed",
-        "icon_path": "res://assets/equip/wp_barbed_bat.webp"
+        "icon_path": "res://assets/items/weapon/wp_barbed_bat.webp"
       },
       {
         "id": "wp_gold_guitar",
@@ -552,12 +588,15 @@
         "category": "weapon",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "PWR": 19, "DEX": 9 },
+        "stats": {
+          "PWR": 19,
+          "DEX": 9
+        },
         "passive_type": "aoe_every_n_hits",
         "passive_value": 5.0,
         "passive_desc_th": "ทุก 5 ฮิตปล่อยคลื่นเสียง AoE กระแทกทั้งฝูง",
         "vfx_tag": "gold_guitar_wave",
-        "icon_path": "res://assets/equip/wp_gold_guitar.webp"
+        "icon_path": "res://assets/items/weapon/wp_gold_guitar.webp"
       },
       {
         "id": "wp_port_katana",
@@ -565,12 +604,15 @@
         "category": "weapon",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "PWR": 20, "DEX": 9 },
+        "stats": {
+          "PWR": 20,
+          "DEX": 9
+        },
         "passive_type": "crit_dmg_mult",
         "passive_value": 2.5,
         "passive_desc_th": "ฟันติดคริติคอลแรงขึ้นเป็น 2.5x",
         "vfx_tag": "katana_slash",
-        "icon_path": "res://assets/equip/wp_port_katana.webp"
+        "icon_path": "res://assets/items/weapon/wp_port_katana.webp"
       },
       {
         "id": "wp_boss_shotgun",
@@ -578,12 +620,15 @@
         "category": "weapon",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "PWR": 22, "DEX": 11 },
+        "stats": {
+          "PWR": 22,
+          "DEX": 11
+        },
         "passive_type": "piercing_wave",
         "passive_value": 1.6,
         "passive_desc_th": "ยิงทะลุคลื่นศัตรูทั้งเวฟ แรง x1.6",
         "vfx_tag": "boss_shotgun_blast",
-        "icon_path": "res://assets/equip/wp_boss_shotgun.webp"
+        "icon_path": "res://assets/items/weapon/wp_boss_shotgun.webp"
       },
       {
         "id": "wp_lek_lai_knuckles",
@@ -591,12 +636,15 @@
         "category": "weapon",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "PWR": 23, "DEX": 10 },
+        "stats": {
+          "PWR": 23,
+          "DEX": 10
+        },
         "passive_type": "rapid_barrage_zoom",
         "passive_value": 3.0,
         "passive_desc_th": "หมัดรัวเหล็กไหล 3 ชุด + ช็อตซูมขิงพิเศษ",
         "vfx_tag": "leklai_barrage",
-        "icon_path": "res://assets/equip/wp_lek_lai_knuckles.webp"
+        "icon_path": "res://assets/items/weapon/wp_lek_lai_knuckles.webp"
       },
       {
         "id": "am_sai_sin_soi",
@@ -604,12 +652,15 @@
         "category": "amulet",
         "rarity": "C",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 6, "LCK": 5 },
+        "stats": {
+          "AURA": 6,
+          "LCK": 5
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "อุ่นใจเดินซอยยามค่ำคืน",
         "vfx_tag": "amulet_cord",
-        "icon_path": "res://assets/equip/am_sai_sin_soi.webp"
+        "icon_path": "res://assets/items/amulet/am_sai_sin_soi.webp"
       },
       {
         "id": "am_clay_coin_2499",
@@ -617,12 +668,15 @@
         "category": "amulet",
         "rarity": "C",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 5, "LCK": 6 },
+        "stats": {
+          "AURA": 5,
+          "LCK": 6
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "พระบ้านๆ ของดีประจำซอย",
         "vfx_tag": "amulet_cord",
-        "icon_path": "res://assets/equip/am_clay_coin_2499.webp"
+        "icon_path": "res://assets/items/amulet/am_clay_coin_2499.webp"
       },
       {
         "id": "am_yantra_cloth_red",
@@ -630,12 +684,15 @@
         "category": "amulet",
         "rarity": "C",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 6, "LCK": 4 },
+        "stats": {
+          "AURA": 6,
+          "LCK": 4
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "พับใส่กระเป๋าเสื้อกันเหนียว",
         "vfx_tag": "amulet_cord",
-        "icon_path": "res://assets/equip/am_yantra_cloth_red.webp"
+        "icon_path": "res://assets/items/amulet/am_yantra_cloth_red.webp"
       },
       {
         "id": "am_wooden_salika",
@@ -643,12 +700,15 @@
         "category": "amulet",
         "rarity": "B",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 7, "LCK": 7 },
+        "stats": {
+          "AURA": 7,
+          "LCK": 7
+        },
         "passive_type": "cash_mult",
         "passive_value": 0.06,
         "passive_desc_th": "ค้าขายคล่อง เงินเข้าเพิ่ม +6%",
         "vfx_tag": "amulet_plastic",
-        "icon_path": "res://assets/equip/am_wooden_salika.webp"
+        "icon_path": "res://assets/items/amulet/am_wooden_salika.webp"
       },
       {
         "id": "am_copper_takrut",
@@ -656,12 +716,15 @@
         "category": "amulet",
         "rarity": "B",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 8, "LCK": 6 },
+        "stats": {
+          "AURA": 8,
+          "LCK": 6
+        },
         "passive_type": "boss_dmg_reduce",
         "passive_value": 0.05,
         "passive_desc_th": "ลดดาเมจบอส 5%",
         "vfx_tag": "amulet_plastic",
-        "icon_path": "res://assets/equip/am_copper_takrut.webp"
+        "icon_path": "res://assets/items/amulet/am_copper_takrut.webp"
       },
       {
         "id": "am_old_locket_soi",
@@ -669,12 +732,15 @@
         "category": "amulet",
         "rarity": "B",
         "frame_style": "cord_plastic",
-        "stats": { "AURA": 7, "LCK": 7 },
+        "stats": {
+          "AURA": 7,
+          "LCK": 7
+        },
         "passive_type": "anti_steal",
-        "passive_value": 0.10,
+        "passive_value": 0.1,
         "passive_desc_th": "ลดโอกาสโดนล้วงกระเป๋า 10%",
         "vfx_tag": "amulet_plastic",
-        "icon_path": "res://assets/equip/am_old_locket_soi.webp"
+        "icon_path": "res://assets/items/amulet/am_old_locket_soi.webp"
       },
       {
         "id": "am_silver_naga_2499",
@@ -682,12 +748,15 @@
         "category": "amulet",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "AURA": 10, "LCK": 8 },
+        "stats": {
+          "AURA": 10,
+          "LCK": 8
+        },
         "passive_type": "boss_dmg_reduce",
-        "passive_value": 0.10,
+        "passive_value": 0.1,
         "passive_desc_th": "กรอบเงินลงยา ลดดาเมจบอส 10%",
         "vfx_tag": "amulet_silver",
-        "icon_path": "res://assets/equip/am_silver_naga_2499.webp"
+        "icon_path": "res://assets/items/amulet/am_silver_naga_2499.webp"
       },
       {
         "id": "am_silver_kuman_lucky",
@@ -695,12 +764,15 @@
         "category": "amulet",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "AURA": 9, "LCK": 9 },
+        "stats": {
+          "AURA": 9,
+          "LCK": 9
+        },
         "passive_type": "cash_mult",
         "passive_value": 0.12,
         "passive_desc_th": "กวักเงินเข้ากระเป๋า +12%",
         "vfx_tag": "amulet_silver",
-        "icon_path": "res://assets/equip/am_silver_kuman_lucky.webp"
+        "icon_path": "res://assets/items/amulet/am_silver_kuman_lucky.webp"
       },
       {
         "id": "am_silver_hanuman",
@@ -708,12 +780,15 @@
         "category": "amulet",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "AURA": 10, "LCK": 8 },
+        "stats": {
+          "AURA": 10,
+          "LCK": 8
+        },
         "passive_type": "anti_steal",
         "passive_value": 0.18,
         "passive_desc_th": "แคล่วคล่อง ลดโอกาสโดนล้วง 18%",
         "vfx_tag": "amulet_silver",
-        "icon_path": "res://assets/equip/am_silver_hanuman.webp"
+        "icon_path": "res://assets/items/amulet/am_silver_hanuman.webp"
       },
       {
         "id": "am_tiger_takrut",
@@ -721,12 +796,15 @@
         "category": "amulet",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "AURA": 13, "LCK": 10 },
+        "stats": {
+          "AURA": 13,
+          "LCK": 10
+        },
         "passive_type": "boss_dmg_reduce",
-        "passive_value": 0.20,
+        "passive_value": 0.2,
         "passive_desc_th": "ลดดาเมจบอส 20% + มีโอกาสเหนียวไม่เข้า!",
         "vfx_tag": "gold_shimmer_takrut",
-        "icon_path": "res://assets/equip/am_tiger_takrut.webp"
+        "icon_path": "res://assets/items/amulet/am_tiger_takrut.webp"
       },
       {
         "id": "am_lucky_charm",
@@ -734,12 +812,15 @@
         "category": "amulet",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "AURA": 11, "LCK": 12 },
+        "stats": {
+          "AURA": 11,
+          "LCK": 12
+        },
         "passive_type": "cash_mult",
         "passive_value": 0.25,
         "passive_desc_th": "รับเงินทุกกิจกรรม/ตีซอยเพิ่ม +25% + โอกาสเหนียว!",
         "vfx_tag": "gold_shimmer_lucky",
-        "icon_path": "res://assets/equip/am_lucky_charm.webp"
+        "icon_path": "res://assets/items/amulet/am_lucky_charm.webp"
       },
       {
         "id": "am_luangpho_wai",
@@ -747,12 +828,15 @@
         "category": "amulet",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "AURA": 12, "LCK": 11 },
+        "stats": {
+          "AURA": 12,
+          "LCK": 11
+        },
         "passive_type": "anti_steal",
-        "passive_value": 0.30,
+        "passive_value": 0.3,
         "passive_desc_th": "ลดโอกาสโดนล้วงกระเป๋า 30% + โอกาสเหนียว!",
         "vfx_tag": "gold_shimmer_coin",
-        "icon_path": "res://assets/equip/am_luangpho_wai.webp"
+        "icon_path": "res://assets/items/amulet/am_luangpho_wai.webp"
       },
       {
         "id": "am_khunphaen_thonglor",
@@ -760,13 +844,18 @@
         "category": "amulet",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "AURA": 15, "LCK": 13 },
+        "stats": {
+          "AURA": 15,
+          "LCK": 13
+        },
         "passive_type": "auction_mult",
-        "passive_value": 0.40,
-        "extra_passives": { "flirt_mult": 2.0 },
+        "passive_value": 0.4,
+        "extra_passives": {
+          "flirt_mult": 2.0
+        },
         "passive_desc_th": "ค่าตัวประมูล +40% | จีบหนุ่ม/สาวแรง x2.0 + เหนียวขั้นเทพ!",
         "vfx_tag": "diamond_gold_khunphaen",
-        "icon_path": "res://assets/equip/am_khunphaen_thonglor.webp"
+        "icon_path": "res://assets/items/amulet/am_khunphaen_thonglor.webp"
       },
       {
         "id": "am_saber_tiger",
@@ -774,12 +863,15 @@
         "category": "amulet",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "AURA": 16, "LCK": 12 },
+        "stats": {
+          "AURA": 16,
+          "LCK": 12
+        },
         "passive_type": "wave_start_stun",
         "passive_value": 1.5,
         "passive_desc_th": "คำรามสตั๊นศัตรูต้นเวฟ 1.5 วิ + เหนียวขั้นเทพ!",
         "vfx_tag": "diamond_gold_tiger",
-        "icon_path": "res://assets/equip/am_saber_tiger.webp"
+        "icon_path": "res://assets/items/amulet/am_saber_tiger.webp"
       },
       {
         "id": "am_benjapakee_soiluek",
@@ -787,13 +879,19 @@
         "category": "amulet",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "AURA": 18, "LCK": 15 },
+        "stats": {
+          "AURA": 18,
+          "LCK": 15
+        },
         "passive_type": "cheat_death_once",
         "passive_value": 1.0,
-        "extra_passives": { "anti_steal": 0.50, "golden_aura": true },
+        "extra_passives": {
+          "anti_steal": 0.5,
+          "golden_aura": true
+        },
         "passive_desc_th": "แคล้วคลาด! รอดตาย 1 ครั้ง/แมตช์ (เหลือ 25% HP) + กันขโมย 50% + ออร่าทอง",
         "vfx_tag": "ancient_gold_benjapakee",
-        "icon_path": "res://assets/equip/am_benjapakee_soiluek.webp"
+        "icon_path": "res://assets/items/amulet/am_benjapakee_soiluek.webp"
       },
       {
         "id": "am_leklai_2499",
@@ -801,13 +899,18 @@
         "category": "amulet",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "AURA": 19, "LCK": 14 },
+        "stats": {
+          "AURA": 19,
+          "LCK": 14
+        },
         "passive_type": "reflect_dmg",
         "passive_value": 0.25,
-        "extra_passives": { "move_gauge_mult": 2.0 },
+        "extra_passives": {
+          "move_gauge_mult": 2.0
+        },
         "passive_desc_th": "สะท้อนดาเมจ 25% + เกจท่าไม้ตายไว x2.0 + ออร่าทอง",
         "vfx_tag": "ancient_gold_leklai",
-        "icon_path": "res://assets/equip/am_leklai_2499.webp"
+        "icon_path": "res://assets/items/amulet/am_leklai_2499.webp"
       },
       {
         "id": "dr_white_tee_2499",
@@ -815,12 +918,15 @@
         "category": "drip",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "AGI": 6, "CHA": 5 },
+        "stats": {
+          "AGI": 6,
+          "CHA": 5
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "ใส่สบายเดินซอยคล่องตัว",
         "vfx_tag": "drip_basic",
-        "icon_path": "res://assets/equip/dr_white_tee_2499.webp"
+        "icon_path": "res://assets/items/drip/dr_white_tee_2499.webp"
       },
       {
         "id": "dr_rubber_flipflops",
@@ -828,12 +934,15 @@
         "category": "drip",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "AGI": 7, "CHA": 4 },
+        "stats": {
+          "AGI": 7,
+          "CHA": 4
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "วิ่งหนีสายตรวจได้ไว",
         "vfx_tag": "drip_basic",
-        "icon_path": "res://assets/equip/dr_rubber_flipflops.webp"
+        "icon_path": "res://assets/items/drip/dr_rubber_flipflops.webp"
       },
       {
         "id": "dr_floral_shirt",
@@ -841,12 +950,15 @@
         "category": "drip",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "AGI": 7, "CHA": 7 },
+        "stats": {
+          "AGI": 7,
+          "CHA": 7
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "เท่สะดุดตาทุกงานวัด",
         "vfx_tag": "drip_retro",
-        "icon_path": "res://assets/equip/dr_floral_shirt.webp"
+        "icon_path": "res://assets/items/drip/dr_floral_shirt.webp"
       },
       {
         "id": "dr_canvas_kicks",
@@ -854,12 +966,15 @@
         "category": "drip",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "AGI": 8, "CHA": 6 },
+        "stats": {
+          "AGI": 8,
+          "CHA": 6
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "ก้าวยาววิ่งซิ่งประจำซอย",
         "vfx_tag": "drip_retro",
-        "icon_path": "res://assets/equip/dr_canvas_kicks.webp"
+        "icon_path": "res://assets/items/drip/dr_canvas_kicks.webp"
       },
       {
         "id": "dr_aviator_shades",
@@ -867,12 +982,15 @@
         "category": "drip",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "AGI": 9, "CHA": 9 },
+        "stats": {
+          "AGI": 9,
+          "CHA": 9
+        },
         "passive_type": "accuracy_vs_fast",
         "passive_value": 0.15,
         "passive_desc_th": "มองทันแมวจร/อีกา แม่นขึ้น +15%",
         "vfx_tag": "drip_shades",
-        "icon_path": "res://assets/equip/dr_aviator_shades.webp"
+        "icon_path": "res://assets/items/drip/dr_aviator_shades.webp"
       },
       {
         "id": "dr_denim_vest",
@@ -880,12 +998,15 @@
         "category": "drip",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "AGI": 10, "CHA": 8 },
+        "stats": {
+          "AGI": 10,
+          "CHA": 8
+        },
         "passive_type": "evade",
         "passive_value": 0.08,
         "passive_desc_th": "หลบหลีกการโจมตี +8%",
         "vfx_tag": "drip_jacket",
-        "icon_path": "res://assets/equip/dr_denim_vest.webp"
+        "icon_path": "res://assets/items/drip/dr_denim_vest.webp"
       },
       {
         "id": "dr_rayban_2499",
@@ -893,12 +1014,16 @@
         "category": "drip",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "AGI": 11, "CHA": 11, "DEX": 8 },
+        "stats": {
+          "AGI": 11,
+          "CHA": 11,
+          "DEX": 8
+        },
         "passive_type": "accuracy_vs_fast",
         "passive_value": 0.35,
         "passive_desc_th": "แม่นยำสูงปรี๊ด จับทางแมวจร/อีกาดำ +35%",
         "vfx_tag": "drip_rayban_glint",
-        "icon_path": "res://assets/equip/dr_rayban_2499.webp"
+        "icon_path": "res://assets/items/drip/dr_rayban_2499.webp"
       },
       {
         "id": "dr_street_sneakers",
@@ -906,12 +1031,15 @@
         "category": "drip",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "AGI": 13, "CHA": 10 },
+        "stats": {
+          "AGI": 13,
+          "CHA": 10
+        },
         "passive_type": "steal_cd_reduce",
         "passive_value": 0.15,
         "passive_desc_th": "ลดคูลดาวน์ขโมยลง 15%",
         "vfx_tag": "drip_sneakers_spark",
-        "icon_path": "res://assets/equip/dr_street_sneakers.webp"
+        "icon_path": "res://assets/items/drip/dr_street_sneakers.webp"
       },
       {
         "id": "dr_leather_jacket",
@@ -919,12 +1047,15 @@
         "category": "drip",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "AGI": 14, "CHA": 14 },
+        "stats": {
+          "AGI": 14,
+          "CHA": 14
+        },
         "passive_type": "evade",
-        "passive_value": 0.20,
+        "passive_value": 0.2,
         "passive_desc_th": "พลิ้วหลบหมัดศัตรู +20%",
         "vfx_tag": "drip_jamesdean_aura",
-        "icon_path": "res://assets/equip/dr_leather_jacket.webp"
+        "icon_path": "res://assets/items/drip/dr_leather_jacket.webp"
       },
       {
         "id": "dr_boss_loafers",
@@ -932,12 +1063,15 @@
         "category": "drip",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "AGI": 15, "CHA": 13 },
+        "stats": {
+          "AGI": 15,
+          "CHA": 13
+        },
         "passive_type": "wave_walk_speed",
-        "passive_value": 0.30,
+        "passive_value": 0.3,
         "passive_desc_th": "เดินซอยและเคลียร์เวฟไวขึ้น +30%",
         "vfx_tag": "drip_loafers_dash",
-        "icon_path": "res://assets/equip/dr_boss_loafers.webp"
+        "icon_path": "res://assets/items/drip/dr_boss_loafers.webp"
       },
       {
         "id": "dr_white_silk_suit",
@@ -945,12 +1079,15 @@
         "category": "drip",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "AGI": 16, "CHA": 17 },
+        "stats": {
+          "AGI": 16,
+          "CHA": 17
+        },
         "passive_type": "all_stats_pct",
         "passive_value": 0.15,
         "passive_desc_th": "ออร่าเจ้าพ่อพระนคร เพิ่มค่าสถานะทั้งหมด +15%",
         "vfx_tag": "drip_white_suit_glow",
-        "icon_path": "res://assets/equip/dr_white_silk_suit.webp"
+        "icon_path": "res://assets/items/drip/dr_white_silk_suit.webp"
       },
       {
         "id": "dr_emperor_sandals",
@@ -958,12 +1095,15 @@
         "category": "drip",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "AGI": 18, "CHA": 15 },
+        "stats": {
+          "AGI": 18,
+          "CHA": 15
+        },
         "passive_type": "double_sandal_max_spd",
         "passive_value": 2.0,
         "passive_desc_th": "ปาช้างดาวคู่ x2 + ความเร็วโจมตีสูงสุด!",
         "vfx_tag": "drip_emperor_sandals",
-        "icon_path": "res://assets/equip/dr_emperor_sandals.webp"
+        "icon_path": "res://assets/items/drip/dr_emperor_sandals.webp"
       },
       {
         "id": "fx_old_bicycle",
@@ -971,12 +1111,15 @@
         "category": "flex",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "CHA": 6, "AURA": 5 },
+        "stats": {
+          "CHA": 6,
+          "AURA": 5
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "ปั่นโชว์สาวหน้าปากซอย",
         "vfx_tag": "flex_bicycle",
-        "icon_path": "res://assets/equip/fx_old_bicycle.webp"
+        "icon_path": "res://assets/items/flex/fx_old_bicycle.webp"
       },
       {
         "id": "fx_gold_toothpick",
@@ -984,12 +1127,15 @@
         "category": "flex",
         "rarity": "C",
         "frame_style": "basic_steel",
-        "stats": { "CHA": 7, "AURA": 4 },
+        "stats": {
+          "CHA": 7,
+          "AURA": 4
+        },
         "passive_type": "none",
         "passive_value": 0.0,
         "passive_desc_th": "คาบเดินเก๊กหลังกินก๋วยเตี๋ยว",
         "vfx_tag": "flex_glint",
-        "icon_path": "res://assets/equip/fx_gold_toothpick.webp"
+        "icon_path": "res://assets/items/flex/fx_gold_toothpick.webp"
       },
       {
         "id": "fx_samlor_pedal",
@@ -997,12 +1143,15 @@
         "category": "flex",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "CHA": 7, "AURA": 7 },
+        "stats": {
+          "CHA": 7,
+          "AURA": 7
+        },
         "passive_type": "turf_income_pct",
         "passive_value": 0.06,
         "passive_desc_th": "รายได้กิจการในซอย +6%",
         "vfx_tag": "flex_samlor",
-        "icon_path": "res://assets/equip/fx_samlor_pedal.webp"
+        "icon_path": "res://assets/items/flex/fx_samlor_pedal.webp"
       },
       {
         "id": "fx_boom_megaphone",
@@ -1010,12 +1159,15 @@
         "category": "flex",
         "rarity": "B",
         "frame_style": "bronze_trim",
-        "stats": { "CHA": 8, "AURA": 6 },
+        "stats": {
+          "CHA": 8,
+          "AURA": 6
+        },
         "passive_type": "team_aura_buff",
         "passive_value": 0.05,
         "passive_desc_th": "ปลุกใจทีมยกพวกตี +5% AURA",
         "vfx_tag": "flex_megaphone",
-        "icon_path": "res://assets/equip/fx_boom_megaphone.webp"
+        "icon_path": "res://assets/items/flex/fx_boom_megaphone.webp"
       },
       {
         "id": "fx_tuk_tuk_2499",
@@ -1023,12 +1175,15 @@
         "category": "flex",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "CHA": 9, "AURA": 9 },
+        "stats": {
+          "CHA": 9,
+          "AURA": 9
+        },
         "passive_type": "turf_income_pct",
         "passive_value": 0.12,
         "passive_desc_th": "รายได้กิจการ +12%",
         "vfx_tag": "flex_tuktuk",
-        "icon_path": "res://assets/equip/fx_tuk_tuk_2499.webp"
+        "icon_path": "res://assets/items/flex/fx_tuk_tuk_2499.webp"
       },
       {
         "id": "fx_alley_lookout",
@@ -1036,12 +1191,15 @@
         "category": "flex",
         "rarity": "A",
         "frame_style": "silver_enamel",
-        "stats": { "CHA": 8, "AURA": 10 },
+        "stats": {
+          "CHA": 8,
+          "AURA": 10
+        },
         "passive_type": "anti_steal",
         "passive_value": 0.12,
         "passive_desc_th": "ช่วยเฝ้าต้นทาง กันโดนล้วง +12%",
         "vfx_tag": "flex_lookout",
-        "icon_path": "res://assets/equip/fx_alley_lookout.webp"
+        "icon_path": "res://assets/items/flex/fx_alley_lookout.webp"
       },
       {
         "id": "fx_vespa_1956",
@@ -1049,12 +1207,15 @@
         "category": "flex",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "CHA": 12, "AURA": 11 },
+        "stats": {
+          "CHA": 12,
+          "AURA": 11
+        },
         "passive_type": "stage_clear_vespa",
         "passive_value": 1.0,
         "passive_desc_th": "จบด่านซิ่งเวสป้าไฟรอบคันข้ามจอโชว์ขิง!",
         "vfx_tag": "flex_vespa_driveby",
-        "icon_path": "res://assets/equip/fx_vespa_1956.webp"
+        "icon_path": "res://assets/items/flex/fx_vespa_1956.webp"
       },
       {
         "id": "fx_transistor_radio",
@@ -1062,12 +1223,15 @@
         "category": "flex",
         "rarity": "S",
         "frame_style": "gold_frame",
-        "stats": { "CHA": 11, "AURA": 12 },
+        "stats": {
+          "CHA": 11,
+          "AURA": 12
+        },
         "passive_type": "team_aura_buff",
         "passive_value": 0.15,
         "passive_desc_th": "เปิดเพลงลูกทุ่งบัฟ AURA ทีม 5v5 +15%",
         "vfx_tag": "flex_radio_notes",
-        "icon_path": "res://assets/equip/fx_transistor_radio.webp"
+        "icon_path": "res://assets/items/flex/fx_transistor_radio.webp"
       },
       {
         "id": "fx_army_jeep",
@@ -1075,12 +1239,15 @@
         "category": "flex",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "CHA": 14, "AURA": 14 },
+        "stats": {
+          "CHA": 14,
+          "AURA": 14
+        },
         "passive_type": "wave_entry_ram",
         "passive_value": 1.2,
         "passive_desc_th": "ขับจี๊ปพุ่งชน AoE เปิดเวฟแรง x1.2",
         "vfx_tag": "flex_jeep_ram",
-        "icon_path": "res://assets/equip/fx_army_jeep.webp"
+        "icon_path": "res://assets/items/flex/fx_army_jeep.webp"
       },
       {
         "id": "fx_righthand_gunner",
@@ -1088,12 +1255,15 @@
         "category": "flex",
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
-        "stats": { "CHA": 13, "AURA": 15 },
+        "stats": {
+          "CHA": 13,
+          "AURA": 15
+        },
         "passive_type": "sidekick_assist",
         "passive_value": 0.45,
         "passive_desc_th": "ลูกน้องคุนิโอะเดินตามช่วยยิงเสริมใน Idle Combat",
         "vfx_tag": "flex_sidekick_gunner",
-        "icon_path": "res://assets/equip/fx_righthand_gunner.webp"
+        "icon_path": "res://assets/items/flex/fx_righthand_gunner.webp"
       },
       {
         "id": "fx_convertible_2499",
@@ -1101,13 +1271,19 @@
         "category": "flex",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "CHA": 17, "AURA": 16 },
+        "stats": {
+          "CHA": 17,
+          "AURA": 16
+        },
         "passive_type": "turf_income_pct",
         "passive_value": 0.35,
-        "extra_passives": { "bodyguards": 2, "province_broadcast": true },
+        "extra_passives": {
+          "bodyguards": 2,
+          "province_broadcast": true
+        },
         "passive_desc_th": "บอดี้การ์ด 2 คน + รายได้กิจการ +35% + ประกาศทั้งจังหวัด",
         "vfx_tag": "flex_convertible_vip",
-        "icon_path": "res://assets/equip/fx_convertible_2499.webp"
+        "icon_path": "res://assets/items/flex/fx_convertible_2499.webp"
       },
       {
         "id": "fx_parade_band",
@@ -1115,12 +1291,15 @@
         "category": "flex",
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
-        "stats": { "CHA": 16, "AURA": 17 },
+        "stats": {
+          "CHA": 16,
+          "AURA": 17
+        },
         "passive_type": "soi_war_drummer_buff",
         "passive_value": 0.25,
         "passive_desc_th": "แตรวงตีกลองแห่บัฟพลังทั้งซอย +25% ในศึกตีซอย",
         "vfx_tag": "flex_parade_drummer",
-        "icon_path": "res://assets/equip/fx_parade_band.webp"
+        "icon_path": "res://assets/items/flex/fx_parade_band.webp"
       }
     ]
   },
@@ -1793,60 +1972,278 @@
   },
   "appearance": {
     "face_bases": [
-      { "id": "face_base_01", "name": "หน้าเหลี่ยมนักเลง" },
-      { "id": "face_base_02", "name": "หน้ากลมสายฮา" },
-      { "id": "face_base_03", "name": "หน้าคมพระนคร" },
-      { "id": "face_base_04", "name": "หน้ากวนตี๋ใหญ่" },
-      { "id": "face_base_05", "name": "หน้าหวานแสบซอย" },
-      { "id": "face_base_06", "name": "หน้าดุคิ้วเข้ม" },
-      { "id": "face_base_07", "name": "หน้าจิ้มลิ้มจอมแสบ" },
-      { "id": "face_base_08", "name": "หน้าเชิดตัวแม่" },
-      { "id": "face_base_09", "name": "หน้าเท่สายลุย" },
-      { "id": "face_base_10", "name": "หน้านิ่งเจ้าพ่อ" }
+      {
+        "id": "face_base_01",
+        "name": "หน้าเหลี่ยมนักเลง"
+      },
+      {
+        "id": "face_base_02",
+        "name": "หน้ากลมสายฮา"
+      },
+      {
+        "id": "face_base_03",
+        "name": "หน้าคมพระนคร"
+      },
+      {
+        "id": "face_base_04",
+        "name": "หน้ากวนตี๋ใหญ่"
+      },
+      {
+        "id": "face_base_05",
+        "name": "หน้าหวานแสบซอย"
+      },
+      {
+        "id": "face_base_06",
+        "name": "หน้าดุคิ้วเข้ม"
+      },
+      {
+        "id": "face_base_07",
+        "name": "หน้าจิ้มลิ้มจอมแสบ"
+      },
+      {
+        "id": "face_base_08",
+        "name": "หน้าเชิดตัวแม่"
+      },
+      {
+        "id": "face_base_09",
+        "name": "หน้าเท่สายลุย"
+      },
+      {
+        "id": "face_base_10",
+        "name": "หน้านิ่งเจ้าพ่อ"
+      }
     ],
     "hair_bases": [
-      { "id": "hair_base_01", "name": "ปอมปาดอร์ 2499" },
-      { "id": "hair_base_02", "name": "รองทรงสูงเอลวิส" },
-      { "id": "hair_base_03", "name": "เสยเรียบน้ำมันมะกอก" },
-      { "id": "hair_base_04", "name": "บ๊อบสั้นสาวแสบ" },
-      { "id": "hair_base_05", "name": "ลอนคลื่นไนต์คลับ" },
-      { "id": "hair_base_06", "name": "ตั้งหนามเด็กแว้น" },
-      { "id": "hair_base_07", "name": "สกินเฮดค่ายมวย" },
-      { "id": "hair_base_08", "name": "แสกกลางคุณชาย" },
-      { "id": "hair_base_09", "name": "ผมม้าซอยสไลซ์" },
-      { "id": "hair_base_10", "name": "ตีโป่งตัวแม่" },
-      { "id": "hair_base_11", "name": "รากไทรสายซิ่ง" },
-      { "id": "hair_base_12", "name": "มัดจุกหลังตลาด" },
-      { "id": "hair_base_13", "name": "เปียคู่แสบปากซอย" },
-      { "id": "hair_base_14", "name": "ทูบล็อกทอมเท่" },
-      { "id": "hair_base_15", "name": "ผมดัดฟูงานวัด" },
-      { "id": "hair_base_16", "name": "หางม้าสูงทะลุซอย" },
-      { "id": "hair_base_17", "name": "ทรงกะลาครอบฮา" },
-      { "id": "hair_base_18", "name": "ปัดข้างพระเอกหนัง" },
-      { "id": "hair_base_19", "name": "บ๊อบเทราชินี" },
-      { "id": "hair_base_20", "name": "ทรงทองคำเจ้าพ่อ" }
+      {
+        "id": "hair_base_01",
+        "name": "ปอมปาดอร์ 2499"
+      },
+      {
+        "id": "hair_base_02",
+        "name": "รองทรงสูงเอลวิส"
+      },
+      {
+        "id": "hair_base_03",
+        "name": "เสยเรียบน้ำมันมะกอก"
+      },
+      {
+        "id": "hair_base_04",
+        "name": "บ๊อบสั้นสาวแสบ"
+      },
+      {
+        "id": "hair_base_05",
+        "name": "ลอนคลื่นไนต์คลับ"
+      },
+      {
+        "id": "hair_base_06",
+        "name": "ตั้งหนามเด็กแว้น"
+      },
+      {
+        "id": "hair_base_07",
+        "name": "สกินเฮดค่ายมวย"
+      },
+      {
+        "id": "hair_base_08",
+        "name": "แสกกลางคุณชาย"
+      },
+      {
+        "id": "hair_base_09",
+        "name": "ผมม้าซอยสไลซ์"
+      },
+      {
+        "id": "hair_base_10",
+        "name": "ตีโป่งตัวแม่"
+      },
+      {
+        "id": "hair_base_11",
+        "name": "รากไทรสายซิ่ง"
+      },
+      {
+        "id": "hair_base_12",
+        "name": "มัดจุกหลังตลาด"
+      },
+      {
+        "id": "hair_base_13",
+        "name": "เปียคู่แสบปากซอย"
+      },
+      {
+        "id": "hair_base_14",
+        "name": "ทูบล็อกทอมเท่"
+      },
+      {
+        "id": "hair_base_15",
+        "name": "ผมดัดฟูงานวัด"
+      },
+      {
+        "id": "hair_base_16",
+        "name": "หางม้าสูงทะลุซอย"
+      },
+      {
+        "id": "hair_base_17",
+        "name": "ทรงกะลาครอบฮา"
+      },
+      {
+        "id": "hair_base_18",
+        "name": "ปัดข้างพระเอกหนัง"
+      },
+      {
+        "id": "hair_base_19",
+        "name": "บ๊อบเทราชินี"
+      },
+      {
+        "id": "hair_base_20",
+        "name": "ทรงทองคำเจ้าพ่อ"
+      }
     ]
   },
   "idle_combat": {
     "waves_per_stage": 10,
     "enemies": [
-      { "id": "soi_dog", "name": "หมาซอยปากจัด", "group": "animal", "hp_mult": 1.0, "atk_mult": 0.9, "evade": 0.08, "swarm_min": 1, "swarm_max": 2, "cash_base": 45, "exp_base": 25 },
-      { "id": "stray_cat", "name": "แมวจรขโมยปลาทู", "group": "animal", "hp_mult": 0.85, "atk_mult": 1.0, "evade": 0.35, "swarm_min": 1, "swarm_max": 1, "cash_base": 60, "exp_base": 32 },
-      { "id": "black_crow", "name": "อีกาดำจิกหัว", "group": "animal", "hp_mult": 0.8, "atk_mult": 1.1, "evade": 0.30, "fast": true, "swarm_min": 1, "swarm_max": 2, "cash_base": 55, "exp_base": 30 },
-      { "id": "fighting_cock", "name": "ไก่ชนหลุดสุ่ม", "group": "animal", "hp_mult": 0.95, "atk_mult": 1.15, "evade": 0.12, "swarm_min": 1, "swarm_max": 2, "cash_base": 58, "exp_base": 28 },
-      { "id": "sewer_rat", "name": "หนูท่อตลาดเก่า", "group": "animal", "hp_mult": 0.65, "atk_mult": 0.75, "evade": 0.15, "swarm_min": 2, "swarm_max": 3, "cash_base": 35, "exp_base": 18 },
-      { "id": "alley_thug", "name": "กุ๊ยท้ายซอย", "group": "thug", "hp_mult": 1.2, "atk_mult": 1.1, "evade": 0.06, "swarm_min": 1, "swarm_max": 1, "cash_base": 75, "exp_base": 40 },
-      { "id": "broom_auntie", "name": "แม่ค้าปากแซ่บถือไม้กวาด", "group": "thug", "hp_mult": 1.15, "atk_mult": 1.25, "evade": 0.08, "swarm_min": 1, "swarm_max": 1, "cash_base": 85, "exp_base": 44 },
-      { "id": "poser_biker", "name": "เด็กแว้นเก๊ก", "group": "thug", "hp_mult": 1.1, "atk_mult": 1.15, "evade": 0.14, "swarm_min": 1, "swarm_max": 1, "cash_base": 80, "exp_base": 42 }
+      {
+        "id": "soi_dog",
+        "name": "หมาซอยปากจัด",
+        "group": "animal",
+        "hp_mult": 1.0,
+        "atk_mult": 0.9,
+        "evade": 0.08,
+        "swarm_min": 1,
+        "swarm_max": 2,
+        "cash_base": 45,
+        "exp_base": 25
+      },
+      {
+        "id": "stray_cat",
+        "name": "แมวจรขโมยปลาทู",
+        "group": "animal",
+        "hp_mult": 0.85,
+        "atk_mult": 1.0,
+        "evade": 0.35,
+        "swarm_min": 1,
+        "swarm_max": 1,
+        "cash_base": 60,
+        "exp_base": 32
+      },
+      {
+        "id": "black_crow",
+        "name": "อีกาดำจิกหัว",
+        "group": "animal",
+        "hp_mult": 0.8,
+        "atk_mult": 1.1,
+        "evade": 0.3,
+        "fast": true,
+        "swarm_min": 1,
+        "swarm_max": 2,
+        "cash_base": 55,
+        "exp_base": 30
+      },
+      {
+        "id": "fighting_cock",
+        "name": "ไก่ชนหลุดสุ่ม",
+        "group": "animal",
+        "hp_mult": 0.95,
+        "atk_mult": 1.15,
+        "evade": 0.12,
+        "swarm_min": 1,
+        "swarm_max": 2,
+        "cash_base": 58,
+        "exp_base": 28
+      },
+      {
+        "id": "sewer_rat",
+        "name": "หนูท่อตลาดเก่า",
+        "group": "animal",
+        "hp_mult": 0.65,
+        "atk_mult": 0.75,
+        "evade": 0.15,
+        "swarm_min": 2,
+        "swarm_max": 3,
+        "cash_base": 35,
+        "exp_base": 18
+      },
+      {
+        "id": "alley_thug",
+        "name": "กุ๊ยท้ายซอย",
+        "group": "thug",
+        "hp_mult": 1.2,
+        "atk_mult": 1.1,
+        "evade": 0.06,
+        "swarm_min": 1,
+        "swarm_max": 1,
+        "cash_base": 75,
+        "exp_base": 40
+      },
+      {
+        "id": "broom_auntie",
+        "name": "แม่ค้าปากแซ่บถือไม้กวาด",
+        "group": "thug",
+        "hp_mult": 1.15,
+        "atk_mult": 1.25,
+        "evade": 0.08,
+        "swarm_min": 1,
+        "swarm_max": 1,
+        "cash_base": 85,
+        "exp_base": 44
+      },
+      {
+        "id": "poser_biker",
+        "name": "เด็กแว้นเก๊ก",
+        "group": "thug",
+        "hp_mult": 1.1,
+        "atk_mult": 1.15,
+        "evade": 0.14,
+        "swarm_min": 1,
+        "swarm_max": 1,
+        "cash_base": 80,
+        "exp_base": 42
+      }
     ],
     "stage_bosses": [
-      { "id": "boss_market_matron", "name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "atk_mult": 1.6, "cash_base": 600, "exp_base": 280, "s_shard": 1 },
-      { "id": "boss_sergeant_choey", "name": "จ่าเฉยสายตรวจ", "timer_sec": 30, "hp_mult": 4.6, "atk_mult": 1.75, "cash_base": 720, "exp_base": 320, "s_shard": 1 },
-      { "id": "boss_black_tiger", "name": "เสือดำเจ้าพ่อท้ายซอย", "timer_sec": 30, "hp_mult": 5.0, "atk_mult": 1.9, "cash_base": 850, "exp_base": 380, "s_shard": 2 },
-      { "id": "boss_one_eyed_alpha", "name": "หมาจ่าฝูงตาเดียว", "timer_sec": 30, "hp_mult": 4.4, "atk_mult": 1.8, "cash_base": 680, "exp_base": 300, "s_shard": 1 }
+      {
+        "id": "boss_market_matron",
+        "name": "เจ๊ใหญ่คุมตลาดสด",
+        "timer_sec": 30,
+        "hp_mult": 4.2,
+        "atk_mult": 1.6,
+        "cash_base": 600,
+        "exp_base": 280,
+        "s_shard": 1
+      },
+      {
+        "id": "boss_sergeant_choey",
+        "name": "จ่าเฉยสายตรวจ",
+        "timer_sec": 30,
+        "hp_mult": 4.6,
+        "atk_mult": 1.75,
+        "cash_base": 720,
+        "exp_base": 320,
+        "s_shard": 1
+      },
+      {
+        "id": "boss_black_tiger",
+        "name": "เสือดำเจ้าพ่อท้ายซอย",
+        "timer_sec": 30,
+        "hp_mult": 5.0,
+        "atk_mult": 1.9,
+        "cash_base": 850,
+        "exp_base": 380,
+        "s_shard": 2
+      },
+      {
+        "id": "boss_one_eyed_alpha",
+        "name": "หมาจ่าฝูงตาเดียว",
+        "timer_sec": 30,
+        "hp_mult": 4.4,
+        "atk_mult": 1.8,
+        "cash_base": 680,
+        "exp_base": 300,
+        "s_shard": 1
+      }
     ],
     "wave9_rival": {
-      "base_scale_range": [0.80, 0.90],
+      "base_scale_range": [
+        0.8,
+        0.9
+      ],
       "gear_handicap": {
         "C": 1.0,
         "B": 1.0,
@@ -1861,18 +2258,82 @@
     }
   },
   "combat_moves": {
-    "slot_unlock_tiers": [1, 2, 3],
+    "slot_unlock_tiers": [
+      1,
+      2,
+      3
+    ],
     "upgrade_formula": {
       "base_cost": 500,
       "mult": 1.45
     },
     "moves": [
-      { "id": "kunio_rapid_fist", "name": "หมัดรัวคุนิโอะ", "cd_sec": 4.0, "hits": 5, "power_mult": 0.55, "effect": "multi_hit_crit", "rarity": "C", "desc": "ตีรัว 5 ฮิต ลุ้นคริ" },
-      { "id": "changdao_boomerang", "name": "ปาช้างดาวบูมเมอแรง", "cd_sec": 5.5, "hits": 1, "power_mult": 1.35, "aoe": true, "effect": "aoe_swarm", "rarity": "B", "desc": "AoE ตีหมู่ฝูงหมา/หนูท่อ/อีกา" },
-      { "id": "kick_2499", "name": "ลูกถีบยอดหน้า 2499", "cd_sec": 6.5, "hits": 1, "power_mult": 2.4, "stun_sec": 2.0, "effect": "heavy_stun", "rarity": "A", "desc": "ดาเมจเดี่ยวหนัก + สตั๊นบอส 2 วิ" },
-      { "id": "hot_oliang_splash", "name": "สาดน้ำโอเลี้ยงร้อน", "cd_sec": 5.0, "hits": 1, "power_mult": 1.4, "true_hit": true, "effect": "anti_evade", "rarity": "B", "desc": "ลดหลบหลีกแมวจร/อีกา ตีโดน 100%" },
-      { "id": "guitar_soundwave", "name": "ฟาดกีตาร์คลื่นเสียง", "cd_sec": 6.0, "hits": 1, "power_mult": 1.6, "scale_stat": "AURA", "effect": "aura_wave", "rarity": "A", "desc": "ดาเมจสเกลตามค่า AURA รอยสัก" },
-      { "id": "whistle_gang_rush", "name": "เป่านกหวีดเรียกพวก", "cd_sec": 9.0, "hits": 3, "power_mult": 1.25, "aoe": true, "summon_sec": 3.0, "effect": "summon_alley_boys", "rarity": "S", "desc": "แรร์ — ซัมมอนเงาลูกซอย 3 คนวิ่งรุมตืบ 3 วิ" }
+      {
+        "id": "kunio_rapid_fist",
+        "name": "หมัดรัวคุนิโอะ",
+        "cd_sec": 4.0,
+        "hits": 5,
+        "power_mult": 0.55,
+        "effect": "multi_hit_crit",
+        "rarity": "C",
+        "desc": "ตีรัว 5 ฮิต ลุ้นคริ"
+      },
+      {
+        "id": "changdao_boomerang",
+        "name": "ปาช้างดาวบูมเมอแรง",
+        "cd_sec": 5.5,
+        "hits": 1,
+        "power_mult": 1.35,
+        "aoe": true,
+        "effect": "aoe_swarm",
+        "rarity": "B",
+        "desc": "AoE ตีหมู่ฝูงหมา/หนูท่อ/อีกา"
+      },
+      {
+        "id": "kick_2499",
+        "name": "ลูกถีบยอดหน้า 2499",
+        "cd_sec": 6.5,
+        "hits": 1,
+        "power_mult": 2.4,
+        "stun_sec": 2.0,
+        "effect": "heavy_stun",
+        "rarity": "A",
+        "desc": "ดาเมจเดี่ยวหนัก + สตั๊นบอส 2 วิ"
+      },
+      {
+        "id": "hot_oliang_splash",
+        "name": "สาดน้ำโอเลี้ยงร้อน",
+        "cd_sec": 5.0,
+        "hits": 1,
+        "power_mult": 1.4,
+        "true_hit": true,
+        "effect": "anti_evade",
+        "rarity": "B",
+        "desc": "ลดหลบหลีกแมวจร/อีกา ตีโดน 100%"
+      },
+      {
+        "id": "guitar_soundwave",
+        "name": "ฟาดกีตาร์คลื่นเสียง",
+        "cd_sec": 6.0,
+        "hits": 1,
+        "power_mult": 1.6,
+        "scale_stat": "AURA",
+        "effect": "aura_wave",
+        "rarity": "A",
+        "desc": "ดาเมจสเกลตามค่า AURA รอยสัก"
+      },
+      {
+        "id": "whistle_gang_rush",
+        "name": "เป่านกหวีดเรียกพวก",
+        "cd_sec": 9.0,
+        "hits": 3,
+        "power_mult": 1.25,
+        "aoe": true,
+        "summon_sec": 3.0,
+        "effect": "summon_alley_boys",
+        "rarity": "S",
+        "desc": "แรร์ — ซัมมอนเงาลูกซอย 3 คนวิ่งรุมตืบ 3 วิ"
+      }
     ]
   }
 }

@@ -38,13 +38,38 @@ const COLOR_OK := Color("#15803d")
 var _current_item: Dictionary = {}
 var _is_revealed: bool = false
 var _cutscene_tween: Tween = null
+var _amulet_icon_rect: TextureRect = null
 
 
 func _ready() -> void:
+	_setup_amulet_icon_rect()
 	_apply_theme()
 	btn_share_fb.pressed.connect(_on_share_facebook_pressed)
 	btn_share_tg.pressed.connect(_on_share_telegram_pressed)
 	btn_close.pressed.connect(_on_close_pressed)
+
+
+func _setup_amulet_icon_rect() -> void:
+	if amulet_frame_box == null or _amulet_icon_rect != null:
+		return
+	_amulet_icon_rect = TextureRect.new()
+	_amulet_icon_rect.custom_minimum_size = Vector2(88, 88)
+	_amulet_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_amulet_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_amulet_icon_rect.visible = false
+	amulet_frame_box.add_child(_amulet_icon_rect)
+
+
+func _load_item_texture(item_data: Dictionary) -> Texture2D:
+	var path: String = str(item_data.get("icon_path", "")).strip_edges()
+	if path.is_empty():
+		var cat: String = str(item_data.get("category", "amulet")).strip_edges()
+		var iid: String = str(item_data.get("id", "")).strip_edges()
+		if not iid.is_empty():
+			path = "res://assets/items/%s/%s.webp" % [cat, iid]
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 func _apply_theme() -> void:
@@ -79,7 +104,17 @@ func open_for_amulet(item_data: Dictionary, auto_post_chat: bool = true) -> Dict
 
 	# Pre-reveal silhouette state
 	header_label.text = "กล้องส่องพระ 10x — กำลังส่องพิมพ์..."
-	amulet_glyph_label.text = "?"
+	var am_tex: Texture2D = _load_item_texture(_current_item)
+	if _amulet_icon_rect != null and am_tex != null:
+		_amulet_icon_rect.texture = am_tex
+		_amulet_icon_rect.modulate = Color(0.06, 0.04, 0.03, 0.90)
+		_amulet_icon_rect.visible = true
+		amulet_glyph_label.visible = false
+	else:
+		if _amulet_icon_rect != null:
+			_amulet_icon_rect.visible = false
+		amulet_glyph_label.visible = true
+		amulet_glyph_label.text = "?"
 	amulet_frame_box.add_theme_stylebox_override("panel", _make_box(Color("#111827"), Color("#6b7280"), 14, 3))
 	rarity_badge_label.text = "กำลังตรวจเนื้อพระ 2499..."
 	rarity_badge_label.add_theme_color_override("font_color", COLOR_GOLD)
@@ -129,9 +164,15 @@ func _reveal_now(rarity: String, name_th: String, frame_info: Dictionary, frame_
 	var rar_col: Color = ConfigManager.get_rarity_color(rarity)
 
 	header_label.text = "พิมพ์นิยม! ส่องเจอของแท้ 2499!"
-	amulet_glyph_label.text = "พระแท้"
-	amulet_glyph_label.add_theme_font_size_override("font_size", 20)
-	amulet_glyph_label.add_theme_color_override("font_color", Color("#fde047"))
+	if _amulet_icon_rect != null and _amulet_icon_rect.texture != null:
+		_amulet_icon_rect.modulate = Color.WHITE
+		_amulet_icon_rect.visible = true
+		amulet_glyph_label.visible = false
+	else:
+		amulet_glyph_label.visible = true
+		amulet_glyph_label.text = "พระแท้"
+		amulet_glyph_label.add_theme_font_size_override("font_size", 20)
+		amulet_glyph_label.add_theme_color_override("font_color", Color("#fde047"))
 	amulet_frame_box.add_theme_stylebox_override("panel", _make_box(Color("#451a03"), border_col, 14, 4))
 	rarity_badge_label.text = "[%s] พระเครื่องระดับตำนาน" % rarity
 	rarity_badge_label.add_theme_color_override("font_color", rar_col)

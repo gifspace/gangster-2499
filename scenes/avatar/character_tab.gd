@@ -524,6 +524,16 @@ func _refresh_equipment_and_inventory() -> void:
 			hdr.add_theme_color_override("font_color", ConfigManager.get_rarity_color(rar).darkened(0.2))
 			sv.add_child(hdr)
 
+			var eq_tex: Texture2D = _load_item_icon_texture(eq_item)
+			if eq_tex != null:
+				var icon_rect := TextureRect.new()
+				icon_rect.texture = eq_tex
+				icon_rect.custom_minimum_size = Vector2(56, 56)
+				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				sv.add_child(icon_rect)
+
 			var nm := Label.new()
 			nm.text = str(eq_item.get("name_th", eq_item.get("name", "")))
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -641,6 +651,16 @@ func _refresh_equipment_and_inventory() -> void:
 		hbox.add_theme_constant_override("separation", 6)
 		item_margin.add_child(hbox)
 
+		var item_tex: Texture2D = _load_item_icon_texture(item)
+		if item_tex != null:
+			var icon_rect := TextureRect.new()
+			icon_rect.texture = item_tex
+			icon_rect.custom_minimum_size = Vector2(52, 52)
+			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			hbox.add_child(icon_rect)
+
 		var dupe_tag: String = " [ซ้ำ]" if is_dupe else ""
 		var pdesc: String = str(item.get("passive_desc_th", "")).strip_edges()
 		var p_line: String = ("\n %s"% pdesc) if not pdesc.is_empty() else ""
@@ -679,6 +699,25 @@ func _refresh_equipment_and_inventory() -> void:
 			_style_button(salvage_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 			salvage_btn.pressed.connect(_on_salvage_item_pressed.bind(uid))
 			hbox.add_child(salvage_btn)
+
+
+static var _item_tex_cache: Dictionary = {}
+
+
+func _load_item_icon_texture(item_data: Dictionary) -> Texture2D:
+	var path: String = str(item_data.get("icon_path", "")).strip_edges()
+	if path.is_empty():
+		var cat: String = ConfigManager.normalize_equipment_category(str(item_data.get("category", item_data.get("slot_id", ""))))
+		var iid: String = str(item_data.get("id", "")).strip_edges()
+		if not iid.is_empty() and not cat.is_empty():
+			path = "res://assets/items/%s/%s.webp" % [cat, iid]
+	if path.is_empty():
+		return null
+	if _item_tex_cache.has(path):
+		return _item_tex_cache[path] as Texture2D
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_item_tex_cache[path] = tex
+	return tex
 
 
 func _slot_short_name(slot_id: String) -> String:
@@ -830,6 +869,11 @@ func _open_swap_picker(item_uid: String, item_data: Dictionary) -> void:
 			str(eq_item.get("rarity", "C")),
 			str(eq_item.get("name_th", eq_item.get("name", ""))),
 		]
+		var eq_tex: Texture2D = _load_item_icon_texture(eq_item)
+		if eq_tex != null:
+			btn.icon = eq_tex
+			btn.expand_icon = true
+			btn.add_theme_constant_override("icon_max_width", 28)
 		_style_button(btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 		btn.pressed.connect(func() -> void:
 			_swap_picker_overlay.visible = false
