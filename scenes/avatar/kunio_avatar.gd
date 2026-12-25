@@ -15,6 +15,11 @@ const FEMALE_ACCENT_GOLD := Color("#fbbf24")
 const BLUSH_COLOR := Color("#fda4af")
 const HAIR_DARK_BASE := Color("#1f2937")
 const HAIR_CHESTNUT_BASE := Color("#3b2314")
+const APPEARANCE_DIR := "res://assets/appearance/"
+const HEAD_SPRITE_POS := Vector2(0, -52)
+const HEAD_SPRITE_SCALE := Vector2(0.82, 0.82)
+
+static var _appearance_tex_cache: Dictionary = {}
 
 @onready var rig: Node2D = %Rig
 @onready var layer_flex_aura_bodyguard: Node2D = %flex_aura_bodyguard
@@ -83,6 +88,7 @@ func _ready() -> void:
 	}
 	_build_all_placeholders()
 	layer_tattoo.visible = false
+	_apply_appearance_textures()
 	_sync_sprite_slot_visibility()
 	play_idle()
 
@@ -230,6 +236,7 @@ func apply_from_state(player_state: Dictionary) -> void:
 	var face_path: String = str(player_state.get("custom_face_path", ""))
 	apply_custom_face(custom_face_on and not hide_face, face_path)
 
+	_apply_appearance_textures()
 	_highest_rarity = max_rarity
 	_update_global_aura()
 
@@ -285,7 +292,7 @@ func apply_custom_face(show_face: bool, face_path: String = "") -> void:
 			if img.load(face_path) == OK:
 				var tex := ImageTexture.create_from_image(img)
 				slot.texture = tex
-				slot.position = Vector2(0, -43)
+				slot.position = Vector2(0, -47)
 				var max_dim: float = float(maxi(1, maxi(img.get_width(), img.get_height())))
 				var scale_f: float = 54.0 / max_dim
 				slot.scale = Vector2(scale_f, scale_f)
@@ -1255,23 +1262,65 @@ func _build_bodyguard_silhouette(offset_pos: Vector2) -> Node2D:
 	return bg
 
 
+func _load_appearance_texture(asset_id: String) -> Texture2D:
+	var clean_id: String = asset_id.strip_edges()
+	if clean_id.is_empty():
+		return null
+	if _appearance_tex_cache.has(clean_id):
+		return _appearance_tex_cache[clean_id] as Texture2D
+	var path: String = APPEARANCE_DIR + clean_id + ".webp"
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path):
+		tex = load(path) as Texture2D
+	_appearance_tex_cache[clean_id] = tex
+	return tex
+
+
+func _apply_appearance_textures() -> void:
+	var face_tex: Texture2D = _load_appearance_texture(_base_face_id)
+	var hair_tex: Texture2D = _load_appearance_texture(_base_hair_id)
+
+	if layer_head_face != null:
+		var f_slot: Sprite2D = layer_head_face.get_node_or_null("SpriteSlot") as Sprite2D
+		if f_slot != null:
+			f_slot.texture = face_tex
+			f_slot.position = HEAD_SPRITE_POS
+			f_slot.scale = HEAD_SPRITE_SCALE
+			f_slot.centered = true
+		if face_tex != null:
+			layer_head_face.modulate = Color.WHITE
+		else:
+			var f_num: int = maxi(int(_base_face_id.get_slice("_", 2)), 1)
+			layer_head_face.modulate = Color.WHITE.lerp(Color(1.0, 0.96, 0.92), float((f_num - 1) % 5) * 0.08)
+
+	if layer_hair != null:
+		var h_slot: Sprite2D = layer_hair.get_node_or_null("SpriteSlot") as Sprite2D
+		if h_slot != null:
+			h_slot.texture = hair_tex
+			h_slot.position = HEAD_SPRITE_POS
+			h_slot.scale = HEAD_SPRITE_SCALE
+			h_slot.centered = true
+		if hair_tex != null:
+			layer_hair.modulate = Color.WHITE
+		else:
+			var h_num: int = maxi(int(_base_hair_id.get_slice("_", 2)), 1)
+			var palette: Array[Color] = [
+				Color.WHITE,
+				Color("#e5e7eb"),
+				Color("#fef3c7"),
+				Color("#d6ccc2"),
+				Color("#fed7aa"),
+				Color("#cbd5e1"),
+			]
+			layer_hair.modulate = palette[(h_num - 1) % palette.size()]
+
+	_sync_sprite_slot_visibility()
+
+
 func set_base_appearance(face_base_id: String, hair_base_id: String) -> void:
 	_base_face_id = face_base_id if not face_base_id.is_empty() else _base_face_id
 	_base_hair_id = hair_base_id if not hair_base_id.is_empty() else _base_hair_id
-	if layer_head_face != null:
-		var f_num: int = maxi(int(_base_face_id.get_slice("_", 2)), 1)
-		layer_head_face.modulate = Color.WHITE.lerp(Color(1.0, 0.96, 0.92), float((f_num - 1) % 5) * 0.08)
-	if layer_hair != null:
-		var h_num: int = maxi(int(_base_hair_id.get_slice("_", 2)), 1)
-		var palette: Array[Color] = [
-			Color.WHITE,
-			Color("#e5e7eb"),
-			Color("#fef3c7"),
-			Color("#d6ccc2"),
-			Color("#fed7aa"),
-			Color("#cbd5e1"),
-		]
-		layer_hair.modulate = palette[(h_num - 1) % palette.size()]
+	_apply_appearance_textures()
 
 
 func get_base_face_id() -> String:

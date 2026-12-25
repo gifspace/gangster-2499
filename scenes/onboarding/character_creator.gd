@@ -142,7 +142,12 @@ func _build_slot_tabs() -> void:
 		btn.text = str(SLOT_LABELS.get(slot_id, slot_id))
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 34)
-		btn.add_theme_font_size_override("font_size", 13)
+		btn.add_theme_font_size_override("font_size", 12)
+		var slot_icon: Texture2D = _load_optional_texture("res://assets/parts/%s_icon.webp" % slot_id)
+		if slot_icon != null:
+			btn.icon = slot_icon
+			btn.expand_icon = true
+			btn.add_theme_constant_override("icon_max_width", 20)
 		btn.pressed.connect(_select_slot_tab.bind(slot_id))
 		slot_tabs_hbox.add_child(btn)
 		_slot_tab_buttons[slot_id] = btn
@@ -287,6 +292,8 @@ func _refresh_preview_and_summary() -> void:
 	var preview_state: Dictionary = {
 		"gender": _selected_gender,
 		"tier": 1,
+		"base_face_id": _selected_base_face_id,
+		"base_hair_id": _selected_base_hair_id,
 		"body_parts": preview_body_parts,
 		"equipment": {},
 		"custom_face_enabled": false,
@@ -368,10 +375,17 @@ func _setup_patch_c_gacha_onboarding() -> void:
 
 	_face_base_option = OptionButton.new()
 	_face_base_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_face_base_option.fit_to_longest_item = false
+	_face_base_option.clip_text = true
+	_face_base_option.add_theme_constant_override("icon_max_width", 26)
 	for fb in ConfigManager.get_face_bases():
 		var fid: String = str(fb.get("id", ""))
 		_face_base_option.add_item(str(fb.get("name", fid)))
-		_face_base_option.set_item_metadata(_face_base_option.item_count - 1, fid)
+		var f_idx: int = _face_base_option.item_count - 1
+		_face_base_option.set_item_metadata(f_idx, fid)
+		var f_tex: Texture2D = _load_optional_texture("res://assets/appearance/%s.webp" % fid)
+		if f_tex != null:
+			_face_base_option.set_item_icon(f_idx, f_tex)
 	_face_base_option.item_selected.connect(func(idx: int) -> void:
 		_selected_base_face_id = str(_face_base_option.get_item_metadata(idx))
 		_apply_base_appearance_preview()
@@ -380,10 +394,17 @@ func _setup_patch_c_gacha_onboarding() -> void:
 
 	_hair_base_option = OptionButton.new()
 	_hair_base_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_hair_base_option.fit_to_longest_item = false
+	_hair_base_option.clip_text = true
+	_hair_base_option.add_theme_constant_override("icon_max_width", 26)
 	for hb in ConfigManager.get_hair_bases():
 		var hid: String = str(hb.get("id", ""))
 		_hair_base_option.add_item(str(hb.get("name", hid)))
-		_hair_base_option.set_item_metadata(_hair_base_option.item_count - 1, hid)
+		var h_idx: int = _hair_base_option.item_count - 1
+		_hair_base_option.set_item_metadata(h_idx, hid)
+		var h_tex: Texture2D = _load_optional_texture("res://assets/appearance/%s.webp" % hid)
+		if h_tex != null:
+			_hair_base_option.set_item_icon(h_idx, h_tex)
 	_hair_base_option.item_selected.connect(func(idx: int) -> void:
 		_selected_base_hair_id = str(_hair_base_option.get_item_metadata(idx))
 		_apply_base_appearance_preview()
@@ -400,6 +421,12 @@ func _setup_patch_c_gacha_onboarding() -> void:
 
 	_build_gacha_overlay()
 	_apply_base_appearance_preview()
+
+
+func _load_optional_texture(path: String) -> Texture2D:
+	if path.is_empty() or not ResourceLoader.exists(path):
+		return null
+	return load(path) as Texture2D
 
 
 func _apply_base_appearance_preview() -> void:
