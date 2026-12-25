@@ -1,0 +1,99 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/arena/boxing_arena_panel.gd" id="1_arena"]
+
+[node name="BoxingArenaPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_arena")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(470, 380)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Center/ModalCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 20
+text = "🥊 เวทีมวยสนาม 2499"
+horizontal_alignment = 1
+
+[node name="TowerStatusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "หอคอยนักมวย PvE"
+autowrap_mode = 3
+
+[node name="BtnTowerFight" type="Button" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_size = 15
+text = "🥊 ท้าชกชั้น 1"
+
+[node name="HSep" type="HSeparator" parent="Center/ModalCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="PvpStatusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "สนามประลอง PvP Arena"
+autowrap_mode = 3
+
+[node name="BtnPvpFight" type="Button" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_size = 15
+text = "⚔️ ขึ้นชก PvP (-1 ตั๋ว)"
+
+[node name="FeedbackLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnClose" type="Button" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+theme_override_font_size = 14
+text = "ปิดเวทีมวยสนาม"

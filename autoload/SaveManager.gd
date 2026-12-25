@@ -182,6 +182,64 @@ func _create_default_state() -> Dictionary:
 		"safe_shield_until_ts": 0,
 		"megaphone_count": 0,
 		"purchased_receipts": [],
+		"stat_training_levels": {
+			"PWR": 0,
+			"DEX": 0,
+			"AGI": 0,
+			"CHA": 0,
+			"LCK": 0,
+			"AURA": 0,
+		},
+		"corner_shop_buffs": {},
+		"safe_cash": 0,
+		"turf_businesses": {},
+		"codex_unlocked": {
+			"items": [],
+			"body_parts": [],
+			"occupations": [],
+		},
+		"boxing_arena": {
+			"tower_floor": 1,
+			"highest_floor": 0,
+			"pvp_tickets": ConfigManager.get_arena_daily_tickets(),
+			"pvp_last_day": "",
+			"pvp_wins": 0,
+			"stat_tomes": 0,
+		},
+		"territory_war": {
+			"tournament_cheered_id": "",
+			"tournament_bet_cash": 0,
+			"tournament_round": 1,
+			"rally_active_end_ts": 0,
+			"rally_participants": 0,
+			"rally_joined": false,
+			"warehouse_loot_charges": 0,
+			"landmarks": {},
+		},
+		"soi_boss_raid": {
+			"hp": 50000,
+			"max_hp": 50000,
+			"damage_by_me": 0,
+			"hits_today": 0,
+			"last_day": "",
+			"defeated": false,
+			"reward_claimed": false,
+		},
+		"daily_social": {
+			"last_chat_day": "",
+			"chat_exp_buff_end_ts": 0,
+			"last_share_day": "",
+			"shares_today": 0,
+		},
+		"daily_quests": {
+			"day": "",
+			"progress": {},
+			"claimed_chests": [],
+		},
+		"battle_pass_xp": 0,
+		"battle_pass_level": 1,
+		"battle_pass_claimed_free": [],
+		"battle_pass_claimed_paid": [],
 		"last_save_ts": now_ts,
 	}
 
@@ -617,6 +675,65 @@ func recalculate_stats() -> Dictionary:
 		_apply_combo_bonus(stats, combo_id)
 
 	stats["active_combo_count"] = resolved_combos.size()
+
+	# 5b. Patch B: Stat Training (6 base stats)
+	var st_cfg: Dictionary = ConfigManager.get_stat_training_config()
+	var gain_per_lv: float = float(st_cfg.get("stat_gain_per_level", 1.0))
+	var training_dict: Variant = state.get("stat_training_levels", {})
+	if training_dict is Dictionary:
+		for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+			var tlv: int = maxi(int((training_dict as Dictionary).get(skey, 0)), 0)
+			if tlv > 0:
+				stats[skey] = float(stats[skey]) + (float(tlv) * gain_per_lv)
+
+	# 5c. Patch B: Turf Businesses permanent stat every 10 levels
+	var biz_state_all: Variant = state.get("turf_businesses", {})
+	if biz_state_all is Dictionary:
+		for biz_def in ConfigManager.get_turf_businesses():
+			var bid: String = str(biz_def.get("id", ""))
+			var bentry: Variant = (biz_state_all as Dictionary).get(bid, {})
+			if bentry is Dictionary:
+				var blv: int = maxi(int((bentry as Dictionary).get("level", 0)), 0)
+				var milestones: int = int(floor(float(blv) / 10.0))
+				if milestones > 0:
+					var bonus_map: Variant = biz_def.get("stat_every_10_lv", {})
+					if bonus_map is Dictionary:
+						for stat_k in (bonus_map as Dictionary).keys():
+							var ks: String = str(stat_k)
+							var per_10: float = float((bonus_map as Dictionary)[stat_k]) * 100.0
+							if stats.has(ks):
+								stats[ks] = float(stats[ks]) + (float(milestones) * per_10)
+
+	# 5d. Patch B: Codex permanent account-wide stat bonuses (even unequipped)
+	var codex_var: Variant = state.get("codex_unlocked", {})
+	if codex_var is Dictionary:
+		var c_items: int = ((codex_var as Dictionary).get("items", []) as Array).size()
+		var c_parts: int = ((codex_var as Dictionary).get("body_parts", []) as Array).size()
+		var c_occs: int = ((codex_var as Dictionary).get("occupations", []) as Array).size()
+		if c_items > 0:
+			stats["PWR"] = float(stats["PWR"]) + float(c_items) * 1.0
+			stats["DEX"] = float(stats["DEX"]) + float(c_items) * 0.5
+		if c_parts > 0:
+			stats["CHA"] = float(stats["CHA"]) + float(c_parts) * 1.0
+			stats["AGI"] = float(stats["AGI"]) + float(c_parts) * 0.5
+		if c_occs > 0:
+			stats["AURA"] = float(stats["AURA"]) + float(c_occs) * 2.0
+			stats["LCK"] = float(stats["LCK"]) + float(c_occs) * 1.0
+
+	# 5e. Patch B: Corner Shop active buffs & Daily Chat EXP buff
+	var now_sec_stat: int = int(Time.get_unix_time_from_system())
+	var shop_buffs: Variant = state.get("corner_shop_buffs", {})
+	if shop_buffs is Dictionary:
+		if int((shop_buffs as Dictionary).get("oliang_cold", 0)) > now_sec_stat:
+			stats["cooldown_reduce_pct"] = float(stats["cooldown_reduce_pct"]) + 0.15
+		if int((shop_buffs as Dictionary).get("american_fried_rice", 0)) > now_sec_stat:
+			stats["active_exp_pct"] = float(stats["active_exp_pct"]) + 0.20
+		if int((shop_buffs as Dictionary).get("milk_toast", 0)) > now_sec_stat:
+			stats["popup_freq_pct"] = float(stats["popup_freq_pct"]) + 0.25
+	var daily_social_var: Variant = state.get("daily_social", {})
+	if daily_social_var is Dictionary and int((daily_social_var as Dictionary).get("chat_exp_buff_end_ts", 0)) > now_sec_stat:
+		var chat_cfg: Dictionary = ConfigManager.get_daily_chat_reward_config()
+		stats["active_exp_pct"] = float(stats["active_exp_pct"]) + float(chat_cfg.get("exp_buff_pct", 0.10))
 
 	# 6. Derive item_drop_rate (DEX contributes modestly) and enforce hard cap [0.01, 0.10]
 	var dex_drop_bonus: float = (float(stats["DEX"]) / 100.0) * 0.05
@@ -3798,3 +3915,903 @@ func craft_item_from_shards(target_rarity: String, chosen_slot_id: String = "") 
 		"shards_spent": shards_req,
 		"cash_spent": cash_fee,
 	}
+
+
+# ==============================================================================
+# PATCH B: Cash Sinks, Safe, Turf Businesses, Codex, Arena, Territory War,
+#          Soi Boss 20:00 TH, Daily Chat/Share, Daily Quests & Battle Pass
+# ==============================================================================
+
+func _get_today_key() -> String:
+	var dt: Dictionary = Time.get_date_dict_from_system()
+	return "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
+
+
+# --- 1A. Stat Training (6 base stats, price x1.4 per level, base_cost=100) ---
+
+func get_stat_training_level(stat_key: String) -> int:
+	var training_var: Variant = state.get("stat_training_levels", {})
+	if training_var is Dictionary:
+		return maxi(int((training_var as Dictionary).get(stat_key, 0)), 0)
+	return 0
+
+
+func get_stat_training_cost(stat_key: String) -> int:
+	var cfg: Dictionary = ConfigManager.get_stat_training_config()
+	var base_cost: float = float(cfg.get("base_cost", 100.0))
+	var mult: float = float(cfg.get("cost_multiplier", 1.4))
+	var lv: int = get_stat_training_level(stat_key)
+	return maxi(int(round(base_cost * pow(mult, float(lv)))), 1)
+
+
+func train_base_stat(stat_key: String) -> Dictionary:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	if not (clean_key in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]):
+		return {"ok": false, "reason": "invalid_stat"}
+
+	var cost: int = get_stat_training_cost(clean_key)
+	if int(state.get("cash", 0)) < cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+
+	var training_var: Variant = state.get("stat_training_levels", {})
+	var training_dict: Dictionary = training_var as Dictionary if training_var is Dictionary else {}
+	var new_lv: int = maxi(int(training_dict.get(clean_key, 0)), 0) + 1
+	training_dict[clean_key] = new_lv
+	state["stat_training_levels"] = training_dict
+
+	add_cash(-cost)
+	recalculate_stats()
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	return {"ok": true, "stat_key": clean_key, "new_level": new_lv, "cost_paid": cost, "next_cost": get_stat_training_cost(clean_key)}
+
+
+# --- 1B. Corner Shop Buffs (4 buffs from cash_sinks.corner_shop_buffs) ---
+
+func get_corner_shop_buff_remaining(buff_id: String) -> float:
+	var buffs_var: Variant = state.get("corner_shop_buffs", {})
+	if not (buffs_var is Dictionary):
+		return 0.0
+	var end_ts: int = int((buffs_var as Dictionary).get(buff_id, 0))
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	return maxf(float(end_ts - now_ts), 0.0)
+
+
+func is_corner_shop_buff_active(buff_id: String) -> bool:
+	return get_corner_shop_buff_remaining(buff_id) > 0.0
+
+
+func buy_corner_shop_buff(buff_id: String) -> Dictionary:
+	var buff_cfg: Dictionary = ConfigManager.get_corner_shop_buff_data(buff_id)
+	if buff_cfg.is_empty():
+		return {"ok": false, "reason": "invalid_buff"}
+
+	var cash_cost: int = maxi(int(buff_cfg.get("cash_cost", 0)), 0)
+	if int(state.get("cash", 0)) < cash_cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cash_cost}
+
+	add_cash(-cash_cost)
+	var dur: int = maxi(int(buff_cfg.get("duration_sec", 0)), 0)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var effect_id: String = str(buff_cfg.get("effect", ""))
+
+	if effect_id == "clear_injury_instant":
+		state["steal_cooldown_end_ts"] = 0.0
+		var active_b: Variant = state.get("active_buffs", {})
+		if active_b is Dictionary:
+			(active_b as Dictionary).erase("injured_until_ts")
+	elif dur > 0:
+		var buffs_var: Variant = state.get("corner_shop_buffs", {})
+		var buffs_dict: Dictionary = buffs_var as Dictionary if buffs_var is Dictionary else {}
+		var cur_end: int = maxi(int(buffs_dict.get(buff_id, now_ts)), now_ts)
+		buffs_dict[buff_id] = cur_end + dur
+		state["corner_shop_buffs"] = buffs_dict
+
+	recalculate_stats()
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	EventBus.post_auto_log("🥤 ซื้อ %s (-%d Cash)" % [str(buff_cfg.get("name", buff_id)), cash_cost], "cash_sink")
+	return {"ok": true, "buff": buff_cfg, "cost_paid": cash_cost, "remaining_sec": get_corner_shop_buff_remaining(buff_id)}
+
+
+# --- 1C. Safe Deposit (5% fee from constants.safe_deposit_fee_pct) ---
+
+func get_safe_cash() -> int:
+	return maxi(int(state.get("safe_cash", 0)), 0)
+
+
+func deposit_to_safe(amount: int) -> Dictionary:
+	var req_amt: int = maxi(amount, 0)
+	if req_amt <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	if int(state.get("cash", 0)) < req_amt:
+		return {"ok": false, "reason": "not_enough_cash"}
+
+	var fee_pct: float = ConfigManager.get_safe_deposit_fee_pct()
+	var fee: int = maxi(int(round(float(req_amt) * fee_pct)), 0)
+	var net_deposit: int = maxi(req_amt - fee, 0)
+	add_cash(-req_amt)
+	state["safe_cash"] = get_safe_cash() + net_deposit
+	save_game()
+	EventBus.safe_bank_changed.emit(get_safe_cash())
+	EventBus.cash_sinks_updated.emit()
+	return {"ok": true, "gross": req_amt, "fee": fee, "fee_pct": fee_pct, "net_deposited": net_deposit, "safe_cash": get_safe_cash()}
+
+
+func withdraw_from_safe(amount: int) -> Dictionary:
+	var req_amt: int = maxi(amount, 0)
+	if req_amt <= 0:
+		return {"ok": false, "reason": "invalid_amount"}
+	if get_safe_cash() < req_amt:
+		return {"ok": false, "reason": "not_enough_safe_cash"}
+
+	state["safe_cash"] = get_safe_cash() - req_amt
+	add_cash(req_amt)
+	save_game()
+	EventBus.safe_bank_changed.emit(get_safe_cash())
+	EventBus.cash_sinks_updated.emit()
+	return {"ok": true, "withdrawn": req_amt, "safe_cash": get_safe_cash()}
+
+
+# --- 1D. Turf Businesses (5 businesses: Cash/min + stat every 10 lv + sabotage/repair) ---
+
+func get_turf_business_state(biz_id: String) -> Dictionary:
+	var all_var: Variant = state.get("turf_businesses", {})
+	var all_dict: Dictionary = all_var as Dictionary if all_var is Dictionary else {}
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	if not all_dict.has(biz_id) or not (all_dict[biz_id] is Dictionary):
+		return {"level": 0, "damaged": false, "last_claim_ts": now_ts}
+	return (all_dict[biz_id] as Dictionary).duplicate(true)
+
+
+func get_turf_business_upgrade_cost(biz_id: String) -> int:
+	var cfg: Dictionary = ConfigManager.get_turf_business_data(biz_id)
+	if cfg.is_empty():
+		return 0
+	var base_cost: float = float(cfg.get("base_cost", 2000.0))
+	var bstate: Dictionary = get_turf_business_state(biz_id)
+	var lv: int = maxi(int(bstate.get("level", 0)), 0)
+	return maxi(int(round(base_cost * pow(1.35, float(lv)))), 1)
+
+
+func get_turf_business_repair_cost(biz_id: String) -> int:
+	var cfg: Dictionary = ConfigManager.get_turf_business_data(biz_id)
+	var bstate: Dictionary = get_turf_business_state(biz_id)
+	var lv: int = maxi(int(bstate.get("level", 1)), 1)
+	var base_cost: float = float(cfg.get("base_cost", 2000.0))
+	return maxi(int(round(base_cost * 0.25 * (1.0 + float(lv) * 0.1))), 100)
+
+
+func upgrade_turf_business(biz_id: String) -> Dictionary:
+	var cfg: Dictionary = ConfigManager.get_turf_business_data(biz_id)
+	if cfg.is_empty():
+		return {"ok": false, "reason": "invalid_business"}
+	var cost: int = get_turf_business_upgrade_cost(biz_id)
+	if int(state.get("cash", 0)) < cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+
+	var all_var: Variant = state.get("turf_businesses", {})
+	var all_dict: Dictionary = all_var as Dictionary if all_var is Dictionary else {}
+	var bstate: Dictionary = get_turf_business_state(biz_id)
+	var new_lv: int = int(bstate.get("level", 0)) + 1
+	bstate["level"] = new_lv
+	if new_lv == 1:
+		bstate["last_claim_ts"] = int(Time.get_unix_time_from_system())
+	all_dict[biz_id] = bstate
+	state["turf_businesses"] = all_dict
+
+	add_cash(-cost)
+	recalculate_stats()
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	return {"ok": true, "biz_id": biz_id, "new_level": new_lv, "cost_paid": cost, "milestone_reached": (new_lv % 10 == 0)}
+
+
+func collect_turf_businesses(extra_elapsed_sec: float = 0.0) -> Dictionary:
+	var all_var: Variant = state.get("turf_businesses", {})
+	var all_dict: Dictionary = all_var as Dictionary if all_var is Dictionary else {}
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var total_cash: int = 0
+	var per_biz: Dictionary = {}
+
+	for cfg in ConfigManager.get_turf_businesses():
+		var bid: String = str(cfg.get("id", ""))
+		var bstate: Dictionary = get_turf_business_state(bid)
+		var lv: int = int(bstate.get("level", 0))
+		if lv <= 0:
+			continue
+		var last_ts: int = int(bstate.get("last_claim_ts", now_ts))
+		var elapsed_sec: float = maxf(float(now_ts - last_ts), 0.0) + maxf(extra_elapsed_sec, 0.0)
+		var elapsed_min: float = minf(elapsed_sec / 60.0, 720.0)
+		var base_cpm: float = float(cfg.get("cash_per_min", 30.0))
+		var mult: float = 0.25 if bool(bstate.get("damaged", false)) else 1.0
+		var earned: int = int(floor(base_cpm * float(lv) * elapsed_min * mult))
+		if earned > 0:
+			total_cash += earned
+			per_biz[bid] = earned
+			bstate["last_claim_ts"] = now_ts
+			all_dict[bid] = bstate
+
+	state["turf_businesses"] = all_dict
+	if total_cash > 0:
+		add_cash(total_cash)
+		save_game()
+		EventBus.cash_sinks_updated.emit()
+	return {"ok": true, "total_cash": total_cash, "per_biz": per_biz}
+
+
+func sabotage_turf_business(biz_id: String) -> Dictionary:
+	var cfg: Dictionary = ConfigManager.get_turf_business_data(biz_id)
+	if cfg.is_empty():
+		return {"ok": false, "reason": "invalid_business"}
+	var all_var: Variant = state.get("turf_businesses", {})
+	var all_dict: Dictionary = all_var as Dictionary if all_var is Dictionary else {}
+	var bstate: Dictionary = get_turf_business_state(biz_id)
+	bstate["damaged"] = true
+	all_dict[biz_id] = bstate
+	state["turf_businesses"] = all_dict
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	EventBus.post_auto_log("⚠️ ร้าน %s โดนป่วน! รายได้ลดเหลือ 25%% รีบกดซ่อมด้วย Cash" % str(cfg.get("name", biz_id)), "cash_sink")
+	return {"ok": true, "biz_id": biz_id, "damaged": true}
+
+
+func repair_turf_business(biz_id: String) -> Dictionary:
+	var cfg: Dictionary = ConfigManager.get_turf_business_data(biz_id)
+	if cfg.is_empty():
+		return {"ok": false, "reason": "invalid_business"}
+	var bstate: Dictionary = get_turf_business_state(biz_id)
+	if not bool(bstate.get("damaged", false)):
+		return {"ok": false, "reason": "not_damaged"}
+	var cost: int = get_turf_business_repair_cost(biz_id)
+	if int(state.get("cash", 0)) < cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+	add_cash(-cost)
+	bstate["damaged"] = false
+	var all_var: Variant = state.get("turf_businesses", {})
+	var all_dict: Dictionary = all_var as Dictionary if all_var is Dictionary else {}
+	all_dict[biz_id] = bstate
+	state["turf_businesses"] = all_dict
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	EventBus.post_auto_log("🛠️ ซ่อมร้าน %s เรียบร้อย! (-%d Cash)" % [str(cfg.get("name", biz_id)), cost], "cash_sink")
+	return {"ok": true, "biz_id": biz_id, "cost_paid": cost}
+
+
+func help_repair_friend_shop(friend_name: String = "เพื่อนซอย 1") -> Dictionary:
+	var reward_cash: int = 250
+	add_cash(reward_cash)
+	progress_daily_quest("dq_help", 1)
+	save_game()
+	EventBus.post_auto_log("🤝 %s ช่วยซ่อมร้านให้ %s รับน้ำใจ +%d Cash" % [str(state.get("player_name", "เรา")), friend_name, reward_cash], "social")
+	return {"ok": true, "friend_name": friend_name, "reward_cash": reward_cash}
+
+
+# --- 2A. Codex (Account-wide permanent stat bonus even when unequipped) ---
+
+func register_codex_unlock(category: String, entry_id: String) -> bool:
+	var cat: String = category.strip_edges().to_lower()
+	var clean_id: String = entry_id.strip_edges()
+	if clean_id.is_empty() or not (cat in ["items", "body_parts", "occupations"]):
+		return false
+	var codex_var: Variant = state.get("codex_unlocked", {})
+	var codex_dict: Dictionary = codex_var as Dictionary if codex_var is Dictionary else {"items": [], "body_parts": [], "occupations": []}
+	var list_var: Variant = codex_dict.get(cat, [])
+	var arr: Array = list_var as Array if list_var is Array else []
+	if arr.has(clean_id):
+		return false
+	arr.append(clean_id)
+	codex_dict[cat] = arr
+	state["codex_unlocked"] = codex_dict
+	recalculate_stats()
+	var total: int = get_codex_total_unlocked()
+	EventBus.codex_updated.emit(total)
+	return true
+
+
+func sync_codex_from_current_state() -> int:
+	var newly_added: int = 0
+	var inv_var: Variant = state.get("inventory", [])
+	if inv_var is Array:
+		for item in (inv_var as Array):
+			if item is Dictionary:
+				var cid: String = str((item as Dictionary).get("catalog_id", (item as Dictionary).get("name", "")))
+				if register_codex_unlock("items", cid):
+					newly_added += 1
+	var eq_var: Variant = state.get("equipment", {})
+	if eq_var is Dictionary:
+		for s in (eq_var as Dictionary).keys():
+			var item_v: Variant = (eq_var as Dictionary)[s]
+			if item_v is Dictionary and not (item_v as Dictionary).is_empty():
+				var cid: String = str((item_v as Dictionary).get("catalog_id", (item_v as Dictionary).get("name", "")))
+				if register_codex_unlock("items", cid):
+					newly_added += 1
+	var bp_var: Variant = state.get("body_parts", {})
+	if bp_var is Dictionary:
+		for s in (bp_var as Dictionary).keys():
+			var p_v: Variant = (bp_var as Dictionary)[s]
+			if p_v is Dictionary and not (p_v as Dictionary).is_empty():
+				var pid: String = str((p_v as Dictionary).get("id", ""))
+				if register_codex_unlock("body_parts", pid):
+					newly_added += 1
+	var occ_id: String = str(state.get("occupation_id", ""))
+	if not occ_id.is_empty():
+		if register_codex_unlock("occupations", occ_id):
+			newly_added += 1
+	var sec_var: Variant = state.get("unlocked_secret_occupations", [])
+	if sec_var is Array:
+		for sid in (sec_var as Array):
+			if register_codex_unlock("occupations", str(sid)):
+				newly_added += 1
+	return newly_added
+
+
+func get_codex_total_unlocked() -> int:
+	var codex_var: Variant = state.get("codex_unlocked", {})
+	if not (codex_var is Dictionary):
+		return 0
+	var d: Dictionary = codex_var as Dictionary
+	return (d.get("items", []) as Array).size() + (d.get("body_parts", []) as Array).size() + (d.get("occupations", []) as Array).size()
+
+
+func get_codex_summary() -> Dictionary:
+	sync_codex_from_current_state()
+	var codex_var: Variant = state.get("codex_unlocked", {})
+	var d: Dictionary = codex_var as Dictionary if codex_var is Dictionary else {}
+	var items_arr: Array = (d.get("items", []) as Array).duplicate()
+	var parts_arr: Array = (d.get("body_parts", []) as Array).duplicate()
+	var occs_arr: Array = (d.get("occupations", []) as Array).duplicate()
+	return {
+		"items": items_arr,
+		"body_parts": parts_arr,
+		"occupations": occs_arr,
+		"items_total": ConfigManager.get_equipment_total_assets(),
+		"body_parts_total": int((ConfigManager._config.get("body_parts", {}) as Dictionary).get("total_assets", 66)),
+		"occupations_total": ConfigManager.get_all_occupations().size() + ConfigManager.get_all_secret_occupations().size(),
+		"permanent_bonus": {
+			"PWR": float(items_arr.size()) * 1.0,
+			"DEX": float(items_arr.size()) * 0.5,
+			"CHA": float(parts_arr.size()) * 1.0,
+			"AGI": float(parts_arr.size()) * 0.5,
+			"AURA": float(occs_arr.size()) * 2.0,
+			"LCK": float(occs_arr.size()) * 1.0,
+		},
+	}
+
+
+# --- 2B. Boxing Arena (PvE Infinite Tower 1-100+ & PvP Arena 5 tickets/day) ---
+
+func ensure_arena_daily_reset() -> void:
+	var arena_var: Variant = state.get("boxing_arena", {})
+	var arena: Dictionary = arena_var as Dictionary if arena_var is Dictionary else {}
+	var today: String = _get_today_key()
+	if str(arena.get("pvp_last_day", "")) != today:
+		arena["pvp_tickets"] = ConfigManager.get_arena_daily_tickets()
+		arena["pvp_last_day"] = today
+		state["boxing_arena"] = arena
+
+
+func get_boxing_arena_status() -> Dictionary:
+	ensure_arena_daily_reset()
+	var arena_var: Variant = state.get("boxing_arena", {})
+	var arena: Dictionary = arena_var as Dictionary if arena_var is Dictionary else {}
+	var floor_num: int = maxi(int(arena.get("tower_floor", 1)), 1)
+	return {
+		"tower_floor": floor_num,
+		"highest_floor": int(arena.get("highest_floor", 0)),
+		"next_is_boss": (floor_num % 10 == 0),
+		"pvp_tickets": maxi(int(arena.get("pvp_tickets", ConfigManager.get_arena_daily_tickets())), 0),
+		"pvp_max_tickets": ConfigManager.get_arena_daily_tickets(),
+		"pvp_wins": int(arena.get("pvp_wins", 0)),
+		"stat_tomes": int(arena.get("stat_tomes", 0)),
+	}
+
+
+func challenge_tower_floor() -> Dictionary:
+	ensure_arena_daily_reset()
+	var arena_var: Variant = state.get("boxing_arena", {})
+	var arena: Dictionary = arena_var as Dictionary if arena_var is Dictionary else {}
+	var cur_floor: int = maxi(int(arena.get("tower_floor", 1)), 1)
+	var is_boss: bool = (cur_floor % 10 == 0)
+
+	var reward_cash: int = 350 + cur_floor * 120 + (1500 if is_boss else 0)
+	var reward_exp: int = 120 + cur_floor * 35
+	var s_shards_gained: int = 0
+	var stat_pts_gained: int = 0
+	if is_boss:
+		s_shards_gained = 3
+		stat_pts_gained = 1
+		add_shards("S", s_shards_gained)
+		var training_var: Variant = state.get("stat_training_levels", {})
+		var tdict: Dictionary = training_var as Dictionary if training_var is Dictionary else {}
+		tdict["PWR"] = int(tdict.get("PWR", 0)) + stat_pts_gained
+		state["stat_training_levels"] = tdict
+
+	add_cash(reward_cash)
+	add_exp(reward_exp, false)
+	arena["highest_floor"] = maxi(int(arena.get("highest_floor", 0)), cur_floor)
+	arena["tower_floor"] = cur_floor + 1
+	state["boxing_arena"] = arena
+	recalculate_stats()
+	progress_daily_quest("dq_brawl", 1)
+	save_game()
+	EventBus.arena_updated.emit(int(arena["tower_floor"]), int(arena.get("pvp_tickets", 0)))
+	EventBus.post_auto_log(
+		"🥊 ชนะเวทีมวยชั้น %d%s! รับ %d Cash%s" % [
+			cur_floor,
+			" (บอส!)" if is_boss else "",
+			reward_cash,
+			(" + %d S Shard +1 PWR" % s_shards_gained) if is_boss else "",
+		],
+		"arena"
+	)
+	return {
+		"ok": true,
+		"cleared_floor": cur_floor,
+		"next_floor": int(arena["tower_floor"]),
+		"is_boss": is_boss,
+		"reward_cash": reward_cash,
+		"reward_exp": reward_exp,
+		"s_shards_gained": s_shards_gained,
+		"stat_pts_gained": stat_pts_gained,
+	}
+
+
+func challenge_pvp_arena() -> Dictionary:
+	ensure_arena_daily_reset()
+	var arena_var: Variant = state.get("boxing_arena", {})
+	var arena: Dictionary = arena_var as Dictionary if arena_var is Dictionary else {}
+	var tickets: int = maxi(int(arena.get("pvp_tickets", 0)), 0)
+	if tickets <= 0:
+		return {"ok": false, "reason": "no_tickets"}
+
+	arena["pvp_tickets"] = tickets - 1
+	arena["pvp_wins"] = int(arena.get("pvp_wins", 0)) + 1
+	arena["stat_tomes"] = int(arena.get("stat_tomes", 0)) + 1
+	state["boxing_arena"] = arena
+	var reward_cash: int = 800 + int(state.get("tier", 1)) * 400
+	add_cash(reward_cash)
+	progress_daily_quest("dq_brawl", 1)
+	save_game()
+	EventBus.arena_updated.emit(int(arena.get("tower_floor", 1)), int(arena["pvp_tickets"]))
+	return {
+		"ok": true,
+		"tickets_left": int(arena["pvp_tickets"]),
+		"stat_tomes_total": int(arena["stat_tomes"]),
+		"reward_cash": reward_cash,
+	}
+
+
+# --- 3A. Territory War, Tournament, Rally War (30m), Warehouse Loot, Boss 20:00 TH ---
+
+func get_territory_war_status() -> Dictionary:
+	var tw_var: Variant = state.get("territory_war", {})
+	var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+	var landmarks_var: Variant = tw.get("landmarks", {})
+	var landmarks: Dictionary = landmarks_var as Dictionary if landmarks_var is Dictionary else {}
+	var configured_lms: Array[String] = ConfigManager.get_province_landmarks()
+	var defaults_owners: Array[String] = ["ซอย 1", "ซอย 2", "ซอย 4"]
+	for i in range(configured_lms.size()):
+		var lm: String = configured_lms[i]
+		if not landmarks.has(lm):
+			landmarks[lm] = defaults_owners[i % defaults_owners.size()]
+	tw["landmarks"] = landmarks
+	state["territory_war"] = tw
+
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var rally_end: int = int(tw.get("rally_active_end_ts", 0))
+	return {
+		"tournament_cheered_id": str(tw.get("tournament_cheered_id", "")),
+		"tournament_bet_cash": int(tw.get("tournament_bet_cash", 0)),
+		"rally_remaining_sec": maxf(float(rally_end - now_ts), 0.0),
+		"rally_participants": int(tw.get("rally_participants", 0)),
+		"rally_joined": bool(tw.get("rally_joined", false)),
+		"warehouse_loot_charges": maxi(int(tw.get("warehouse_loot_charges", 0)), 0),
+		"landmarks": landmarks.duplicate(true),
+	}
+
+
+func cheer_soi_tournament(contender_id: String, bet_cash: int) -> Dictionary:
+	var bet: int = maxi(bet_cash, 0)
+	if bet > 0 and int(state.get("cash", 0)) < bet:
+		return {"ok": false, "reason": "not_enough_cash"}
+	if bet > 0:
+		add_cash(-bet)
+	var tw_var: Variant = state.get("territory_war", {})
+	var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+	tw["tournament_cheered_id"] = contender_id
+	tw["tournament_bet_cash"] = int(tw.get("tournament_bet_cash", 0)) + bet
+	state["territory_war"] = tw
+	save_game()
+	EventBus.territory_war_updated.emit()
+	return {"ok": true, "contender_id": contender_id, "total_bet": int(tw["tournament_bet_cash"])}
+
+
+func start_or_join_rally_war() -> Dictionary:
+	var se: Dictionary = ConfigManager.get_social_and_endgame_config()
+	var window_min: int = maxi(int(se.get("rally_war_window_min", 30)), 1)
+	var min_part: int = maxi(int(se.get("rally_war_min_participants", 5)), 1)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+
+	var tw_var: Variant = state.get("territory_war", {})
+	var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+	if int(tw.get("rally_active_end_ts", 0)) <= now_ts:
+		tw["rally_active_end_ts"] = now_ts + (window_min * 60)
+		tw["rally_participants"] = 0
+		tw["rally_joined"] = false
+
+	tw["rally_participants"] = int(tw.get("rally_participants", 0)) + 1
+	tw["rally_joined"] = true
+	var granted_loot: bool = false
+	if int(tw["rally_participants"]) >= min_part:
+		tw["warehouse_loot_charges"] = int(tw.get("warehouse_loot_charges", 0)) + 1
+		granted_loot = true
+	state["territory_war"] = tw
+	progress_daily_quest("dq_help", 1)
+	save_game()
+	EventBus.territory_war_updated.emit()
+	EventBus.post_auto_log("📣 เป่านกหวีด Rally War! รวมพล %d/%d คน (เวลา %d นาที)" % [int(tw["rally_participants"]), min_part, window_min], "war")
+	return {
+		"ok": true,
+		"participants": int(tw["rally_participants"]),
+		"min_participants": min_part,
+		"window_min": window_min,
+		"warehouse_loot_granted": granted_loot,
+		"warehouse_loot_charges": int(tw.get("warehouse_loot_charges", 0)),
+	}
+
+
+func raid_losing_warehouse() -> Dictionary:
+	var tw_var: Variant = state.get("territory_war", {})
+	var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+	var charges: int = maxi(int(tw.get("warehouse_loot_charges", 0)), 0)
+	if charges <= 0:
+		return {"ok": false, "reason": "no_charges"}
+
+	# Does NOT consume steal stamina! Uses 1%-10% item_drop_rate cap.
+	tw["warehouse_loot_charges"] = charges - 1
+	state["territory_war"] = tw
+	var drop_rate: float = clampf(
+		float(computed_stats.get("item_drop_rate", 0.01)),
+		float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01)),
+		float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.10))
+	)
+	var reward_cash: int = 1200 + int(state.get("tier", 1)) * 600
+	add_cash(reward_cash)
+	var dropped_item: Dictionary = {}
+	if randf() <= drop_rate:
+		dropped_item = ConfigManager.generate_random_equipment_item()
+		if not dropped_item.is_empty():
+			add_item_to_inventory(dropped_item)
+	save_game()
+	EventBus.territory_war_updated.emit()
+	return {
+		"ok": true,
+		"charges_left": int(tw["warehouse_loot_charges"]),
+		"reward_cash": reward_cash,
+		"drop_rate": drop_rate,
+		"dropped_item": dropped_item,
+	}
+
+
+func attack_province_landmark(landmark_name: String) -> Dictionary:
+	var valid: Array[String] = ConfigManager.get_province_landmarks()
+	if not valid.has(landmark_name):
+		return {"ok": false, "reason": "invalid_landmark"}
+	var my_soi: String = str(state.get("soi_id", "ซอย 1"))
+	var tw_var: Variant = state.get("territory_war", {})
+	var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+	var lm_var: Variant = tw.get("landmarks", {})
+	var lms: Dictionary = lm_var as Dictionary if lm_var is Dictionary else {}
+	lms[landmark_name] = my_soi
+	tw["landmarks"] = lms
+	state["territory_war"] = tw
+	var bonus_cash: int = 1000
+	add_cash(bonus_cash)
+	progress_daily_quest("dq_brawl", 1)
+	save_game()
+	EventBus.territory_war_updated.emit()
+	EventBus.post_auto_log("🚩 %s เข้ายึดจุดยุทธศาสตร์ '%s' สำเร็จ!" % [my_soi, landmark_name], "war")
+	return {"ok": true, "landmark": landmark_name, "owner": my_soi, "reward_cash": bonus_cash}
+
+
+func get_soi_boss_raid_status() -> Dictionary:
+	var raid_var: Variant = state.get("soi_boss_raid", {})
+	var raid: Dictionary = raid_var as Dictionary if raid_var is Dictionary else {}
+	var today: String = _get_today_key()
+	if str(raid.get("last_day", "")) != today:
+		raid = {
+			"hp": 50000,
+			"max_hp": 50000,
+			"damage_by_me": 0,
+			"hits_today": 0,
+			"last_day": today,
+			"defeated": false,
+			"reward_claimed": false,
+		}
+		state["soi_boss_raid"] = raid
+	var se: Dictionary = ConfigManager.get_social_and_endgame_config()
+	var d: Dictionary = raid.duplicate(true)
+	d["raid_time_th"] = str(se.get("soi_boss_raid_time_th", "20:00"))
+	return d
+
+
+func attack_soi_boss_raid(force_raid_window: bool = true) -> Dictionary:
+	var raid: Dictionary = get_soi_boss_raid_status()
+	if not force_raid_window:
+		var dt: Dictionary = Time.get_time_dict_from_system()
+		if int(dt.get("hour", 0)) != 20:
+			return {"ok": false, "reason": "not_raid_time"}
+	if bool(raid.get("defeated", false)):
+		return {"ok": false, "reason": "already_defeated"}
+
+	var pwr: float = maxf(float(computed_stats.get("PWR", 10.0)), 10.0)
+	var aura: float = maxf(float(computed_stats.get("AURA", 5.0)), 5.0)
+	var dmg: int = maxi(int(round(2500.0 + pwr * 45.0 + aura * 30.0)), 1000)
+	var new_hp: int = maxi(int(raid.get("hp", 50000)) - dmg, 0)
+	raid["hp"] = new_hp
+	raid["damage_by_me"] = int(raid.get("damage_by_me", 0)) + dmg
+	raid["hits_today"] = int(raid.get("hits_today", 0)) + 1
+
+	var legend_shards_gained: int = 1
+	if new_hp == 0:
+		raid["defeated"] = true
+		raid["reward_claimed"] = true
+		legend_shards_gained = 5
+		EventBus.post_auto_log("👑 บอสซอย 20:00 น. ล้มลงแล้ว! ทั้งซอย 100 คนรับ Legend Shard!", "boss")
+	add_shards("LEGEND", legend_shards_gained)
+	add_cash(1500)
+	raid.erase("raid_time_th")
+	state["soi_boss_raid"] = raid
+	progress_daily_quest("dq_brawl", 1)
+	save_game()
+	EventBus.boss_raid_updated.emit(get_soi_boss_raid_status())
+	return {
+		"ok": true,
+		"damage": dmg,
+		"hp_left": new_hp,
+		"defeated": bool(raid.get("defeated", false)),
+		"legend_shards_gained": legend_shards_gained,
+	}
+
+
+# --- 3B. Daily Chat Check-in & Telegram Share Reward ---
+
+func claim_daily_chat_checkin() -> Dictionary:
+	var today: String = _get_today_key()
+	var ds_var: Variant = state.get("daily_social", {})
+	var ds: Dictionary = ds_var as Dictionary if ds_var is Dictionary else {}
+	if str(ds.get("last_chat_day", "")) == today:
+		return {"ok": false, "reason": "already_claimed"}
+
+	var cfg: Dictionary = ConfigManager.get_daily_chat_reward_config()
+	var dur: int = maxi(int(cfg.get("duration_sec", 3600)), 60)
+	var exp_pct: float = float(cfg.get("exp_buff_pct", 0.10))
+	ds["last_chat_day"] = today
+	ds["chat_exp_buff_end_ts"] = int(Time.get_unix_time_from_system()) + dur
+	state["daily_social"] = ds
+	recalculate_stats()
+	progress_daily_quest("dq_chat", 1)
+	save_game()
+	EventBus.post_auto_log("💬 เช็กชื่อแชตซอยรายวันสำเร็จ! รับบัฟ EXP +%d%% นาน %d นาที" % [int(round(exp_pct * 100.0)), int(dur / 60)], "social")
+	return {"ok": true, "exp_buff_pct": exp_pct, "duration_sec": dur}
+
+
+func can_claim_daily_chat_checkin() -> bool:
+	var ds_var: Variant = state.get("daily_social", {})
+	var ds: Dictionary = ds_var as Dictionary if ds_var is Dictionary else {}
+	return str(ds.get("last_chat_day", "")) != _get_today_key()
+
+
+func claim_daily_share_reward() -> Dictionary:
+	var today: String = _get_today_key()
+	var ds_var: Variant = state.get("daily_social", {})
+	var ds: Dictionary = ds_var as Dictionary if ds_var is Dictionary else {}
+	var cfg: Dictionary = ConfigManager.get_daily_share_reward_config()
+	var limit: int = maxi(int(cfg.get("limit_per_day", 1)), 1)
+	if str(ds.get("last_share_day", "")) != today:
+		ds["last_share_day"] = today
+		ds["shares_today"] = 0
+	if int(ds.get("shares_today", 0)) >= limit:
+		return {"ok": false, "reason": "limit_reached"}
+
+	var gems_gain: int = maxi(int(cfg.get("gems", 20)), 0)
+	var oliang_gain: int = maxi(int(cfg.get("oliang_refill", 1)), 0)
+	ds["shares_today"] = int(ds.get("shares_today", 0)) + 1
+	state["daily_social"] = ds
+	add_gems(gems_gain)
+	if oliang_gain > 0:
+		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
+		var stam_dict: Dictionary = state.get("stamina", {})
+		stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 3))
+		state["stamina"] = stam_dict
+		state["steal_cooldown_end_ts"] = 0.0
+		_emit_stamina_sync()
+	progress_daily_quest("dq_share", 1)
+	save_game()
+	var tg: Node = get_node_or_null("/root/TelegramBridge")
+	if tg != null and tg.has_method("share_game_link"):
+		tg.call("share_game_link")
+	EventBus.post_auto_log("📣 แชร์เกมลง Telegram รับ +%d Gems + %d โอเลี้ยง!" % [gems_gain, oliang_gain], "social")
+	return {"ok": true, "gems": gems_gain, "oliang_refill": oliang_gain}
+
+
+func can_claim_daily_share_reward() -> bool:
+	var today: String = _get_today_key()
+	var ds_var: Variant = state.get("daily_social", {})
+	var ds: Dictionary = ds_var as Dictionary if ds_var is Dictionary else {}
+	var cfg: Dictionary = ConfigManager.get_daily_share_reward_config()
+	var limit: int = maxi(int(cfg.get("limit_per_day", 1)), 1)
+	if str(ds.get("last_share_day", "")) != today:
+		return true
+	return int(ds.get("shares_today", 0)) < limit
+
+
+func report_to_soi_chat(target_name: String, reason: String = "โดนล้วง/ป่วนร้านในซอย") -> Dictionary:
+	var msg: String = "[ฟ้องแชตซอย] %s ฟ้อง %s: %s" % [str(state.get("player_name", "เรา")), target_name, reason]
+	EventBus.post_auto_log(msg, "social")
+	progress_daily_quest("dq_chat", 1)
+	return {"ok": true, "message": msg}
+
+
+# --- 3C. Daily Quests (7 quests = 100 pts, Chests 30/60/100) & Battle Pass (30 days) ---
+
+func ensure_daily_quests_reset() -> void:
+	var dq_var: Variant = state.get("daily_quests", {})
+	var dq: Dictionary = dq_var as Dictionary if dq_var is Dictionary else {}
+	var today: String = _get_today_key()
+	if str(dq.get("day", "")) != today:
+		dq = {"day": today, "progress": {}, "claimed_chests": []}
+		state["daily_quests"] = dq
+
+
+func progress_daily_quest(quest_id: String, delta: int = 1) -> Dictionary:
+	ensure_daily_quests_reset()
+	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
+	var prog: Dictionary = dq.get("progress", {}) as Dictionary
+	var prev: int = int(prog.get(quest_id, 0))
+	prog[quest_id] = prev + maxi(delta, 1)
+	dq["progress"] = prog
+	state["daily_quests"] = dq
+	var status: Dictionary = get_daily_quests_status()
+	EventBus.daily_quests_updated.emit(int(status.get("total_points", 0)))
+	return status
+
+
+func _get_daily_quest_target(quest_id: String) -> int:
+	match quest_id:
+		"dq_steal":
+			return 3
+		"dq_activity":
+			return 2
+		_:
+			return 1
+
+
+func get_daily_quests_status() -> Dictionary:
+	ensure_daily_quests_reset()
+	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
+	var prog: Dictionary = dq.get("progress", {}) as Dictionary
+	var claimed_chests: Array = dq.get("claimed_chests", []) as Array
+	var quests_out: Array[Dictionary] = []
+	var total_pts: int = 0
+	var max_pts: int = 0
+
+	for q in ConfigManager.get_daily_quests_config():
+		var qid: String = str(q.get("id", ""))
+		var pts: int = int(q.get("points", 0))
+		var target: int = _get_daily_quest_target(qid)
+		var cur: int = int(prog.get(qid, 0))
+		var done: bool = cur >= target
+		max_pts += pts
+		if done:
+			total_pts += pts
+		quests_out.append({
+			"id": qid,
+			"name": str(q.get("name", qid)),
+			"points": pts,
+			"current": mini(cur, target),
+			"target": target,
+			"done": done,
+		})
+
+	var chests_out: Array[Dictionary] = []
+	for ch in ConfigManager.get_daily_quest_chests_config():
+		var req_pts: int = int(ch.get("points", 0))
+		chests_out.append({
+			"points": req_pts,
+			"reward": str(ch.get("reward", "")),
+			"unlocked": total_pts >= req_pts,
+			"claimed": claimed_chests.has(req_pts),
+		})
+
+	return {
+		"quests": quests_out,
+		"chests": chests_out,
+		"total_points": total_pts,
+		"max_points": max_pts,
+		"battle_pass_level": maxi(int(state.get("battle_pass_level", 1)), 1),
+		"battle_pass_xp": maxi(int(state.get("battle_pass_xp", 0)), 0),
+		"has_battle_pass": bool(state.get("has_battle_pass", false)),
+	}
+
+
+func claim_daily_quest_chest(chest_points: int) -> Dictionary:
+	var status: Dictionary = get_daily_quests_status()
+	var total_pts: int = int(status.get("total_points", 0))
+	if total_pts < chest_points:
+		return {"ok": false, "reason": "not_enough_points", "total_points": total_pts}
+
+	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
+	var claimed: Array = dq.get("claimed_chests", []) as Array
+	if claimed.has(chest_points):
+		return {"ok": false, "reason": "already_claimed"}
+
+	claimed.append(chest_points)
+	dq["claimed_chests"] = claimed
+	state["daily_quests"] = dq
+
+	var reward_summary: Dictionary = {}
+	match chest_points:
+		30:
+			add_cash(1500)
+			add_exp(500, false)
+			reward_summary = {"cash": 1500, "exp": 500}
+		60:
+			var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
+			var stam_dict: Dictionary = state.get("stamina", {})
+			stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 3))
+			state["stamina"] = stam_dict
+			ensure_arena_daily_reset()
+			var arena: Dictionary = state.get("boxing_arena", {}) as Dictionary
+			arena["pvp_tickets"] = int(arena.get("pvp_tickets", 0)) + 1
+			state["boxing_arena"] = arena
+			_emit_stamina_sync()
+			reward_summary = {"oliang_refill": 1, "arena_ticket": 1}
+		100:
+			add_gems(30)
+			add_shards("S", 2)
+			var tw_var: Variant = state.get("territory_war", {})
+			var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
+			tw["warehouse_loot_charges"] = int(tw.get("warehouse_loot_charges", 0)) + 1
+			state["territory_war"] = tw
+			reward_summary = {"gems": 30, "s_shards": 2, "warehouse_loot_charges": 1}
+		_:
+			return {"ok": false, "reason": "invalid_chest"}
+
+	state["battle_pass_xp"] = int(state.get("battle_pass_xp", 0)) + chest_points
+	state["battle_pass_level"] = clampi(1 + int(floor(float(state["battle_pass_xp"]) / 100.0)), 1, 30)
+	save_game()
+	EventBus.daily_quests_updated.emit(total_pts)
+	EventBus.post_auto_log("🎁 เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ!" % chest_points, "quest")
+	return {"ok": true, "chest_points": chest_points, "rewards": reward_summary}
+
+
+func claim_battle_pass_reward(day_level: int, is_paid: bool = false) -> Dictionary:
+	var target_lv: int = clampi(day_level, 1, 30)
+	var cur_lv: int = maxi(int(state.get("battle_pass_level", 1)), 1)
+	if cur_lv < target_lv:
+		return {"ok": false, "reason": "level_locked"}
+	if is_paid and not bool(state.get("has_battle_pass", false)):
+		return {"ok": false, "reason": "requires_battle_pass"}
+
+	var key: String = "battle_pass_claimed_paid" if is_paid else "battle_pass_claimed_free"
+	var arr_var: Variant = state.get(key, [])
+	var arr: Array = arr_var as Array if arr_var is Array else []
+	if arr.has(target_lv):
+		return {"ok": false, "reason": "already_claimed"}
+	arr.append(target_lv)
+	state[key] = arr
+
+	var cash_gain: int = 1000 * target_lv if is_paid else 400 * target_lv
+	var gems_gain: int = 20 if is_paid else 5
+	add_cash(cash_gain)
+	add_gems(gems_gain)
+	if is_paid and target_lv % 5 == 0:
+		add_shards("S", 2)
+	save_game()
+	return {"ok": true, "day_level": target_lv, "is_paid": is_paid, "cash": cash_gain, "gems": gems_gain}
+
