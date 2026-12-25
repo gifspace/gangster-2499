@@ -221,8 +221,14 @@ func _build_bottom_nav() -> void:
 
 
 func _connect_signals() -> void:
-	shop_button.pressed.connect(open_shop_modal)
-	debug_toggle_button.pressed.connect(_on_debug_toggle_pressed)
+	shop_button.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		open_shop_modal()
+	)
+	debug_toggle_button.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		_on_debug_toggle_pressed()
+	)
 	btn_add_cash.pressed.connect(_on_add_cash_pressed)
 	btn_add_gems.pressed.connect(_on_add_gems_pressed)
 	btn_add_exp.pressed.connect(_on_add_exp_pressed)
@@ -256,7 +262,15 @@ func get_amulet_inspect_modal() -> Control:
 	return _amulet_inspect_modal
 
 
+func _play_sfx(sfx_name: String) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_name)
+
+
 func _select_tab(tab_id: String) -> void:
+	if _active_tab_id != tab_id:
+		_play_sfx("ui_click")
 	_active_tab_id = tab_id
 	for key in _nav_buttons.keys():
 		var btn: Button = _nav_buttons[key]

@@ -151,6 +151,9 @@ func open_for_amulet(item_data: Dictionary, auto_post_chat: bool = true) -> Dict
 	chat_log_status_label.text = "กำลังตรวจสอบประวัติพระเครื่อง..." if auto_post_chat else ""
 
 	# Start 1.5s 10x Loupe glide & zoom cutscene
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "loupe_shimmer")
 	if _cutscene_tween != null and _cutscene_tween.is_valid():
 		_cutscene_tween.kill()
 
@@ -174,6 +177,9 @@ func _reveal_now(rarity: String, name_th: String, frame_info: Dictionary, frame_
 	if _is_revealed:
 		return
 	_is_revealed = true
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "gacha_ssr")
 	loupe_ring.visible = false
 	var border_col: Color = Color(str(frame_info.get("border_color", "#f59e0b")))
 	var rar_col: Color = ConfigManager.get_rarity_color(rarity)

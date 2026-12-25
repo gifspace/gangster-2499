@@ -24,6 +24,7 @@ ApiClient="*res://autoload/ApiClient.gd"
 NetworkService="*res://autoload/NetworkService.gd"
 TelegramBridge="*res://autoload/TelegramBridge.gd"
 ShareManager="*res://autoload/ShareManager.gd"
+AudioManager="*res://autoload/AudioManager.gd"
 MCPRuntime="*res://addons/godot_mcp/runtime/mcp_runtime.gd"
 
 [display]

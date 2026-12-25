@@ -91,6 +91,9 @@ func refresh() -> void:
 
 
 func _on_tower_pressed() -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "bell")
 	var res: Dictionary = SaveManager.challenge_tower_floor()
 	if bool(res.get("ok", false)):
 		var msg: String = "ชนะชั้น %d! +%d Cash, +%d EXP" % [
@@ -105,6 +108,9 @@ func _on_tower_pressed() -> void:
 
 
 func _on_pvp_pressed() -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "bell")
 	var res: Dictionary = SaveManager.challenge_pvp_arena()
 	if bool(res.get("ok", false)):
 		feedback_label.text = "ชนะ PvP! +%d Cash + 1 ตำรา Stat (รวม %d เล่ม)" % [

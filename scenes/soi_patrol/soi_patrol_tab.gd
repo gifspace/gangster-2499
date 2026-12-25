@@ -807,6 +807,7 @@ func _on_steal_popup_pressed() -> void:
 	steal_popup_button.visible = false
 
 	if bool(res.get("success", false)):
+		_play_sfx("coin")
 		if player_avatar.has_method("play_raise_weapon"):
 			player_avatar.call("play_raise_weapon")
 		if _current_passerby_avatar != null and _current_passerby_avatar.has_method("play_shock"):
@@ -848,9 +849,22 @@ func _on_oliang_pressed() -> void:
 		_spawn_floating_text("Gems ไม่พอ! (ใช้ %d Gems)" % int(res.get("cost", 15)), Vector2(140.0, 132.0), COLOR_WARN)
 
 
+func _play_sfx(sfx_name: String, jitter: float = 0.0) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_name, jitter)
+
+
+func _play_bgm(track_name: String) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_bgm"):
+		am.call("play_bgm", track_name)
+
+
 func _on_active_event_pressed() -> void:
 	var title: String = str(_active_popup_data.get("title", "เงินด่วนกลางซอย"))
 	var reward: Dictionary = SaveManager.claim_active_cash_popup(title)
+	_play_sfx("coin")
 	active_event_button.visible = false
 	_active_popup_data = {}
 	_schedule_next_cash_popup()
@@ -1235,6 +1249,12 @@ func _spawn_wave(wave_num: int) -> void:
 
 	_enemy_hp = _enemy_max_hp
 	_update_combat_enemy_sprite(enemy_sprite_path, is_boss_wave)
+	if is_boss_wave:
+		_play_bgm("bgm_boss")
+	else:
+		_play_bgm("bgm_soi")
+	if enemy_sprite_path.contains("dog") or enemy_sprite_path.contains("alpha"):
+		_play_sfx("dog_bark")
 	_sync_sidekick_visual()
 
 	# Patch D: Wave-start passives (wave_start_stun & wave_entry_ram)
@@ -1342,6 +1362,7 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 	if (force_invuln_block and block_ch > 0.0) or (block_ch > 0.0 and randf() < block_ch):
 		var block_txt: String = "เหนียว!" if (randi() % 2 == 0) else "ไม่เข้า!"
 		_last_miracle_text = block_txt
+		_play_sfx("block_invuln")
 		_spawn_floating_text(block_txt, Vector2(78.0, 96.0), COLOR_GOLD_BRIGHT, 26, 2.2)
 		if _combat_log_lbl != null:
 			_combat_log_lbl.text = "[พุทธคุณ] %s (กันดาเมจ 100%%)" % block_txt
@@ -1368,6 +1389,7 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 		_cheat_death_used_this_match = true
 		_player_hp = maxf(round(_player_max_hp * 0.25), 1.0)
 		_last_miracle_text = "แคล้วคลาด!"
+		_play_sfx("cheat_death_gong")
 		_spawn_floating_text("แคล้วคลาด!", Vector2(64.0, 92.0), Color("#fde047"), 26, 2.5)
 		_play_golden_flash()
 		if _combat_log_lbl != null:
@@ -1496,6 +1518,7 @@ func _perform_idle_attack() -> void:
 
 	if _summon_boys_sec > 0.0:
 		dmg *= 1.45
+	_play_sfx("crit_hit" if is_crit else "punch", 0.08)
 	_apply_enemy_damage(dmg, ("CRIT! -%.0f%s" % [dmg, extra_tag]) if is_crit else ("-%.0f%s" % [dmg, extra_tag]))
 
 
@@ -1511,6 +1534,15 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 		_enemy_stun_sec = float(move_data.get("stun_sec", 2.0))
 	if float(move_data.get("summon_sec", 0.0)) > 0.0:
 		_summon_boys_sec = float(move_data.get("summon_sec", 3.0))
+	var mid: String = str(move_data.get("id", ""))
+	if mid == "changdao_boomerang":
+		_play_sfx("throw_sandal")
+	elif mid == "guitar_soundwave":
+		_play_sfx("guitar_chord")
+	elif mid == "whistle_gang_rush":
+		_play_sfx("whistle")
+	else:
+		_play_sfx("crit_hit")
 	_apply_enemy_damage(total_dmg, "%s (Lv.%d)! -%.0f"% [str(move_data.get("name", "")), level, total_dmg])
 
 
@@ -1526,6 +1558,7 @@ func _apply_enemy_damage(dmg: float, label_text: String) -> void:
 
 
 func _handle_enemy_defeated() -> void:
+	_play_sfx("coin")
 	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var cha: float = maxf(float(SaveManager.computed_stats.get("CHA", 0.0)), 0.0)
 	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)

@@ -324,6 +324,9 @@ func _on_confirm_start_pressed() -> void:
 	var selected_parts: Dictionary = _gacha_rolled_parts.duplicate(true) if not _gacha_rolled_parts.is_empty() else get_selected_parts_dictionary()
 	SaveManager.complete_onboarding(_selected_gender, name_line_edit.text, selected_province, selected_parts)
 	SaveManager.set_appearance_bases(_selected_base_face_id, _selected_base_hair_id)
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_bgm"):
+		am.call("play_bgm", "bgm_soi")
 	onboarding_finished.emit()
 
 
@@ -519,6 +522,14 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 	SaveManager.set_appearance_bases(_selected_base_face_id, _selected_base_hair_id)
 	var result: Dictionary = SaveManager.roll_spawn_gacha_parts(_selected_gender)
 	_gacha_rolled_parts = (result.get("parts", {}) as Dictionary).duplicate(true)
+
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null:
+		if am.has_method("play_bgm"):
+			am.call("play_bgm", "bgm_gacha")
+		if am.has_method("play_sfx"):
+			am.call("play_sfx", "gacha_tick")
+			am.call("play_sfx", "gacha_ssr")
 
 	if kunio_avatar != null and kunio_avatar.has_method("play_shock"):
 		kunio_avatar.call("play_shock")
