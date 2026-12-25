@@ -1146,3 +1146,115 @@ func get_daily_quest_chests_config() -> Array[Dictionary]:
 			if entry is Dictionary:
 				result.append((entry as Dictionary).duplicate(true))
 	return result
+
+
+# --- Patch C: Appearance (10 faces / 20 hairs), Idle Combat, Combat Moves ---
+
+func get_appearance_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("appearance", {})
+	if cfg_var is Dictionary:
+		return (cfg_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_face_bases() -> Array[Dictionary]:
+	var app: Dictionary = get_appearance_config()
+	var raw_arr: Variant = app.get("face_bases", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_hair_bases() -> Array[Dictionary]:
+	var app: Dictionary = get_appearance_config()
+	var raw_arr: Variant = app.get("hair_bases", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_idle_combat_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("idle_combat", {})
+	if cfg_var is Dictionary:
+		return (cfg_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_idle_enemies() -> Array[Dictionary]:
+	var ic: Dictionary = get_idle_combat_config()
+	var raw_arr: Variant = ic.get("enemies", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_stage_bosses() -> Array[Dictionary]:
+	var ic: Dictionary = get_idle_combat_config()
+	var raw_arr: Variant = ic.get("stage_bosses", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_wave9_rival_config() -> Dictionary:
+	var ic: Dictionary = get_idle_combat_config()
+	var cfg_var: Variant = ic.get("wave9_rival", {})
+	if cfg_var is Dictionary and not (cfg_var as Dictionary).is_empty():
+		return (cfg_var as Dictionary).duplicate(true)
+	return {
+		"base_scale_range": [0.80, 0.90],
+		"gear_handicap": {"C": 1.0, "B": 1.0, "A": 0.92, "S": 0.85, "LEGEND": 0.75, "MYTHIC": 0.65},
+		"hard_cap_mult": 0.95,
+		"retry_cap_mult": 0.85,
+		"reroll_cd_sec": 30,
+	}
+
+
+func get_combat_moves_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("combat_moves", {})
+	if cfg_var is Dictionary:
+		return (cfg_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_combat_moves() -> Array[Dictionary]:
+	var cm: Dictionary = get_combat_moves_config()
+	var raw_arr: Variant = cm.get("moves", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_combat_move_data(move_id: String) -> Dictionary:
+	for entry in get_combat_moves():
+		if str(entry.get("id", "")) == move_id:
+			return entry
+	return {}
+
+
+func get_combat_move_slot_unlock_tiers() -> Array[int]:
+	var cm: Dictionary = get_combat_moves_config()
+	var raw_arr: Variant = cm.get("slot_unlock_tiers", [1, 2, 3])
+	var result: Array[int] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			result.append(int(entry))
+	if result.is_empty():
+		return [1, 2, 3]
+	return result
+

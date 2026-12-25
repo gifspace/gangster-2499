@@ -91,6 +91,12 @@ signal territory_war_updated()
 signal boss_raid_updated(boss_state: Dictionary)
 @warning_ignore("unused_signal")
 signal daily_quests_updated(total_points: int)
+@warning_ignore("unused_signal")
+signal stage_changed(new_stage: int)
+@warning_ignore("unused_signal")
+signal combat_moves_changed()
+@warning_ignore("unused_signal")
+signal wave9_rival_updated(rival: Dictionary)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

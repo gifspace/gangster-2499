@@ -122,6 +122,7 @@ func _ready() -> void:
 	_generate_async_soi_pool()
 	_connect_signals()
 	_schedule_next_cash_popup()
+	_setup_patch_c_idle_combat()
 	refresh_all()
 	if player_avatar.has_method("play_walk"):
 		player_avatar.call("play_walk")
@@ -133,6 +134,7 @@ func _process(delta: float) -> void:
 	_update_passive_patrol_cash(delta)
 	_update_active_cash_popup(delta)
 	_update_counter_banner(delta)
+	_tick_patch_c_idle_combat(delta)
 
 	_ui_tick_timer += delta
 	if _ui_tick_timer >= 0.15:
@@ -874,3 +876,358 @@ func _on_auto_log_posted(message: String, category: String) -> void:
 	if _recent_logs.size() > 4:
 		_recent_logs.resize(4)
 	recent_log_label.text = "\n".join(_recent_logs)
+
+
+# ==============================================================================
+# PATCH C: 10-Wave Idle Combat (Animals/Thugs, Wave 9 Rival, Wave 10 Boss 30s)
+# ==============================================================================
+
+const COMBAT_MOVES_BAR_SCENE: PackedScene = preload("res://scenes/soi_patrol/combat_moves_bar.tscn")
+
+var _combat_card: PanelContainer = null
+var _combat_header_lbl: Label = null
+var _combat_enemy_name_lbl: Label = null
+var _combat_enemy_hp_bar: ProgressBar = null
+var _combat_boss_timer_lbl: Label = null
+var _combat_log_lbl: Label = null
+var _combat_moves_bar: Node = null
+var _combat_actions_row: HBoxContainer = null
+var _btn_reroll_rival: Button = null
+var _btn_steal_rival: Button = null
+var _btn_bid_rival: Button = null
+var _btn_retry_boss: Button = null
+var _btn_wave9_share_fb: Button = null
+var _btn_wave9_share_tg: Button = null
+
+var _current_wave: int = 1
+var _enemy_name: String = ""
+var _enemy_hp: float = 100.0
+var _enemy_max_hp: float = 100.0
+var _enemy_evade: float = 0.08
+var _enemy_swarm_count: int = 1
+var _enemy_cash_reward: int = 50
+var _enemy_exp_reward: int = 25
+var _enemy_stun_sec: float = 0.0
+var _true_hit_sec: float = 0.0
+var _summon_boys_sec: float = 0.0
+var _boss_timer_sec: float = 30.0
+var _boss_farm_mode: bool = false
+var _attack_accum: float = 0.0
+var _wave9_rival_data: Dictionary = {}
+var _wave9_reroll_cd: float = 0.0
+var _wave9_defeated: bool = false
+var _wave9_is_boss_retry: bool = false
+
+
+func _setup_patch_c_idle_combat() -> void:
+	var parent_vbox: Node = patrol_stage_panel.get_parent()
+	if parent_vbox == null:
+		return
+
+	_combat_card = PanelContainer.new()
+	_combat_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_CRIMSON, 10, 2))
+	parent_vbox.add_child(_combat_card)
+	parent_vbox.move_child(_combat_card, patrol_stage_panel.get_index() + 1)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 10)
+	_combat_card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 5)
+	margin.add_child(vbox)
+
+	var hdr_row := HBoxContainer.new()
+	vbox.add_child(hdr_row)
+	_combat_header_lbl = Label.new()
+	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_combat_header_lbl.add_theme_font_size_override("font_size", 13)
+	_combat_header_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	hdr_row.add_child(_combat_header_lbl)
+
+	_combat_boss_timer_lbl = Label.new()
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 13)
+	_combat_boss_timer_lbl.add_theme_color_override("font_color", COLOR_WARN)
+	hdr_row.add_child(_combat_boss_timer_lbl)
+
+	_combat_enemy_name_lbl = Label.new()
+	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_enemy_name_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	_combat_enemy_name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_combat_enemy_name_lbl)
+
+	_combat_enemy_hp_bar = ProgressBar.new()
+	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 14)
+	_combat_enemy_hp_bar.show_percentage = false
+	_combat_enemy_hp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
+	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#dc2626"), COLOR_CREAM, 4, 0))
+	vbox.add_child(_combat_enemy_hp_bar)
+
+	_combat_log_lbl = Label.new()
+	_combat_log_lbl.add_theme_font_size_override("font_size", 11)
+	_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	_combat_log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vbox.add_child(_combat_log_lbl)
+
+	_combat_actions_row = HBoxContainer.new()
+	_combat_actions_row.add_theme_constant_override("separation", 4)
+	vbox.add_child(_combat_actions_row)
+
+	_btn_reroll_rival = Button.new()
+	_btn_reroll_rival.text = "เปลี่ยนคู่ปรับ"
+	_btn_reroll_rival.visible = false
+	_style_button(_btn_reroll_rival, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	_btn_reroll_rival.pressed.connect(_on_reroll_rival_pressed)
+	_combat_actions_row.add_child(_btn_reroll_rival)
+
+	_btn_steal_rival = Button.new()
+	_btn_steal_rival.text = "ล้วง/ขโมย!"
+	_btn_steal_rival.visible = false
+	_style_button(_btn_steal_rival, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	_btn_steal_rival.pressed.connect(_on_steal_popup_pressed)
+	_combat_actions_row.add_child(_btn_steal_rival)
+
+	_btn_bid_rival = Button.new()
+	_btn_bid_rival.text = "ขอซื้อตัวเลย!"
+	_btn_bid_rival.visible = false
+	_style_button(_btn_bid_rival, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	_btn_bid_rival.pressed.connect(func() -> void:
+		EventBus.bidding_requested.emit({
+			"player_id": str(_wave9_rival_data.get("user_id", "mock_rival")),
+			"player_name": str(_wave9_rival_data.get("name", "คู่ปรับซอย")),
+			"tier": int(_wave9_rival_data.get("tier", 1)),
+			"weapon_rarity": str(_wave9_rival_data.get("weapon_rarity", "C")),
+		})
+	)
+	_combat_actions_row.add_child(_btn_bid_rival)
+
+	_btn_retry_boss = Button.new()
+	_btn_retry_boss.text = "ท้าบอสอีกครั้ง"
+	_btn_retry_boss.visible = false
+	_style_button(_btn_retry_boss, COLOR_WARN, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	_btn_retry_boss.pressed.connect(func() -> void:
+		_boss_farm_mode = false
+		_spawn_wave(10)
+	)
+	_combat_actions_row.add_child(_btn_retry_boss)
+
+	_btn_wave9_share_fb = Button.new()
+	_btn_wave9_share_fb.text = "แชร์ FB"
+	_btn_wave9_share_fb.visible = false
+	_style_button(_btn_wave9_share_fb, Color("#1877f2"), COLOR_GOLD, COLOR_CREAM)
+	_btn_wave9_share_fb.pressed.connect(func() -> void:
+		var sm: Node = get_node_or_null("/root/ShareManager")
+		if sm != null:
+			sm.call("share_to_facebook", "ฉันชนะคู่ปรับเวฟ 9 ในเกม 2499 อันธพาลครองเมือง!", "wave9_win")
+	)
+	_combat_actions_row.add_child(_btn_wave9_share_fb)
+
+	_btn_wave9_share_tg = Button.new()
+	_btn_wave9_share_tg.text = "แชร์ TG"
+	_btn_wave9_share_tg.visible = false
+	_style_button(_btn_wave9_share_tg, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
+	_btn_wave9_share_tg.pressed.connect(func() -> void:
+		var sm: Node = get_node_or_null("/root/ShareManager")
+		if sm != null:
+			sm.call("share_to_telegram", "ฉันชนะคู่ปรับเวฟ 9 ในเกม 2499 อันธพาลครองเมือง!", "wave9_win")
+	)
+	_combat_actions_row.add_child(_btn_wave9_share_tg)
+
+	if COMBAT_MOVES_BAR_SCENE != null:
+		_combat_moves_bar = COMBAT_MOVES_BAR_SCENE.instantiate()
+		vbox.add_child(_combat_moves_bar)
+		if _combat_moves_bar.has_signal("move_triggered"):
+			_combat_moves_bar.connect("move_triggered", Callable(self, "_on_combat_move_triggered"))
+
+	_spawn_wave(1)
+
+
+func _spawn_wave(wave_num: int) -> void:
+	_current_wave = clampi(wave_num, 1, 10)
+	var stage_num: int = SaveManager.get_current_stage()
+	var stage_scale: float = 1.0 + float(stage_num - 1) * 0.45
+	_enemy_stun_sec = 0.0
+	_wave9_defeated = false
+	_btn_reroll_rival.visible = false
+	_btn_steal_rival.visible = false
+	_btn_bid_rival.visible = false
+	_btn_wave9_share_fb.visible = false
+	_btn_wave9_share_tg.visible = false
+	_btn_retry_boss.visible = _boss_farm_mode
+
+	if _current_wave <= 8:
+		var enemies: Array[Dictionary] = ConfigManager.get_idle_enemies()
+		var e: Dictionary = enemies[randi() % enemies.size()] if not enemies.is_empty() else {"name": "หมาซอยปากจัด", "hp_mult": 1.0, "evade": 0.08, "cash_base": 45, "exp_base": 25, "swarm_min": 1, "swarm_max": 1}
+		var smin: int = maxi(int(e.get("swarm_min", 1)), 1)
+		var smax: int = maxi(int(e.get("swarm_max", 1)), smin)
+		_enemy_swarm_count = randi_range(smin, smax)
+		_enemy_name = "%s%s" % [str(e.get("name", "กุ๊ยซอย")), (" x%d" % _enemy_swarm_count) if _enemy_swarm_count > 1 else ""]
+		_enemy_max_hp = round(90.0 * stage_scale * float(e.get("hp_mult", 1.0)) * float(_enemy_swarm_count))
+		_enemy_evade = float(e.get("evade", 0.08))
+		_enemy_cash_reward = int(round(float(e.get("cash_base", 45)) * stage_scale * float(_enemy_swarm_count)))
+		_enemy_exp_reward = int(round(float(e.get("exp_base", 25)) * stage_scale * float(_enemy_swarm_count)))
+		_combat_header_lbl.text = "⚔️ Stage %d-%d (เวฟปกติ)" % [stage_num, _current_wave]
+		_combat_boss_timer_lbl.text = ""
+	elif _current_wave == 9:
+		_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
+		var rs: Dictionary = _wave9_rival_data.get("computed_rival_stats", {}) as Dictionary
+		_enemy_swarm_count = 1
+		_enemy_name = str(_wave9_rival_data.get("nameplate", "คู่ปรับซอย Lv.1"))
+		_enemy_max_hp = maxf(round(160.0 * stage_scale + float(rs.get("PWR", 10.0)) * 4.0), 120.0)
+		_enemy_evade = clampf(float(rs.get("AGI", 5.0)) * 0.003, 0.05, 0.25)
+		_enemy_cash_reward = int(round(180.0 * stage_scale))
+		_enemy_exp_reward = int(round(90.0 * stage_scale))
+		_combat_header_lbl.text = "🔥 Stage %d-9 — คู่ปรับขวางซอย!" % stage_num
+		_combat_boss_timer_lbl.text = "RIVAL"
+		_btn_reroll_rival.visible = true
+	else:
+		var bosses: Array[Dictionary] = ConfigManager.get_stage_bosses()
+		var b: Dictionary = bosses[(stage_num - 1) % bosses.size()] if not bosses.is_empty() else {"name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "cash_base": 600, "exp_base": 280, "s_shard": 1}
+		_enemy_swarm_count = 1
+		_enemy_name = "👑 BOSS: %s" % str(b.get("name", "บอสประจำด่าน"))
+		_enemy_max_hp = round(180.0 * stage_scale * float(b.get("hp_mult", 4.2)))
+		_enemy_evade = 0.08
+		_enemy_cash_reward = int(round(float(b.get("cash_base", 600)) * stage_scale))
+		_enemy_exp_reward = int(round(float(b.get("exp_base", 280)) * stage_scale))
+		_boss_timer_sec = float(b.get("timer_sec", 30.0))
+		_combat_header_lbl.text = "👑 Stage %d-10 BOSS!" % stage_num
+		_combat_boss_timer_lbl.text = "%.1fs" % _boss_timer_sec
+
+	_enemy_hp = _enemy_max_hp
+	_refresh_combat_ui()
+
+
+func _tick_patch_c_idle_combat(delta: float) -> void:
+	if _combat_card == null:
+		return
+	if _wave9_reroll_cd > 0.0:
+		_wave9_reroll_cd = maxf(_wave9_reroll_cd - delta, 0.0)
+		if _btn_reroll_rival != null:
+			_btn_reroll_rival.disabled = _wave9_reroll_cd > 0.0
+			_btn_reroll_rival.text = ("เปลี่ยน (%.0fs)" % _wave9_reroll_cd) if _wave9_reroll_cd > 0.0 else "เปลี่ยนคู่ปรับ"
+
+	if _enemy_stun_sec > 0.0:
+		_enemy_stun_sec = maxf(_enemy_stun_sec - delta, 0.0)
+	if _true_hit_sec > 0.0:
+		_true_hit_sec = maxf(_true_hit_sec - delta, 0.0)
+	if _summon_boys_sec > 0.0:
+		_summon_boys_sec = maxf(_summon_boys_sec - delta, 0.0)
+
+	if _current_wave == 10 and _enemy_hp > 0.0:
+		_boss_timer_sec -= delta
+		_combat_boss_timer_lbl.text = "%.1fs" % maxf(_boss_timer_sec, 0.0)
+		if _boss_timer_sec <= 0.0:
+			_boss_farm_mode = true
+			_wave9_is_boss_retry = true
+			_combat_log_lbl.text = "⏱️ หมดเวลาบอส! วนฟาร์มเวฟ 1–9 และกด [ท้าบอสอีกครั้ง] เมื่อพร้อม"
+			_spawn_wave(1)
+			return
+
+	var agi: float = maxf(float(SaveManager.computed_stats.get("AGI", 0.0)), 0.0)
+	var atk_interval: float = clampf(1.05 / (1.0 + agi * 0.015), 0.32, 1.1)
+	_attack_accum += delta
+	if _attack_accum >= atk_interval:
+		_attack_accum = 0.0
+		_perform_idle_attack()
+		if _combat_moves_bar != null and _combat_moves_bar.has_method("tick_auto_cast"):
+			_combat_moves_bar.call("tick_auto_cast")
+
+
+func _perform_idle_attack() -> void:
+	if _enemy_hp <= 0.0:
+		return
+	var dex: float = maxf(float(SaveManager.computed_stats.get("DEX", 0.0)), 0.0)
+	var eff_evade: float = 0.0 if _true_hit_sec > 0.0 else maxf(_enemy_evade - (dex * 0.004), 0.0)
+	if randf() < eff_evade:
+		_combat_log_lbl.text = "MISS! %s หลบพ้น (เพิ่ม DEX หรือใช้สาดโอเลี้ยงร้อน!)" % _enemy_name
+		return
+
+	var pwr: float = maxf(float(SaveManager.computed_stats.get("PWR", 5.0)), 5.0)
+	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
+	var crit_chance: float = clampf(0.08 + lck * 0.004, 0.08, 0.60)
+	var is_crit: bool = randf() < crit_chance
+	var dmg: float = (18.0 + pwr * 1.8) * (1.75 if is_crit else 1.0)
+	if _summon_boys_sec > 0.0:
+		dmg *= 1.45
+	_apply_enemy_damage(dmg, "CRIT! -%.0f" % dmg if is_crit else "-%.0f" % dmg)
+
+
+func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
+	var pwr: float = maxf(float(SaveManager.computed_stats.get("PWR", 5.0)), 5.0)
+	var aura: float = maxf(float(SaveManager.computed_stats.get("AURA", 0.0)), 0.0)
+	var hits: int = maxi(int(move_data.get("hits", 1)), 1)
+	var pm: float = float(move_data.get("power_mult", 1.2)) * (1.0 + float(level - 1) * 0.12)
+	var total_dmg: float = (20.0 + pwr * 2.0 + (aura * 1.5 if str(move_data.get("scale_stat", "")) == "AURA" else 0.0)) * pm * float(hits)
+	if bool(move_data.get("true_hit", false)):
+		_true_hit_sec = 4.0
+	if float(move_data.get("stun_sec", 0.0)) > 0.0:
+		_enemy_stun_sec = float(move_data.get("stun_sec", 2.0))
+	if float(move_data.get("summon_sec", 0.0)) > 0.0:
+		_summon_boys_sec = float(move_data.get("summon_sec", 3.0))
+	_apply_enemy_damage(total_dmg, "🔥 %s (Lv.%d)! -%.0f" % [str(move_data.get("name", "")), level, total_dmg])
+
+
+func _apply_enemy_damage(dmg: float, label_text: String) -> void:
+	_enemy_hp = maxf(_enemy_hp - dmg, 0.0)
+	_combat_log_lbl.text = label_text
+	if _enemy_hp <= 0.0:
+		_handle_enemy_defeated()
+	_refresh_combat_ui()
+
+
+func _handle_enemy_defeated() -> void:
+	var cha: float = maxf(float(SaveManager.computed_stats.get("CHA", 0.0)), 0.0)
+	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
+	var cash_gain: int = int(round(float(_enemy_cash_reward) * (1.0 + cha * 0.01)))
+	var exp_gain: int = int(round(float(_enemy_exp_reward) * (1.0 + lck * 0.008)))
+	if _current_wave == 9:
+		cash_gain *= 2
+		exp_gain *= 2
+		_wave9_defeated = true
+		_btn_steal_rival.visible = true
+		_btn_bid_rival.visible = true
+		_btn_wave9_share_fb.visible = true
+		_btn_wave9_share_tg.visible = true
+		SaveManager.add_cash(cash_gain)
+		SaveManager.add_exp(exp_gain, false)
+		_combat_log_lbl.text = "🏆 ชนะคู่ปรับเวฟ 9! +%d$ +%d EXP (x2) กดล้วง/ซื้อตัว/แชร์!" % [cash_gain, exp_gain]
+		_spawn_wave(10)
+		return
+	elif _current_wave == 10:
+		SaveManager.add_cash(cash_gain)
+		SaveManager.add_exp(exp_gain, false)
+		SaveManager.add_shards("S", 1)
+		_boss_farm_mode = false
+		_wave9_is_boss_retry = false
+		var new_st: int = SaveManager.advance_stage()
+		_combat_log_lbl.text = "👑 ปราบบอสสำเร็จ! ขึ้น Stage %d (+%d$, +1 S Shard)" % [new_st, cash_gain]
+		_spawn_wave(1)
+		return
+	else:
+		SaveManager.add_cash(cash_gain)
+		SaveManager.add_exp(exp_gain, false)
+		var next_w: int = _current_wave + 1
+		if _boss_farm_mode and next_w >= 10:
+			next_w = 1
+		_spawn_wave(next_w)
+
+
+func _on_reroll_rival_pressed() -> void:
+	if _wave9_reroll_cd > 0.0:
+		return
+	var cfg: Dictionary = ConfigManager.get_wave9_rival_config()
+	_wave9_reroll_cd = float(cfg.get("reroll_cd_sec", 30.0))
+	_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
+	_enemy_name = str(_wave9_rival_data.get("nameplate", "คู่ปรับซอย"))
+	_enemy_hp = _enemy_max_hp
+	_refresh_combat_ui()
+
+
+func _refresh_combat_ui() -> void:
+	if _combat_enemy_name_lbl == null:
+		return
+	_combat_enemy_name_lbl.text = "%s  (HP %.0f / %.0f)" % [_enemy_name, _enemy_hp, _enemy_max_hp]
+	_combat_enemy_hp_bar.max_value = maxf(_enemy_max_hp, 1.0)
+	_combat_enemy_hp_bar.value = _enemy_hp
+

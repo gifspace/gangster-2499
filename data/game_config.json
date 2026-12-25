@@ -1017,5 +1017,89 @@
       "สมน้ำหน้า",
       "ขอซื้อตัวเลย!"
     ]
+  },
+  "appearance": {
+    "face_bases": [
+      { "id": "face_base_01", "name": "หน้าเหลี่ยมนักเลง" },
+      { "id": "face_base_02", "name": "หน้ากลมสายฮา" },
+      { "id": "face_base_03", "name": "หน้าคมพระนคร" },
+      { "id": "face_base_04", "name": "หน้ากวนตี๋ใหญ่" },
+      { "id": "face_base_05", "name": "หน้าหวานแสบซอย" },
+      { "id": "face_base_06", "name": "หน้าดุคิ้วเข้ม" },
+      { "id": "face_base_07", "name": "หน้าจิ้มลิ้มจอมแสบ" },
+      { "id": "face_base_08", "name": "หน้าเชิดตัวแม่" },
+      { "id": "face_base_09", "name": "หน้าเท่สายลุย" },
+      { "id": "face_base_10", "name": "หน้านิ่งเจ้าพ่อ" }
+    ],
+    "hair_bases": [
+      { "id": "hair_base_01", "name": "ปอมปาดอร์ 2499" },
+      { "id": "hair_base_02", "name": "รองทรงสูงเอลวิส" },
+      { "id": "hair_base_03", "name": "เสยเรียบน้ำมันมะกอก" },
+      { "id": "hair_base_04", "name": "บ๊อบสั้นสาวแสบ" },
+      { "id": "hair_base_05", "name": "ลอนคลื่นไนต์คลับ" },
+      { "id": "hair_base_06", "name": "ตั้งหนามเด็กแว้น" },
+      { "id": "hair_base_07", "name": "สกินเฮดค่ายมวย" },
+      { "id": "hair_base_08", "name": "แสกกลางคุณชาย" },
+      { "id": "hair_base_09", "name": "ผมม้าซอยสไลซ์" },
+      { "id": "hair_base_10", "name": "ตีโป่งตัวแม่" },
+      { "id": "hair_base_11", "name": "รากไทรสายซิ่ง" },
+      { "id": "hair_base_12", "name": "มัดจุกหลังตลาด" },
+      { "id": "hair_base_13", "name": "เปียคู่แสบปากซอย" },
+      { "id": "hair_base_14", "name": "ทูบล็อกทอมเท่" },
+      { "id": "hair_base_15", "name": "ผมดัดฟูงานวัด" },
+      { "id": "hair_base_16", "name": "หางม้าสูงทะลุซอย" },
+      { "id": "hair_base_17", "name": "ทรงกะลาครอบฮา" },
+      { "id": "hair_base_18", "name": "ปัดข้างพระเอกหนัง" },
+      { "id": "hair_base_19", "name": "บ๊อบเทราชินี" },
+      { "id": "hair_base_20", "name": "ทรงทองคำเจ้าพ่อ" }
+    ]
+  },
+  "idle_combat": {
+    "waves_per_stage": 10,
+    "enemies": [
+      { "id": "soi_dog", "name": "หมาซอยปากจัด", "group": "animal", "hp_mult": 1.0, "atk_mult": 0.9, "evade": 0.08, "swarm_min": 1, "swarm_max": 2, "cash_base": 45, "exp_base": 25 },
+      { "id": "stray_cat", "name": "แมวจรขโมยปลาทู", "group": "animal", "hp_mult": 0.85, "atk_mult": 1.0, "evade": 0.35, "swarm_min": 1, "swarm_max": 1, "cash_base": 60, "exp_base": 32 },
+      { "id": "black_crow", "name": "อีกาดำจิกหัว", "group": "animal", "hp_mult": 0.8, "atk_mult": 1.1, "evade": 0.30, "fast": true, "swarm_min": 1, "swarm_max": 2, "cash_base": 55, "exp_base": 30 },
+      { "id": "fighting_cock", "name": "ไก่ชนหลุดสุ่ม", "group": "animal", "hp_mult": 0.95, "atk_mult": 1.15, "evade": 0.12, "swarm_min": 1, "swarm_max": 2, "cash_base": 58, "exp_base": 28 },
+      { "id": "sewer_rat", "name": "หนูท่อตลาดเก่า", "group": "animal", "hp_mult": 0.65, "atk_mult": 0.75, "evade": 0.15, "swarm_min": 2, "swarm_max": 3, "cash_base": 35, "exp_base": 18 },
+      { "id": "alley_thug", "name": "กุ๊ยท้ายซอย", "group": "thug", "hp_mult": 1.2, "atk_mult": 1.1, "evade": 0.06, "swarm_min": 1, "swarm_max": 1, "cash_base": 75, "exp_base": 40 },
+      { "id": "broom_auntie", "name": "แม่ค้าปากแซ่บถือไม้กวาด", "group": "thug", "hp_mult": 1.15, "atk_mult": 1.25, "evade": 0.08, "swarm_min": 1, "swarm_max": 1, "cash_base": 85, "exp_base": 44 },
+      { "id": "poser_biker", "name": "เด็กแว้นเก๊ก", "group": "thug", "hp_mult": 1.1, "atk_mult": 1.15, "evade": 0.14, "swarm_min": 1, "swarm_max": 1, "cash_base": 80, "exp_base": 42 }
+    ],
+    "stage_bosses": [
+      { "id": "boss_market_matron", "name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "atk_mult": 1.6, "cash_base": 600, "exp_base": 280, "s_shard": 1 },
+      { "id": "boss_sergeant_choey", "name": "จ่าเฉยสายตรวจ", "timer_sec": 30, "hp_mult": 4.6, "atk_mult": 1.75, "cash_base": 720, "exp_base": 320, "s_shard": 1 },
+      { "id": "boss_black_tiger", "name": "เสือดำเจ้าพ่อท้ายซอย", "timer_sec": 30, "hp_mult": 5.0, "atk_mult": 1.9, "cash_base": 850, "exp_base": 380, "s_shard": 2 },
+      { "id": "boss_one_eyed_alpha", "name": "หมาจ่าฝูงตาเดียว", "timer_sec": 30, "hp_mult": 4.4, "atk_mult": 1.8, "cash_base": 680, "exp_base": 300, "s_shard": 1 }
+    ],
+    "wave9_rival": {
+      "base_scale_range": [0.80, 0.90],
+      "gear_handicap": {
+        "C": 1.0,
+        "B": 1.0,
+        "A": 0.92,
+        "S": 0.85,
+        "LEGEND": 0.75,
+        "MYTHIC": 0.65
+      },
+      "hard_cap_mult": 0.95,
+      "retry_cap_mult": 0.85,
+      "reroll_cd_sec": 30
+    }
+  },
+  "combat_moves": {
+    "slot_unlock_tiers": [1, 2, 3],
+    "upgrade_formula": {
+      "base_cost": 500,
+      "mult": 1.45
+    },
+    "moves": [
+      { "id": "kunio_rapid_fist", "name": "หมัดรัวคุนิโอะ", "cd_sec": 4.0, "hits": 5, "power_mult": 0.55, "effect": "multi_hit_crit", "rarity": "C", "desc": "ตีรัว 5 ฮิต ลุ้นคริ" },
+      { "id": "changdao_boomerang", "name": "ปาช้างดาวบูมเมอแรง", "cd_sec": 5.5, "hits": 1, "power_mult": 1.35, "aoe": true, "effect": "aoe_swarm", "rarity": "B", "desc": "AoE ตีหมู่ฝูงหมา/หนูท่อ/อีกา" },
+      { "id": "kick_2499", "name": "ลูกถีบยอดหน้า 2499", "cd_sec": 6.5, "hits": 1, "power_mult": 2.4, "stun_sec": 2.0, "effect": "heavy_stun", "rarity": "A", "desc": "ดาเมจเดี่ยวหนัก + สตั๊นบอส 2 วิ" },
+      { "id": "hot_oliang_splash", "name": "สาดน้ำโอเลี้ยงร้อน", "cd_sec": 5.0, "hits": 1, "power_mult": 1.4, "true_hit": true, "effect": "anti_evade", "rarity": "B", "desc": "ลดหลบหลีกแมวจร/อีกา ตีโดน 100%" },
+      { "id": "guitar_soundwave", "name": "ฟาดกีตาร์คลื่นเสียง", "cd_sec": 6.0, "hits": 1, "power_mult": 1.6, "scale_stat": "AURA", "effect": "aura_wave", "rarity": "A", "desc": "ดาเมจสเกลตามค่า AURA รอยสัก" },
+      { "id": "whistle_gang_rush", "name": "เป่านกหวีดเรียกพวก", "cd_sec": 9.0, "hits": 3, "power_mult": 1.25, "aoe": true, "summon_sec": 3.0, "effect": "summon_alley_boys", "rarity": "S", "desc": "แรร์ — ซัมมอนเงาลูกซอย 3 คนวิ่งรุมตืบ 3 วิ" }
+    ]
   }
 }

@@ -48,6 +48,8 @@ var _current_anim: String = "idle"
 var _current_tier: int = 1
 var _highest_rarity: String = "C"
 var _current_gender: String = "male"
+var _base_face_id: String = "face_base_01"
+var _base_hair_id: String = "hair_base_01"
 var _part_styles: Dictionary = {
 	"hair": "male_pompadour",
 	"face": "male_smirk",
@@ -150,6 +152,10 @@ func apply_from_state(player_state: Dictionary) -> void:
 	var gender_val: String = _normalize_gender(str(player_state.get("gender", "male")))
 	var gender_changed: bool = (_current_gender != gender_val)
 	_current_gender = gender_val
+	if player_state.has("base_face_id"):
+		_base_face_id = str(player_state.get("base_face_id", _base_face_id))
+	if player_state.has("base_hair_id"):
+		_base_hair_id = str(player_state.get("base_hair_id", _base_hair_id))
 
 	var tier_num: int = int(player_state.get("tier", 1))
 	set_tier(tier_num)
@@ -1210,3 +1216,31 @@ func _build_bodyguard_silhouette(offset_pos: Vector2) -> Node2D:
 	_add_outlined_poly(bg, PackedVector2Array([Vector2(-12, -36), Vector2(12, -36), Vector2(12, -14), Vector2(-12, -14)]), suit_col, 2.0)
 	_add_outlined_poly(bg, PackedVector2Array([Vector2(-10, -28), Vector2(10, -28), Vector2(10, -23), Vector2(-10, -23)]), Color("#fbbf24"), 1.0)
 	return bg
+
+
+func set_base_appearance(face_base_id: String, hair_base_id: String) -> void:
+	_base_face_id = face_base_id if not face_base_id.is_empty() else _base_face_id
+	_base_hair_id = hair_base_id if not hair_base_id.is_empty() else _base_hair_id
+	if layer_head_face != null:
+		var f_num: int = maxi(int(_base_face_id.get_slice("_", 2)), 1)
+		layer_head_face.modulate = Color.WHITE.lerp(Color(1.0, 0.96, 0.92), float((f_num - 1) % 5) * 0.08)
+	if layer_hair != null:
+		var h_num: int = maxi(int(_base_hair_id.get_slice("_", 2)), 1)
+		var palette: Array[Color] = [
+			Color.WHITE,
+			Color("#e5e7eb"),
+			Color("#fef3c7"),
+			Color("#d6ccc2"),
+			Color("#fed7aa"),
+			Color("#cbd5e1"),
+		]
+		layer_hair.modulate = palette[(h_num - 1) % palette.size()]
+
+
+func get_base_face_id() -> String:
+	return _base_face_id
+
+
+func get_base_hair_id() -> String:
+	return _base_hair_id
+
