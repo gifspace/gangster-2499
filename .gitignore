@@ -19,3 +19,6 @@ mono_crash.*.json
 build/
 Microsoft/
 
+# Raw uncropped sprite sheets (Phase 2 art pipeline)
+tools/raw/
+
