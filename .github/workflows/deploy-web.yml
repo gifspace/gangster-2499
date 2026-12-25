@@ -11,8 +11,6 @@ jobs:
     env:
       CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
-      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,24 +44,10 @@ jobs:
         if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
         run: python3 tools/prepare_cf_pages.py build/web build/cf-pages --force-gz
 
-      - name: Ensure Cloudflare Pages Project Exists
-        if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
-        continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages project create gangster-2499 --production-branch=main
-
-      - name: Deploy to Cloudflare Pages (Primary — set CF secrets to enable)
+      - name: Deploy to Cloudflare Pages
         if: env.CF_API_TOKEN != '' && env.CF_ACCOUNT_ID != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy build/cf-pages --project-name=gangster-2499
-
-      - name: Deploy to Netlify (Fallback while Cloudflare secrets are unset)
-        if: (env.CF_API_TOKEN == '' || env.CF_ACCOUNT_ID == '') && env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != ''
-        run: npx --yes netlify-cli deploy --prod --dir=build/web --message="Deploy ${{ github.sha }}"
-
