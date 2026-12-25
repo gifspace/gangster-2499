@@ -1048,12 +1048,14 @@ func _spawn_wave(wave_num: int) -> void:
 	var stage_num: int = SaveManager.get_current_stage()
 	var stage_scale: float = 1.0 + float(stage_num - 1) * 0.45
 	_enemy_stun_sec = 0.0
-	_wave9_defeated = false
+	var keep_wave9_actions: bool = (_current_wave == 10 and _wave9_defeated)
+	if not keep_wave9_actions:
+		_wave9_defeated = false
 	_btn_reroll_rival.visible = false
-	_btn_steal_rival.visible = false
-	_btn_bid_rival.visible = false
-	_btn_wave9_share_fb.visible = false
-	_btn_wave9_share_tg.visible = false
+	_btn_steal_rival.visible = keep_wave9_actions
+	_btn_bid_rival.visible = keep_wave9_actions
+	_btn_wave9_share_fb.visible = keep_wave9_actions
+	_btn_wave9_share_tg.visible = keep_wave9_actions
 	_btn_retry_boss.visible = _boss_farm_mode
 
 	if _current_wave <= 8:

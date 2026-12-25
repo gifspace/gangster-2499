@@ -971,7 +971,7 @@ func _on_salvage_item_pressed(item_uid: String) -> void:
 	var res: Dictionary = SaveManager.salvage_item(item_uid)
 	if bool(res.get("ok", false)):
 		var cash_gain: int = int(res.get("cash_gained", 0))
-		var shard_r: String = str(res.get("shard_rarity", ""))
+		var shard_r: String = str(res.get("shard_type", res.get("shard_rarity", "")))
 		var shard_amt: int = int(res.get("shard_amount", 0))
 		if cash_gain > 0:
 			shards_feedback_label.text = "ย่อยสำเร็จ! ได้รับ +%d Cash" % cash_gain
@@ -986,15 +986,15 @@ func _on_salvage_item_pressed(item_uid: String) -> void:
 
 func _on_salvage_all_dupes_pressed() -> void:
 	var res: Dictionary = SaveManager.salvage_all_duplicates()
-	var count: int = int(res.get("count", 0))
+	var count: int = int(res.get("salvaged_count", 0))
 	if count <= 0:
 		shards_feedback_label.text = "ไม่มีไอเทมซ้ำในคลังให้ย่อย"
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_MUTED)
 		return
-	var sg: Dictionary = res.get("shards_gained", {})
+	var sg: Dictionary = res.get("total_shards", {})
 	shards_feedback_label.text = "ย่อยซ้ำ %d ชิ้น! +%d Cash | +S:%d +L:%d +M:%d" % [
 		count,
-		int(res.get("cash_gained", 0)),
+		int(res.get("total_cash", 0)),
 		int(sg.get("S", 0)),
 		int(sg.get("LEGEND", 0)),
 		int(sg.get("MYTHIC", 0)),

@@ -367,11 +367,14 @@ func complete_onboarding(gender: String, player_name: String, province: String, 
 			var pool: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts(slot_id, clean_gender)
 			if not pool.is_empty():
 				part_cfg = pool[0]
+		var rolled_rarity: String = str(part_cfg.get("rarity", "C")).strip_edges().to_upper()
+		if rolled_rarity.is_empty():
+			rolled_rarity = "C"
 		body_parts_dict[slot_id] = {
 			"id": str(part_cfg.get("id", "%s_c_01" % slot_id)),
 			"name": str(part_cfg.get("name", "")),
 			"style": str(part_cfg.get("style", "")),
-			"rarity": "C",
+			"rarity": rolled_rarity,
 			"bonus_pct": float(part_cfg.get("bonus_pct", 3.0)),
 			"locked": false,
 		}
@@ -3688,6 +3691,8 @@ func claim_idle_offline_reward(mode: String = "normal") -> Dictionary:
 		var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
 		if tg_bridge != null and tg_bridge.has_method("share_game_link"):
 			tg_bridge.call("share_game_link", "ตื่นมาซอย 2499 รับทรัพย์ตอนหลับ x2!")
+		doubled = true
+	elif mode == "double_share_fb" or mode == "double_share_tg":
 		doubled = true
 
 	var mult: int = 2 if doubled else 1

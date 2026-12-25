@@ -66,11 +66,11 @@ func _run_tests() -> void:
 		errors.append("Activity sell_herbs failed: %s" % str(act_res))
 	var st_ref: Dictionary = save_mgr.get("state") as Dictionary
 	var act_stats: Dictionary = st_ref.get("user_activity_stats", {}) as Dictionary
-	act_stats["treat_soi_count"] = 7
+	act_stats["gamble_loss"] = 15
 	st_ref["user_activity_stats"] = act_stats
 	var eligible_secrets: Array = save_mgr.call("get_eligible_secret_occupations") as Array
 	if eligible_secrets.is_empty():
-		errors.append("Secret occupation unlock failed when treat_soi_count == 7")
+		errors.append("Secret occupation unlock failed when gamble_loss == 15")
 	print("[PASS] 4. Activity & Secret Occupation unlock verified (%d eligible)" % eligible_secrets.size())
 
 	# 5. Open ShopModal & test ALL payment channels + receipt verification
