@@ -93,6 +93,7 @@ func _ready() -> void:
 	_setup_forge_slot_options()
 	_build_stat_grid()
 	_connect_signals()
+	_setup_patch_b_cash_sinks_and_codex()
 	refresh_all()
 
 
@@ -1016,3 +1017,223 @@ func _on_forge_shard_pressed(target_rarity: String) -> void:
 	else:
 		shards_feedback_label.text = str(res.get("reason", "หลอมไม่สำเร็จ"))
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+
+
+# --- Patch B: Cash Sinks & Codex Panel ---
+
+var _codex_panel: Control = null
+var _patch_b_box: VBoxContainer = null
+var _patch_b_feedback: Label = null
+
+
+func _setup_patch_b_cash_sinks_and_codex() -> void:
+	var codex_scene: PackedScene = load("res://scenes/avatar/codex_panel.tscn") as PackedScene
+	if codex_scene != null:
+		_codex_panel = codex_scene.instantiate() as Control
+		add_child(_codex_panel)
+
+	var parent_vbox: Node = equipment_card.get_parent()
+	if parent_vbox == null:
+		return
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+	parent_vbox.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 12)
+	card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	margin.add_child(vbox)
+
+	var header := Label.new()
+	header.text = "💸 เผาเงินเกม (Cash Sinks) & สมุดสะสม Codex"
+	header.add_theme_font_size_override("font_size", 15)
+	header.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vbox.add_child(header)
+
+	var btn_codex := Button.new()
+	btn_codex.text = "📖 เปิดสมุดสะสม 2499 (Codex — โบนัสถาวรทั้งไอดี)"
+	btn_codex.custom_minimum_size = Vector2(0, 38)
+	_style_button(btn_codex, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_codex.pressed.connect(func() -> void:
+		if _codex_panel != null and _codex_panel.has_method("open_panel"):
+			_codex_panel.call("open_panel")
+	)
+	vbox.add_child(btn_codex)
+
+	_patch_b_box = VBoxContainer.new()
+	_patch_b_box.add_theme_constant_override("separation", 6)
+	vbox.add_child(_patch_b_box)
+
+	_patch_b_feedback = Label.new()
+	_patch_b_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_patch_b_feedback.add_theme_font_size_override("font_size", 12)
+	_patch_b_feedback.add_theme_color_override("font_color", COLOR_OK)
+	vbox.add_child(_patch_b_feedback)
+
+	EventBus.cash_sinks_updated.connect(_refresh_patch_b_cash_sinks)
+	_refresh_patch_b_cash_sinks()
+
+
+func _refresh_patch_b_cash_sinks() -> void:
+	if _patch_b_box == null:
+		return
+	for ch in _patch_b_box.get_children():
+		ch.queue_free()
+
+	# 1. Stat training (6 base stats)
+	var t_lbl := Label.new()
+	t_lbl.text = "🏋️ ฝึก Stat พื้นฐาน 6 ค่า (ราคา x1.4/เลเวล)"
+	t_lbl.add_theme_font_size_override("font_size", 13)
+	t_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	_patch_b_box.add_child(t_lbl)
+
+	var t_grid := GridContainer.new()
+	t_grid.columns = 2
+	t_grid.add_theme_constant_override("h_separation", 6)
+	t_grid.add_theme_constant_override("v_separation", 6)
+	_patch_b_box.add_child(t_grid)
+	for skey in STAT_KEYS:
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lv: int = SaveManager.get_stat_training_level(skey)
+		var cost: int = SaveManager.get_stat_training_cost(skey)
+		btn.text = "%s Lv.%d (%d$)" % [skey, lv, cost]
+		_style_button(btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+		btn.pressed.connect(func() -> void:
+			var res: Dictionary = SaveManager.train_base_stat(skey)
+			if bool(res.get("ok", false)):
+				_patch_b_feedback.text = "อัป %s เป็น Lv.%d (-%d Cash)" % [skey, int(res.get("new_level", 0)), int(res.get("cost_paid", 0))]
+			else:
+				_patch_b_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %d)" % [skey, int(res.get("cost", cost))]
+			_refresh_patch_b_cash_sinks()
+		)
+		t_grid.add_child(btn)
+
+	# 2. Corner shop buffs (4 buffs)
+	var s_lbl := Label.new()
+	s_lbl.text = "🥤 ร้านโชห่วยปากซอย (ซื้อบัฟด้วย Cash)"
+	s_lbl.add_theme_font_size_override("font_size", 13)
+	s_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	_patch_b_box.add_child(s_lbl)
+
+	var s_grid := GridContainer.new()
+	s_grid.columns = 2
+	s_grid.add_theme_constant_override("h_separation", 6)
+	s_grid.add_theme_constant_override("v_separation", 6)
+	_patch_b_box.add_child(s_grid)
+	for bcfg in ConfigManager.get_corner_shop_buffs():
+		var bid: String = str(bcfg.get("id", ""))
+		var bname: String = str(bcfg.get("name", bid))
+		var bcost: int = int(bcfg.get("cash_cost", 0))
+		var rem: int = int(ceil(SaveManager.get_corner_shop_buff_remaining(bid)))
+		var btn := Button.new()
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.text = "%s (%d$)%s" % [bname, bcost, (" • %ds" % rem) if rem > 0 else ""]
+		_style_button(btn, Color("#0f766e") if rem > 0 else COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+		btn.pressed.connect(func() -> void:
+			var res: Dictionary = SaveManager.buy_corner_shop_buff(bid)
+			if bool(res.get("ok", false)):
+				_patch_b_feedback.text = "ซื้อ %s สำเร็จ! (-%d Cash)" % [bname, bcost]
+			else:
+				_patch_b_feedback.text = "Cash ไม่พอซื้อ %s (%d$)" % [bname, bcost]
+			_refresh_patch_b_cash_sinks()
+		)
+		s_grid.add_child(btn)
+
+	# 3. Safe Deposit (5% fee)
+	var fee_pct: int = int(round(ConfigManager.get_safe_deposit_fee_pct() * 100.0))
+	var safe_lbl := Label.new()
+	safe_lbl.text = "🔐 ตู้เซฟกันล้วง (ค่าธรรมเนียม %d%%): เก็บอยู่ %d Cash" % [fee_pct, SaveManager.get_safe_cash()]
+	safe_lbl.add_theme_font_size_override("font_size", 13)
+	safe_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	_patch_b_box.add_child(safe_lbl)
+
+	var safe_row := HBoxContainer.new()
+	safe_row.add_theme_constant_override("separation", 6)
+	_patch_b_box.add_child(safe_row)
+	var btn_dep := Button.new()
+	btn_dep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dep.text = "ฝาก 1,000$ (หัก %d%%)" % fee_pct
+	_style_button(btn_dep, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_dep.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.deposit_to_safe(1000)
+		_patch_b_feedback.text = ("ฝากสำเร็จ +%d$ (ค่าธรรมเนียม %d$)" % [int(res.get("net_deposited", 0)), int(res.get("fee", 0))]) if bool(res.get("ok", false)) else "Cash ไม่พอฝาก 1,000$"
+		_refresh_patch_b_cash_sinks()
+	)
+	safe_row.add_child(btn_dep)
+	var btn_wd := Button.new()
+	btn_wd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_wd.text = "ถอน 1,000$"
+	_style_button(btn_wd, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	btn_wd.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.withdraw_from_safe(1000)
+		_patch_b_feedback.text = "ถอนจากตู้เซฟ 1,000$ เรียบร้อย" if bool(res.get("ok", false)) else "เงินในตู้เซฟไม่พอ"
+		_refresh_patch_b_cash_sinks()
+	)
+	safe_row.add_child(btn_wd)
+
+	# 4. Turf Businesses (5 businesses)
+	var biz_hdr := HBoxContainer.new()
+	_patch_b_box.add_child(biz_hdr)
+	var biz_lbl := Label.new()
+	biz_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	biz_lbl.text = "🏪 กิจการในซอย (5 กิจการ)"
+	biz_lbl.add_theme_font_size_override("font_size", 13)
+	biz_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	biz_hdr.add_child(biz_lbl)
+	var btn_collect_biz := Button.new()
+	btn_collect_biz.text = "เก็บรายได้"
+	_style_button(btn_collect_biz, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
+	btn_collect_biz.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.collect_turf_businesses(60.0)
+		_patch_b_feedback.text = "เก็บรายได้กิจการ +%d Cash" % int(res.get("total_cash", 0))
+		_refresh_patch_b_cash_sinks()
+	)
+	biz_hdr.add_child(btn_collect_biz)
+
+	for biz in ConfigManager.get_turf_businesses():
+		var bid: String = str(biz.get("id", ""))
+		var bstate: Dictionary = SaveManager.get_turf_business_state(bid)
+		var lv: int = int(bstate.get("level", 0))
+		var damaged: bool = bool(bstate.get("damaged", false))
+		var up_cost: int = SaveManager.get_turf_business_upgrade_cost(bid)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 4)
+		_patch_b_box.add_child(row)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_color_override("font_color", COLOR_WARN if damaged else COLOR_DARK)
+		lbl.text = "%s Lv.%d (%d$/นาที)%s" % [str(biz.get("name", bid)), lv, int(biz.get("cash_per_min", 0)) * maxi(lv, 1), " [โดนป่วน!]" if damaged else ""]
+		row.add_child(lbl)
+
+		if damaged:
+			var btn_rep := Button.new()
+			btn_rep.text = "ซ่อม (%d$)" % SaveManager.get_turf_business_repair_cost(bid)
+			_style_button(btn_rep, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
+			btn_rep.pressed.connect(func() -> void:
+				var res: Dictionary = SaveManager.repair_turf_business(bid)
+				_patch_b_feedback.text = "ซ่อมร้านเรียบร้อย!" if bool(res.get("ok", false)) else "Cash ไม่พอซ่อมร้าน"
+				_refresh_patch_b_cash_sinks()
+			)
+			row.add_child(btn_rep)
+
+		var btn_up := Button.new()
+		btn_up.text = "อัป (%d$)" % up_cost
+		_style_button(btn_up, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+		btn_up.pressed.connect(func() -> void:
+			var res: Dictionary = SaveManager.upgrade_turf_business(bid)
+			if bool(res.get("ok", false)):
+				_patch_b_feedback.text = "อัป %s เป็น Lv.%d!" % [str(biz.get("name", bid)), int(res.get("new_level", 0))]
+			else:
+				_patch_b_feedback.text = "Cash ไม่พออัป (%d$)" % up_cost
+			_refresh_patch_b_cash_sinks()
+		)
+		row.add_child(btn_up)
+

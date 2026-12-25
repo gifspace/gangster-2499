@@ -83,6 +83,7 @@ var _revenge_countdown_labels: Array[Dictionary] = []
 func _ready() -> void:
 	_apply_theme()
 	_connect_signals()
+	_setup_patch_b_chat_actions()
 	_select_sub_tab("chat")
 	refresh_all()
 
@@ -835,3 +836,64 @@ func _on_profile_bid_pressed() -> void:
 
 func _on_close_profile_pressed() -> void:
 	profile_overlay.visible = false
+
+
+# --- Patch B: Daily Chat Check-in, Report, Help Repair & Share Reward ---
+
+func _setup_patch_b_chat_actions() -> void:
+	if chat_panel == null:
+		return
+	var row := GridContainer.new()
+	row.columns = 2
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 4)
+	chat_panel.add_child(row)
+	var input_idx: int = chat_input_bar.get_index()
+	chat_panel.move_child(row, input_idx)
+
+	var btn_checkin := Button.new()
+	btn_checkin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_checkin.text = "💬 เช็กชื่อแชต (+10% EXP 1 ชม.)"
+	_style_button(btn_checkin, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
+	btn_checkin.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.claim_daily_chat_checkin()
+		if bool(res.get("ok", false)):
+			_show_toast("เช็กชื่อแชตสำเร็จ! EXP +10% นาน 1 ชม.")
+		else:
+			_show_toast("วันนี้เช็กชื่อแชตไปแล้วครับ")
+	)
+	row.add_child(btn_checkin)
+
+	var btn_report := Button.new()
+	btn_report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_report.text = "📣 [ฟ้องแชตซอย]"
+	_style_button(btn_report, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
+	btn_report.pressed.connect(func() -> void:
+		SaveManager.report_to_soi_chat("มือดีท้ายซอย", "มาป่วนร้านและล้วงกระเป๋า!")
+		_show_toast("โพสต์ [ฟ้องแชตซอย] ลงแชตกลางแล้ว!")
+	)
+	row.add_child(btn_report)
+
+	var btn_help := Button.new()
+	btn_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_help.text = "🛠️ [ช่วยซ่อมร้าน]"
+	_style_button(btn_help, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	btn_help.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.help_repair_friend_shop("เพื่อนซอย 1")
+		_show_toast("ช่วยซ่อมร้านสำเร็จ! +%d Cash" % int(res.get("reward_cash", 0)))
+	)
+	row.add_child(btn_help)
+
+	var btn_share := Button.new()
+	btn_share.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_share.text = "📤 แชร์ Telegram (+20 Gems +1 โอเลี้ยง)"
+	_style_button(btn_share, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
+	btn_share.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.claim_daily_share_reward()
+		if bool(res.get("ok", false)):
+			_show_toast("แชร์สำเร็จ! +%d Gems + %d โอเลี้ยง" % [int(res.get("gems", 0)), int(res.get("oliang_refill", 0))])
+		else:
+			_show_toast("วันนี้รับรางวัลแชร์ไปแล้วครับ")
+	)
+	row.add_child(btn_share)
+

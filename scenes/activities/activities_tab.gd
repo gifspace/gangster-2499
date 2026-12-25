@@ -58,6 +58,7 @@ func _ready() -> void:
 	active_wave = SaveManager.get_active_activity_wave()
 	_apply_theme()
 	_connect_signals()
+	_setup_patch_b_daily_quests()
 	refresh_all()
 
 
@@ -344,3 +345,32 @@ func _on_currency_changed(_cash: int, _gems: int) -> void:
 
 func _on_occupation_changed(_occ_data: Dictionary, _is_secret: bool) -> void:
 	_refresh_occupation_card()
+
+
+# --- Patch B: Daily Quests (7 quests = 100 pts) & 30-Day Battle Pass ---
+
+var _daily_quests_panel: Control = null
+
+
+func _setup_patch_b_daily_quests() -> void:
+	var dq_scene: PackedScene = load("res://scenes/activities/daily_quests_panel.tscn") as PackedScene
+	if dq_scene != null:
+		_daily_quests_panel = dq_scene.instantiate() as Control
+		add_child(_daily_quests_panel)
+
+	var parent_vbox: Node = free_envelope_card.get_parent()
+	if parent_vbox == null:
+		return
+
+	var btn_dq := Button.new()
+	btn_dq.name = "BtnDailyQuests"
+	btn_dq.custom_minimum_size = Vector2(0, 42)
+	btn_dq.text = "📋 ภารกิจรายวัน (7 ข้อ / 100 แต้ม) & สมุดบารมี 30 วัน"
+	_style_button(btn_dq, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_dq.pressed.connect(func() -> void:
+		if _daily_quests_panel != null and _daily_quests_panel.has_method("open_panel"):
+			_daily_quests_panel.call("open_panel")
+	)
+	parent_vbox.add_child(btn_dq)
+	parent_vbox.move_child(btn_dq, 0)
+

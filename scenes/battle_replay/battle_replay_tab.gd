@@ -143,6 +143,7 @@ func _ready() -> void:
 	_build_street_backdrop()
 	_build_reaction_buttons()
 	_connect_signals()
+	_setup_patch_b_arena_and_war()
 	refresh_all()
 
 
@@ -1346,3 +1347,151 @@ func _on_stats_recalculated(_stats: Dictionary) -> void:
 		_refresh_prep_header()
 		_refresh_soi_rank_list()
 		_refresh_rival_sois_list()
+
+
+# --- Patch B: Boxing Arena, Territory War, Rally War & Soi Boss 20:00 TH ---
+
+var _arena_panel: Control = null
+var _patch_b_war_box: VBoxContainer = null
+var _patch_b_war_feedback: Label = null
+
+
+func _setup_patch_b_arena_and_war() -> void:
+	var arena_scene: PackedScene = load("res://scenes/arena/boxing_arena_panel.tscn") as PackedScene
+	if arena_scene != null:
+		_arena_panel = arena_scene.instantiate() as Control
+		add_child(_arena_panel)
+
+	var parent_vbox: Node = rival_sois_card.get_parent()
+	if parent_vbox == null:
+		return
+
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+	parent_vbox.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 12)
+	card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	margin.add_child(vbox)
+
+	var hdr := Label.new()
+	hdr.text = "🥊 เวทีมวยสนาม • ศึกชิงดินแดน • บอสซอย 20:00 น."
+	hdr.add_theme_font_size_override("font_size", 14)
+	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vbox.add_child(hdr)
+
+	var btn_arena := Button.new()
+	btn_arena.text = "🥊 เปิดเวทีมวยสนาม (PvE Tower 1–100+ / PvP 5 ตั๋ว)"
+	btn_arena.custom_minimum_size = Vector2(0, 38)
+	_style_button(btn_arena, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	btn_arena.pressed.connect(func() -> void:
+		if _arena_panel != null and _arena_panel.has_method("open_panel"):
+			_arena_panel.call("open_panel")
+	)
+	vbox.add_child(btn_arena)
+
+	_patch_b_war_box = VBoxContainer.new()
+	_patch_b_war_box.add_theme_constant_override("separation", 6)
+	vbox.add_child(_patch_b_war_box)
+
+	_patch_b_war_feedback = Label.new()
+	_patch_b_war_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_patch_b_war_feedback.add_theme_font_size_override("font_size", 12)
+	_patch_b_war_feedback.add_theme_color_override("font_color", COLOR_OK)
+	vbox.add_child(_patch_b_war_feedback)
+
+	EventBus.territory_war_updated.connect(_refresh_patch_b_war)
+	EventBus.boss_raid_updated.connect(func(_s: Dictionary) -> void: _refresh_patch_b_war())
+	_refresh_patch_b_war()
+
+
+func _refresh_patch_b_war() -> void:
+	if _patch_b_war_box == null:
+		return
+	for ch in _patch_b_war_box.get_children():
+		ch.queue_free()
+
+	var tw: Dictionary = SaveManager.get_territory_war_status()
+	var raid: Dictionary = SaveManager.get_soi_boss_raid_status()
+
+	# Tournament Cheer
+	var btn_cheer := Button.new()
+	btn_cheer.text = "🏆 ทัวร์นาเมนต์หัวโจก: ลงขันเชียร์ 500$ (รวม %d$)" % int(tw.get("tournament_bet_cash", 0))
+	_style_button(btn_cheer, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	btn_cheer.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.cheer_soi_tournament("rank_1", 500)
+		_patch_b_war_feedback.text = "ลงขันเชียร์สำเร็จ! รวม %d$" % int(res.get("total_bet", 0)) if bool(res.get("ok", false)) else "Cash ไม่พอลงขัน 500$"
+		_refresh_patch_b_war()
+	)
+	_patch_b_war_box.add_child(btn_cheer)
+
+	# Rally War + Warehouse Loot
+	var rally_row := HBoxContainer.new()
+	rally_row.add_theme_constant_override("separation", 6)
+	_patch_b_war_box.add_child(rally_row)
+	var btn_rally := Button.new()
+	btn_rally.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_rally.text = "📣 Rally War 30น. (%d/5)" % int(tw.get("rally_participants", 0))
+	_style_button(btn_rally, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_rally.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.start_or_join_rally_war()
+		_patch_b_war_feedback.text = "เป่านกหวีดรวมพล %d/%d คน!" % [int(res.get("participants", 0)), int(res.get("min_participants", 5))]
+		_refresh_patch_b_war()
+	)
+	rally_row.add_child(btn_rally)
+
+	var charges: int = int(tw.get("warehouse_loot_charges", 0))
+	var btn_loot := Button.new()
+	btn_loot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_loot.text = "🏴‍☠️ ปล้นโกดัง (%d)" % charges
+	btn_loot.disabled = charges <= 0
+	_style_button(btn_loot, COLOR_DARK if charges > 0 else COLOR_MUTED, COLOR_GOLD, COLOR_CREAM)
+	btn_loot.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.raid_losing_warehouse()
+		if bool(res.get("ok", false)):
+			var drop: Dictionary = res.get("dropped_item", {})
+			_patch_b_war_feedback.text = "ปล้นโกดังได้ +%d$%s (ไม่เสีย Stamina)" % [int(res.get("reward_cash", 0)), (" + ดรอป %s!" % str(drop.get("name", ""))) if not drop.is_empty() else ""]
+		_refresh_patch_b_war()
+	)
+	rally_row.add_child(btn_loot)
+
+	# 3 Province Landmarks
+	var lm_row := HBoxContainer.new()
+	lm_row.add_theme_constant_override("separation", 4)
+	_patch_b_war_box.add_child(lm_row)
+	var lms: Dictionary = tw.get("landmarks", {})
+	for lm_name in ConfigManager.get_province_landmarks():
+		var owner: String = str(lms.get(lm_name, "-"))
+		var b := Button.new()
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.text = "🚩 %s\n(%s)" % [lm_name, owner]
+		_style_button(b, Color("#0f766e") if owner == str(SaveManager.state.get("soi_id", "ซอย 1")) else COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+		b.pressed.connect(func() -> void:
+			var res: Dictionary = SaveManager.attack_province_landmark(lm_name)
+			_patch_b_war_feedback.text = "ยึด '%s' สำเร็จ! +%d Cash" % [lm_name, int(res.get("reward_cash", 0))]
+			_refresh_patch_b_war()
+		)
+		lm_row.add_child(b)
+
+	# Boss Raid 20:00 TH
+	var btn_boss := Button.new()
+	btn_boss.text = "👑 บอสซอย %s น. (HP %d/%d) — รุมตีรับ Legend Shard" % [
+		str(raid.get("raid_time_th", "20:00")),
+		int(raid.get("hp", 0)),
+		int(raid.get("max_hp", 50000)),
+	]
+	btn_boss.disabled = bool(raid.get("defeated", false))
+	_style_button(btn_boss, Color("#7e22ce") if not btn_boss.disabled else COLOR_MUTED, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	btn_boss.pressed.connect(func() -> void:
+		var res: Dictionary = SaveManager.attack_soi_boss_raid(true)
+		if bool(res.get("ok", false)):
+			_patch_b_war_feedback.text = "ตีบอส -%d HP! รับ +%d Legend Shard" % [int(res.get("damage", 0)), int(res.get("legend_shards_gained", 0))]
+		_refresh_patch_b_war()
+	)
+	_patch_b_war_box.add_child(btn_boss)
+

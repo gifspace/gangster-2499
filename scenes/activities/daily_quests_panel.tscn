@@ -1,0 +1,116 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/activities/daily_quests_panel.gd" id="1_dq"]
+
+[node name="DailyQuestsPanel" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_dq")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.65)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(490, 560)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="VBox" type="VBoxContainer" parent="Center/ModalCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 19
+text = "📋 ภารกิจรายวัน (100 แต้ม) & สมุดบารมี"
+horizontal_alignment = 1
+
+[node name="PointsLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "แต้มภารกิจรายวัน: 0 / 100 แต้ม"
+horizontal_alignment = 1
+
+[node name="PointsBar" type="ProgressBar" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 16)
+layout_mode = 2
+max_value = 100.0
+show_percentage = false
+
+[node name="ChestsRow" type="HBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HSep1" type="HSeparator" parent="Center/ModalCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="Scroll" type="ScrollContainer" parent="Center/ModalCard/Margin/VBox"]
+custom_minimum_size = Vector2(0, 190)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="QuestsList" type="VBoxContainer" parent="Center/ModalCard/Margin/VBox/Scroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="HSep2" type="HSeparator" parent="Center/ModalCard/Margin/VBox"]
+layout_mode = 2
+
+[node name="PassStatusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "สมุดบารมี 30 วัน (Battle Pass)"
+autowrap_mode = 3
+
+[node name="PassButtonsRow" type="HBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FeedbackLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 12
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnClose" type="Button" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+theme_override_font_size = 14
+text = "ปิดหน้าภารกิจ"

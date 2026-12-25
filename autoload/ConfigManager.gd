@@ -1027,3 +1027,122 @@ func get_shop_item_by_id(item_id: String) -> Dictionary:
 	return {}
 
 
+# --- Patch B: Cash Sinks, Safe, Arena, Social & Endgame, Daily Quests ---
+
+func get_safe_deposit_fee_pct() -> float:
+	return clampf(float(get_constant("safe_deposit_fee_pct", 0.05)), 0.0, 0.5)
+
+
+func get_arena_daily_tickets() -> int:
+	var stamina_cfg: Dictionary = get_stamina_config()
+	return maxi(int(stamina_cfg.get("arena_daily_tickets", 5)), 1)
+
+
+func get_cash_sinks_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("cash_sinks", {})
+	if cfg_var is Dictionary:
+		return (cfg_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_stat_training_config() -> Dictionary:
+	var cs: Dictionary = get_cash_sinks_config()
+	var st: Variant = cs.get("stat_training", {})
+	if st is Dictionary and not (st as Dictionary).is_empty():
+		return (st as Dictionary).duplicate(true)
+	return {"base_cost": 100, "cost_multiplier": 1.4, "stat_gain_per_level": 1}
+
+
+func get_corner_shop_buffs() -> Array[Dictionary]:
+	var cs: Dictionary = get_cash_sinks_config()
+	var raw_arr: Variant = cs.get("corner_shop_buffs", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_corner_shop_buff_data(buff_id: String) -> Dictionary:
+	for entry in get_corner_shop_buffs():
+		if str(entry.get("id", "")) == buff_id:
+			return entry
+	return {}
+
+
+func get_turf_businesses() -> Array[Dictionary]:
+	var cs: Dictionary = get_cash_sinks_config()
+	var raw_arr: Variant = cs.get("turf_businesses", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_turf_business_data(biz_id: String) -> Dictionary:
+	for entry in get_turf_businesses():
+		if str(entry.get("id", "")) == biz_id:
+			return entry
+	return {}
+
+
+func get_social_and_endgame_config() -> Dictionary:
+	var cfg_var: Variant = _config.get("social_and_endgame", {})
+	if cfg_var is Dictionary:
+		return (cfg_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_province_landmarks() -> Array[String]:
+	var se: Dictionary = get_social_and_endgame_config()
+	var raw_arr: Variant = se.get("province_landmarks", ["ตลาดกลาง", "สถานีรถไฟ", "ท่าเรือ"])
+	var result: Array[String] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			var name_str: String = str(entry).strip_edges()
+			if not name_str.is_empty():
+				result.append(name_str)
+	if result.is_empty():
+		return ["ตลาดกลาง", "สถานีรถไฟ", "ท่าเรือ"]
+	return result
+
+
+func get_daily_chat_reward_config() -> Dictionary:
+	var se: Dictionary = get_social_and_endgame_config()
+	var cfg_var: Variant = se.get("daily_chat_reward", {})
+	if cfg_var is Dictionary and not (cfg_var as Dictionary).is_empty():
+		return (cfg_var as Dictionary).duplicate(true)
+	return {"exp_buff_pct": 0.1, "duration_sec": 3600}
+
+
+func get_daily_share_reward_config() -> Dictionary:
+	var se: Dictionary = get_social_and_endgame_config()
+	var cfg_var: Variant = se.get("daily_share_reward", {})
+	if cfg_var is Dictionary and not (cfg_var as Dictionary).is_empty():
+		return (cfg_var as Dictionary).duplicate(true)
+	return {"oliang_refill": 1, "gems": 20, "limit_per_day": 1}
+
+
+func get_daily_quests_config() -> Array[Dictionary]:
+	var se: Dictionary = get_social_and_endgame_config()
+	var raw_arr: Variant = se.get("daily_quests", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_daily_quest_chests_config() -> Array[Dictionary]:
+	var se: Dictionary = get_social_and_endgame_config()
+	var raw_arr: Variant = se.get("daily_quest_chests", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
