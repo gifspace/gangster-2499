@@ -353,7 +353,7 @@ func _refresh_prep_header() -> void:
 	if bool(hot_info.get("active", false)):
 		var ev: Dictionary = hot_info.get("event", {})
 		if bool(ev.get("no_loss_penalty", false)):
-			hot_note = "\n🔥 [Hot-Time: %s] แพ้ไม่เสียค่าปรับ!" % str(ev.get("name", ""))
+			hot_note = "\n [Hot-Time: %s] แพ้ไม่เสียค่าปรับ!"% str(ev.get("name", ""))
 
 	status_label.text = "ซอยของคุณ: %s (%s) • อันดับในซอย #%d\nพลังรบเดี่ยว: %d (คอมโบ %d ชุด) | สถิติ: ชนะ %d / แพ้ %d\nแต้มยกพวกตี (Brawl Stamina): %d / %d%s" % [
 		soi_name,
@@ -369,16 +369,16 @@ func _refresh_prep_header() -> void:
 	]
 
 	var rival: Dictionary = RIVAL_SOIS[clampi(_selected_rival_idx, 0, RIVAL_SOIS.size() - 1)]
-	btn_start_brawl.text = "⚔️ ยกพวกตี %s! (ใช้ 1 แต้มตี)" % str(rival["name"])
+	btn_start_brawl.text = "ยกพวกตี %s! (ใช้ 1 แต้มตี)"% str(rival["name"])
 	btn_start_brawl.disabled = brawl_cur <= 0
 	btn_challenge_boss.disabled = brawl_cur <= 0
 
 	var last_rep: Dictionary = SaveManager.get_last_battle_replay()
 	btn_watch_last_replay.disabled = last_rep.is_empty()
 	if last_rep.is_empty():
-		btn_watch_last_replay.text = "🎬 ดูรีเพลย์ล่าสุด (ยังไม่มี)"
+		btn_watch_last_replay.text = "ดูรีเพลย์ล่าสุด (ยังไม่มี)"
 	else:
-		btn_watch_last_replay.text = "🎬 ดูรีเพลย์ล่าสุด (%s)" % str(last_rep.get("rival_soi_name", ""))
+		btn_watch_last_replay.text = "ดูรีเพลย์ล่าสุด (%s)"% str(last_rep.get("rival_soi_name", ""))
 
 
 func _refresh_soi_rank_list() -> void:
@@ -417,7 +417,7 @@ func _refresh_soi_rank_list() -> void:
 	var me_lbl := Label.new()
 	me_lbl.add_theme_font_size_override("font_size", 12)
 	me_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
-	me_lbl.text = "👉 อันดับของคุณตอนนี้: #%d %s (พลัง %d) — ชนะศึกชิงหัวโจกเพื่อไต่อันดับ!" % [player_rank, player_name, player_pwr]
+	me_lbl.text = "อันดับของคุณตอนนี้: #%d %s (พลัง %d) — ชนะศึกชิงหัวโจกเพื่อไต่อันดับ!"% [player_rank, player_name, player_pwr]
 	me_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	soi_rank_list.add_child(me_lbl)
 
@@ -508,7 +508,7 @@ func resolve_auto_battle(target_info: Dictionary, mode: String = "soi_vs_soi") -
 	timeline.append({
 		"time": 0.2,
 		"type": "clash_charge",
-		"text": "🔥 ยกพวกประจันหน้า! %s ปะทะ %s กลางถนนซอย 2499!" % [
+		"text": "ยกพวกประจันหน้า! %s ปะทะ %s กลางถนนซอย 2499!"% [
 			str(SaveManager.state.get("soi_id", "ซอย 1")),
 			str(target_info.get("name", "ซอยคู่แข่ง")),
 		],
@@ -575,7 +575,7 @@ func resolve_auto_battle(target_info: Dictionary, mode: String = "soi_vs_soi") -
 				"freeze_sec": freeze_sec,
 				"damage": sp_dmg,
 				"quote": str(sp_info["quote"]),
-				"text": "⚡ ช็อตขิง! %s" % str(sp_info["quote"]),
+				"text": "ช็อตขิง! %s"% str(sp_info["quote"]),
 			})
 			continue
 
@@ -618,7 +618,7 @@ func resolve_auto_battle(target_info: Dictionary, mode: String = "soi_vs_soi") -
 				"type": "knockout",
 				"target_key": tgt_key,
 				"target_name": str(target["name"]),
-				"text": "💫 %s ร่วงลงกองกับพื้นซอย!" % str(target["name"]),
+				"text": "%s ร่วงลงกองกับพื้นซอย!"% str(target["name"]),
 			})
 
 	# Final finish event at total_dur
@@ -626,7 +626,7 @@ func resolve_auto_battle(target_info: Dictionary, mode: String = "soi_vs_soi") -
 		"time": total_dur,
 		"type": "finish",
 		"player_won": player_won,
-		"text": "🏆 %s ครองถนนซอย 2499!" % (
+		"text": "%s ครองถนนซอย 2499!"% (
 			str(SaveManager.state.get("soi_id", "ซอย 1")) if player_won else str(target_info.get("name", "ซอยคู่แข่ง"))
 		),
 	})
@@ -1084,7 +1084,7 @@ func _trigger_rare_spotlight(ev: Dictionary) -> void:
 	_flash_tween.tween_property(spotlight_overlay, "color:a", 0.85, 0.12)
 	_flash_tween.tween_property(spotlight_overlay, "color:a", 0.58, 0.35)
 
-	var rarity_banner: String = "✦ MYTHIC ตำนานลับ ✦" if is_mythic else ("★ ระดับ %s ★" % rarity)
+	var rarity_banner: String = "MYTHIC ตำนานลับ "if is_mythic else ("ระดับ %s "% rarity)
 	spotlight_rarity_label.text = rarity_banner
 	spotlight_item_label.text = "[%s] — %s" % [item_name, str(ev.get("attacker_name", ""))]
 	spotlight_quote_label.text = quote
@@ -1154,7 +1154,7 @@ func _refresh_team_hp_bars() -> void:
 func _spawn_damage_number(pos: Vector2, dmg: int, is_crit: bool, is_spotlight: bool) -> void:
 	var lbl := Label.new()
 	lbl.position = pos + Vector2(randf_range(-16.0, 16.0), 0.0)
-	lbl.text = "💥 -%d!" % dmg if is_spotlight else (("CRIT -%d!" % dmg) if is_crit else ("-%d" % dmg))
+	lbl.text = "-%d!"% dmg if is_spotlight else (("CRIT -%d!"% dmg) if is_crit else ("-%d"% dmg))
 	lbl.add_theme_font_size_override("font_size", 20 if is_spotlight else (16 if is_crit else 13))
 	lbl.add_theme_color_override("font_color", Color("#fde047") if is_spotlight else (Color("#fb923c") if is_crit else COLOR_CREAM))
 	effects_layer.add_child(lbl)
@@ -1198,7 +1198,7 @@ func _show_summary_card() -> void:
 	var sp_cnt: int = int(_active_replay.get("spotlight_count", 0))
 	var mvp: Dictionary = _active_replay.get("mvp_rival", {})
 
-	summary_title_label.text = "🏆 ชัยชนะ! ยึดศักดิ์ศรีซอย 2499!" if won else "💥 พ่ายแพ้ศึกยกพวกตี!"
+	summary_title_label.text = "ชัยชนะ! ยึดศักดิ์ศรีซอย 2499!"if won else "พ่ายแพ้ศึกยกพวกตี!"
 	summary_title_label.add_theme_color_override("font_color", COLOR_OK if won else COLOR_WARN)
 
 	var cash_line: String = "+%d Cash" % cash_delta if cash_delta >= 0 else "%d Cash" % cash_delta
@@ -1275,9 +1275,9 @@ func _on_reaction_pressed(reaction_text: String) -> void:
 				"tier": 3,
 				"bid_value": 12000,
 			}
-		reaction_toast_label.text = "💰 ส่งคำขอซื้อตัว [%s] ไปหน้าบิดดิ้งทันที!" % str(target_player.get("player_name", ""))
+		reaction_toast_label.text = "ส่งคำขอซื้อตัว [%s] ไปหน้าบิดดิ้งทันที!"% str(target_player.get("player_name", ""))
 		EventBus.post_auto_log(
-			"💰 %s กด [ขอซื้อตัวเลย!] เตรียมเปิดประมูลดึงตัว %s เข้าซอย!" % [
+			"%s กด [ขอซื้อตัวเลย!] เตรียมเปิดประมูลดึงตัว %s เข้าซอย!"% [
 				str(SaveManager.state.get("player_name", "ไอ้หนุ่มซอย 1")),
 				str(target_player.get("player_name", "")),
 			],
@@ -1286,9 +1286,9 @@ func _on_reaction_pressed(reaction_text: String) -> void:
 		EventBus.bidding_requested.emit(target_player)
 		return
 
-	reaction_toast_label.text = "📣 ส่งรีแอ็กชันสด: [%s]!" % reaction_text
+	reaction_toast_label.text = "ส่งรีแอ็กชันสด: [%s]!"% reaction_text
 	EventBus.post_auto_log(
-		"📣 %s ตะโกน [%s] กลางฉากยกพวกตี %s!" % [
+		"%s ตะโกน [%s] กลางฉากยกพวกตี %s!"% [
 			str(SaveManager.state.get("player_name", "ไอ้หนุ่มซอย 1")),
 			reaction_text,
 			str(_active_replay.get("rival_soi_name", "ซอยคู่แข่ง")),
@@ -1317,13 +1317,13 @@ func _on_share_telegram_pressed() -> void:
 			break
 	var mode_str: String = str(share_res.get("mode", "clipboard_fallback"))
 	if mode_str == "telegram_inline_share":
-		share_feedback_label.text = "✅ เปิดหน้าต่างแชร์การ์ดชัยชนะลงกลุ่ม Telegram แล้ว!"
+		share_feedback_label.text = "[OK] เปิดหน้าต่างแชร์การ์ดชัยชนะลงกลุ่ม Telegram แล้ว!"
 	else:
-		share_feedback_label.text = "✅ คัดลอกการ์ดชัยชนะ/อาวุธแรร์พร้อมแชร์ลง Telegram เรียบร้อย!"
+		share_feedback_label.text = "[OK] คัดลอกการ์ดชัยชนะ/อาวุธแรร์พร้อมแชร์ลง Telegram เรียบร้อย!"
 	var sm: Node = get_node_or_null("/root/ShareManager")
 	if sm != null:
 		sm.call("share_to_telegram", "ชนะศึกยกพวกตีในเกม 2499 อันธพาลครองเมือง!", "battle_replay")
-	EventBus.post_auto_log("📤 แชร์ผลศึกยกพวกตีและช็อตอาวุธแรร์ลง Telegram แล้ว!", "share")
+	EventBus.post_auto_log("แชร์ผลศึกยกพวกตีและช็อตอาวุธแรร์ลง Telegram แล้ว!", "share")
 
 
 func _on_bid_mvp_pressed() -> void:
@@ -1388,13 +1388,13 @@ func _setup_patch_b_arena_and_war() -> void:
 	margin.add_child(vbox)
 
 	var hdr := Label.new()
-	hdr.text = "🥊 เวทีมวยสนาม • ศึกชิงดินแดน • บอสซอย 20:00 น."
+	hdr.text = "เวทีมวยสนาม • ศึกชิงดินแดน • บอสซอย 20:00 น."
 	hdr.add_theme_font_size_override("font_size", 14)
 	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
 	vbox.add_child(hdr)
 
 	var btn_arena := Button.new()
-	btn_arena.text = "🥊 เปิดเวทีมวยสนาม (PvE Tower 1–100+ / PvP 5 ตั๋ว)"
+	btn_arena.text = "เปิดเวทีมวยสนาม (PvE Tower 1–100+ / PvP 5 ตั๋ว)"
 	btn_arena.custom_minimum_size = Vector2(0, 38)
 	_style_button(btn_arena, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	btn_arena.pressed.connect(func() -> void:
@@ -1429,7 +1429,7 @@ func _refresh_patch_b_war() -> void:
 
 	# Tournament Cheer
 	var btn_cheer := Button.new()
-	btn_cheer.text = "🏆 ทัวร์นาเมนต์หัวโจก: ลงขันเชียร์ 500$ (รวม %d$)" % int(tw.get("tournament_bet_cash", 0))
+	btn_cheer.text = "ทัวร์นาเมนต์หัวโจก: ลงขันเชียร์ 500$ (รวม %d$)"% int(tw.get("tournament_bet_cash", 0))
 	_style_button(btn_cheer, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	btn_cheer.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.cheer_soi_tournament("rank_1", 500)
@@ -1444,7 +1444,7 @@ func _refresh_patch_b_war() -> void:
 	_patch_b_war_box.add_child(rally_row)
 	var btn_rally := Button.new()
 	btn_rally.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_rally.text = "📣 Rally War 30น. (%d/5)" % int(tw.get("rally_participants", 0))
+	btn_rally.text = "Rally War 30น. (%d/5)"% int(tw.get("rally_participants", 0))
 	_style_button(btn_rally, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	btn_rally.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.start_or_join_rally_war()
@@ -1456,7 +1456,7 @@ func _refresh_patch_b_war() -> void:
 	var charges: int = int(tw.get("warehouse_loot_charges", 0))
 	var btn_loot := Button.new()
 	btn_loot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_loot.text = "🏴‍☠️ ปล้นโกดัง (%d)" % charges
+	btn_loot.text = "ปล้นโกดัง (%d)"% charges
 	btn_loot.disabled = charges <= 0
 	_style_button(btn_loot, COLOR_DARK if charges > 0 else COLOR_MUTED, COLOR_GOLD, COLOR_CREAM)
 	btn_loot.pressed.connect(func() -> void:
@@ -1477,7 +1477,7 @@ func _refresh_patch_b_war() -> void:
 		var owner: String = str(lms.get(lm_name, "-"))
 		var b := Button.new()
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.text = "🚩 %s\n(%s)" % [lm_name, owner]
+		b.text = "%s\n(%s)"% [lm_name, owner]
 		_style_button(b, Color("#0f766e") if owner == str(SaveManager.state.get("soi_id", "ซอย 1")) else COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 		b.pressed.connect(func() -> void:
 			var res: Dictionary = SaveManager.attack_province_landmark(lm_name)
@@ -1488,7 +1488,7 @@ func _refresh_patch_b_war() -> void:
 
 	# Boss Raid 20:00 TH
 	var btn_boss := Button.new()
-	btn_boss.text = "👑 บอสซอย %s น. (HP %d/%d) — รุมตีรับ Legend Shard" % [
+	btn_boss.text = "บอสซอย %s น. (HP %d/%d) — รุมตีรับ Legend Shard"% [
 		str(raid.get("raid_time_th", "20:00")),
 		int(raid.get("hp", 0)),
 		int(raid.get("max_hp", 50000)),

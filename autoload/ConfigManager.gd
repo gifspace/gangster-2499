@@ -20,6 +20,7 @@ var _config: Dictionary = {}
 var _tiers_by_id: Dictionary = {}
 var _body_slots_by_id: Dictionary = {}
 var _equipment_slots_by_id: Dictionary = {}
+var _equipment_catalog_by_id: Dictionary = {}
 var _occupations_by_id: Dictionary = {}
 var _secret_occupations_by_id: Dictionary = {}
 var _skills_by_id: Dictionary = {}
@@ -38,6 +39,7 @@ func load_config() -> bool:
 	_tiers_by_id.clear()
 	_body_slots_by_id.clear()
 	_equipment_slots_by_id.clear()
+	_equipment_catalog_by_id.clear()
 	_occupations_by_id.clear()
 	_secret_occupations_by_id.clear()
 	_skills_by_id.clear()
@@ -111,6 +113,13 @@ func _build_indexes() -> void:
 			var slot_id: String = str(slot_dict.get("id", ""))
 			if not slot_id.is_empty():
 				_equipment_slots_by_id[slot_id] = slot_dict
+	var equip_catalog: Array = equip_cfg.get("catalog", [])
+	for entry in equip_catalog:
+		if entry is Dictionary:
+			var item_dict: Dictionary = entry
+			var item_id: String = str(item_dict.get("id", ""))
+			if not item_id.is_empty():
+				_equipment_catalog_by_id[item_id] = item_dict
 
 	var occupations_list: Array = _config.get("occupations", [])
 	for entry in occupations_list:
@@ -426,13 +435,24 @@ func get_rarity_glow_color(rarity: String) -> Color:
 
 
 func get_equipment_sample_name(slot_id: String, rarity: String) -> String:
-	var slot_data: Dictionary = get_equipment_slot_data(slot_id)
+	var norm_cat: String = normalize_equipment_category(slot_id)
+	var rar_key: String = rarity.strip_edges().to_upper()
+	var matches: Array[String] = []
+	for item_def in get_equipment_catalog_by_category(norm_cat):
+		if str(item_def.get("rarity", "")).strip_edges().to_upper() == rar_key:
+			var n: String = str(item_def.get("name_th", "")).strip_edges()
+			if not n.is_empty():
+				matches.append(n)
+	if not matches.is_empty():
+		return matches[randi() % matches.size()]
+	var slot_data: Dictionary = get_equipment_slot_data(norm_cat if not norm_cat.is_empty() else slot_id)
 	var samples: Variant = slot_data.get("samples", {})
 	if samples is Dictionary:
 		var samples_dict: Dictionary = samples
-		if samples_dict.has(rarity):
-			return str(samples_dict[rarity])
-	return "ของแต่ง %s (%s)" % [slot_id, rarity]
+		if samples_dict.has(rar_key):
+			return str(samples_dict[rar_key])
+	var cat_name: String = get_equipment_category_name(norm_cat) if not norm_cat.is_empty() else slot_id
+	return "%s (%s)" % [cat_name, rar_key]
 
 
 func get_flash_hot_time_config() -> Dictionary:
@@ -469,75 +489,195 @@ func get_equipment_counts_per_slot() -> Dictionary:
 
 func get_equipment_total_assets() -> int:
 	var equip_cfg: Dictionary = _config.get("equipment", {})
-	return int(equip_cfg.get("total_assets", 69))
+	var cat_arr: Variant = equip_cfg.get("catalog", [])
+	if cat_arr is Array and not (cat_arr as Array).is_empty():
+		return (cat_arr as Array).size()
+	return int(equip_cfg.get("total_assets", 52))
+
+
+func normalize_equipment_category(cat_id: String) -> String:
+	var clean: String = cat_id.strip_edges().to_lower()
+	if clean == "charm":
+		return "amulet"
+	if clean in ["weapon", "amulet", "drip", "flex"]:
+		return clean
+	return ""
+
+
+func get_max_equipped_slots() -> int:
+	var equip_cfg: Dictionary = _config.get("equipment", {})
+	return maxi(int(equip_cfg.get("max_equipped_slots", 3)), 1)
+
+
+func get_equipment_categories() -> Array[Dictionary]:
+	var equip_cfg: Dictionary = _config.get("equipment", {})
+	var raw_arr: Variant = equip_cfg.get("categories", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	if result.is_empty():
+		return [
+			{"id": "weapon", "name": "อาวุธ", "icon": "[W]", "focus_stats": ["PWR", "DEX"]},
+			{"id": "amulet", "name": "พระเครื่อง", "icon": "[A]", "focus_stats": ["AURA", "LCK"]},
+			{"id": "drip", "name": "แต่งกาย", "icon": "[D]", "focus_stats": ["AGI", "CHA"], "allow_hats": false},
+			{"id": "flex", "name": "ของขิง", "icon": "[F]", "focus_stats": ["CHA", "AURA"]},
+		]
+	return result
+
+
+func get_equipment_category_name(cat_id: String) -> String:
+	var norm: String = normalize_equipment_category(cat_id)
+	for c in get_equipment_categories():
+		if str(c.get("id", "")) == norm:
+			return str(c.get("name", norm))
+	return norm
+
+
+func get_equipment_category_icon(cat_id: String) -> String:
+	var norm: String = normalize_equipment_category(cat_id)
+	for c in get_equipment_categories():
+		if str(c.get("id", "")) == norm:
+			return str(c.get("icon", "[I]"))
+	return "[I]"
+
+
+func get_equipment_stat_scale(rarity: String) -> float:
+	var equip_cfg: Dictionary = _config.get("equipment", {})
+	var scale_var: Variant = equip_cfg.get("stat_scale_by_rarity", {})
+	var r_key: String = rarity.strip_edges().to_upper()
+	if scale_var is Dictionary and (scale_var as Dictionary).has(r_key):
+		return float((scale_var as Dictionary)[r_key])
+	match r_key:
+		"B":
+			return 1.25
+		"A":
+			return 1.55
+		"S":
+			return 2.0
+		"LEGEND":
+			return 2.35
+		"MYTHIC":
+			return 2.7
+		_:
+			return 1.0
+
+
+func get_amulet_frames_map() -> Dictionary:
+	var equip_cfg: Dictionary = _config.get("equipment", {})
+	var frames_var: Variant = equip_cfg.get("amulet_frames", {})
+	if frames_var is Dictionary:
+		return (frames_var as Dictionary).duplicate(true)
+	return {}
+
+
+func get_amulet_frame_info(rarity: String) -> Dictionary:
+	var frames: Dictionary = get_amulet_frames_map()
+	var r_key: String = rarity.strip_edges().to_upper()
+	if frames.has(r_key) and frames[r_key] is Dictionary:
+		return (frames[r_key] as Dictionary).duplicate(true)
+	return {"style": "cord_plastic", "name_th": "เชือกร่ม/กรอบพลาสติก", "border_color": "#9ca3af", "shimmer": false, "particles": false}
+
+
+func get_equipment_catalog() -> Array[Dictionary]:
+	var equip_cfg: Dictionary = _config.get("equipment", {})
+	var raw_arr: Variant = equip_cfg.get("catalog", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_equipment_catalog_by_category(category_id: String) -> Array[Dictionary]:
+	var norm: String = normalize_equipment_category(category_id)
+	var result: Array[Dictionary] = []
+	for item in get_equipment_catalog():
+		if str(item.get("category", "")) == norm:
+			result.append(item)
+	return result
+
+
+func get_amulet_catalog() -> Array[Dictionary]:
+	return get_equipment_catalog_by_category("amulet")
+
+
+func get_equipment_catalog_item(item_id: String) -> Dictionary:
+	if _equipment_catalog_by_id.has(item_id):
+		return (_equipment_catalog_by_id[item_id] as Dictionary).duplicate(true)
+	return {}
+
+
+func create_equipment_instance(item_id: String) -> Dictionary:
+	var def: Dictionary = get_equipment_catalog_item(item_id)
+	if def.is_empty():
+		return {}
+	var cat_id: String = normalize_equipment_category(str(def.get("category", "weapon")))
+	if cat_id.is_empty():
+		cat_id = "weapon"
+	var rarity: String = str(def.get("rarity", "C")).strip_edges().to_upper()
+	var stats_var: Variant = def.get("stats", {})
+	var mod_dict: Dictionary = (stats_var as Dictionary).duplicate(true) if stats_var is Dictionary else {}
+	var name_th: String = str(def.get("name_th", item_id))
+	var frame_style: String = str(def.get("frame_style", ""))
+	if cat_id == "amulet" and frame_style.is_empty():
+		frame_style = str(get_amulet_frame_info(rarity).get("style", "cord_plastic"))
+	var uid: String = "eq_%s_%d_%d" % [cat_id, Time.get_ticks_usec(), randi_range(100, 999)]
+	var extra_var: Variant = def.get("extra_passives", {})
+	return {
+		"uid": uid,
+		"id": item_id,
+		"catalog_id": item_id,
+		"category": cat_id,
+		"slot_id": cat_id,
+		"name": name_th,
+		"name_th": name_th,
+		"rarity": rarity,
+		"frame_style": frame_style,
+		"stats": mod_dict.duplicate(true),
+		"mod": mod_dict,
+		"passive_type": str(def.get("passive_type", "none")),
+		"passive_value": float(def.get("passive_value", 0.0)),
+		"passive_desc_th": str(def.get("passive_desc_th", "")),
+		"extra_passives": (extra_var as Dictionary).duplicate(true) if extra_var is Dictionary else {},
+		"vfx_tag": str(def.get("vfx_tag", "")),
+		"icon_path": str(def.get("icon_path", "")),
+	}
 
 
 func generate_random_equipment_item(slot_id: String = "", forced_rarity: String = "") -> Dictionary:
-	var slots: Array = get_equipment_slots()
-	if slots.is_empty():
-		return {}
-
-	var chosen_slot_id: String = slot_id
-	if chosen_slot_id.is_empty():
-		var idx: int = randi() % slots.size()
-		var slot_entry: Variant = slots[idx]
-		if slot_entry is Dictionary:
-			chosen_slot_id = str((slot_entry as Dictionary).get("id", "weapon"))
+	var chosen_cat: String = normalize_equipment_category(slot_id)
+	if chosen_cat.is_empty():
+		var cats: Array[Dictionary] = get_equipment_categories()
+		if cats.is_empty():
+			chosen_cat = "weapon"
 		else:
-			chosen_slot_id = "weapon"
+			chosen_cat = str(cats[randi() % cats.size()].get("id", "weapon"))
 
-	var rarity: String = forced_rarity
+	var rarity: String = forced_rarity.strip_edges().to_upper()
 	if rarity.is_empty():
 		rarity = roll_weighted(get_equipment_rarity_weights())
 	if rarity.is_empty():
 		rarity = "C"
 
-	var counts_per_slot: Dictionary = get_equipment_counts_per_slot()
-	var variant_max: int = maxi(int(counts_per_slot.get(rarity, 1)), 1)
-	var variant_idx: int = randi_range(1, variant_max)
-	var base_name: String = get_equipment_sample_name(chosen_slot_id, rarity)
-	var item_name: String = base_name if variant_idx == 1 else "%s รุ่น %d" % [base_name, variant_idx]
-	var catalog_id: String = "%s_%s_%02d" % [chosen_slot_id, rarity.to_lower(), variant_idx]
+	var pool: Array[Dictionary] = []
+	for item_def in get_equipment_catalog_by_category(chosen_cat):
+		if str(item_def.get("rarity", "C")).to_upper() == rarity:
+			pool.append(item_def)
 
-	var power_rank: int = 1
-	match rarity.to_upper():
-		"B":
-			power_rank = 2
-		"A":
-			power_rank = 3
-		"S":
-			power_rank = 4
-		"LEGEND":
-			power_rank = 5
-		"MYTHIC":
-			power_rank = 6
-		_:
-			power_rank = 1
+	if not pool.is_empty():
+		var picked: Dictionary = pool[randi() % pool.size()]
+		return create_equipment_instance(str(picked.get("id", "")))
 
-	var mod_dict: Dictionary = {}
-	match chosen_slot_id:
-		"weapon":
-			mod_dict["PWR"] = float(power_rank * 6 + randi_range(0, power_rank * 2))
-			mod_dict["soi_atk_pct"] = snappedf(0.02 * float(power_rank), 0.01)
-		"charm":
-			mod_dict["AGI"] = float(power_rank * 4 + randi_range(0, power_rank))
-			mod_dict["CHA"] = float(power_rank * 4 + randi_range(0, power_rank))
-			mod_dict["steal_success_pct"] = snappedf(0.015 * float(power_rank), 0.005)
-		"flex":
-			mod_dict["AURA"] = float(power_rank * 7 + randi_range(0, power_rank * 2))
-			mod_dict["bid_value_pct"] = snappedf(0.03 * float(power_rank), 0.01)
-		_:
-			mod_dict["PWR"] = float(power_rank * 5)
+	# Fallback if a rarity/category combination is missing from catalog
+	var all_cat: Array[Dictionary] = get_equipment_catalog_by_category(chosen_cat)
+	if not all_cat.is_empty():
+		var fallback: Dictionary = all_cat[randi() % all_cat.size()]
+		return create_equipment_instance(str(fallback.get("id", "")))
 
-	var uid: String = "eq_%s_%d_%d" % [chosen_slot_id, Time.get_ticks_usec(), randi_range(100, 999)]
-	return {
-		"uid": uid,
-		"catalog_id": catalog_id,
-		"slot_id": chosen_slot_id,
-		"name": item_name,
-		"rarity": rarity,
-		"mod": mod_dict,
-	}
+	return {}
 
 
 func get_exp_formula_config() -> Dictionary:

@@ -19,7 +19,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0, 0, 0, 0.65)
+color = Color(0, 0, 0, 0.72)
 
 [node name="Center" type="CenterContainer" parent="."]
 layout_mode = 1
@@ -31,28 +31,54 @@ grow_vertical = 2
 
 [node name="ModalCard" type="PanelContainer" parent="Center"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(460, 320)
+custom_minimum_size = Vector2(480, 620)
 layout_mode = 2
 
 [node name="Margin" type="MarginContainer" parent="Center/ModalCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 18
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 18
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
 
 [node name="VBox" type="VBoxContainer" parent="Center/ModalCard/Margin"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_size = 20
-text = "📖 สมุดสะสม 2499 (Codex)"
+theme_override_font_size = 19
+text = "สมุดสะสม & หิ้งพระ 2499"
 horizontal_alignment = 1
 
-[node name="BonusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+[node name="TabRow" type="HBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnTabOverview" type="Button" parent="Center/ModalCard/Margin/VBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_size = 13
+text = "สมุดสะสมรวม"
+
+[node name="BtnTabAltar" type="Button" parent="Center/ModalCard/Margin/VBox/TabRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_size = 13
+text = "หิ้งพระ 2499"
+
+[node name="OverviewBox" type="VBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="BonusLabel" type="Label" parent="Center/ModalCard/Margin/VBox/OverviewBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 13
@@ -60,30 +86,70 @@ text = "โบนัสถาวรทั้งไอดี"
 horizontal_alignment = 1
 autowrap_mode = 3
 
-[node name="ItemsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+[node name="ItemsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox/OverviewBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 14
-text = "ไอเทมสวมใส่: 0 / 69"
+text = "ไอเทมสวมใส่: 0 / 52"
 autowrap_mode = 3
 
-[node name="PartsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+[node name="PartsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox/OverviewBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 14
 text = "อวัยวะ/รอยสัก: 0 / 66"
 autowrap_mode = 3
 
-[node name="OccsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+[node name="OccsListLabel" type="Label" parent="Center/ModalCard/Margin/VBox/OverviewBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 14
 text = "อาชีพ: 0 / 14"
 autowrap_mode = 3
 
+[node name="AltarBox" type="VBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="AltarBonusLabel" type="Label" parent="Center/ModalCard/Margin/VBox/AltarBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "หิ้งพระ 2499: ค้นพบ 0 / 16 องค์ (+0% / สูงสุด +25% All-Stat)"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="AltarShelfPanel" type="PanelContainer" parent="Center/ModalCard/Margin/VBox/AltarBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="AltarScroll" type="ScrollContainer" parent="Center/ModalCard/Margin/VBox/AltarBox/AltarShelfPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="AltarMargin" type="MarginContainer" parent="Center/ModalCard/Margin/VBox/AltarBox/AltarShelfPanel/AltarScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="AltarGrid" type="GridContainer" parent="Center/ModalCard/Margin/VBox/AltarBox/AltarShelfPanel/AltarScroll/AltarMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 8
+columns = 2
+
 [node name="BtnClose" type="Button" parent="Center/ModalCard/Margin/VBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_font_size = 15
 text = "ปิดสมุดสะสม"

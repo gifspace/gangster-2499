@@ -130,7 +130,7 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "🪪 บัตรสลักหน้าเจ้าพ่อ (อัปโหลดหน้าจริง)"
+text = "บัตรสลักหน้าเจ้าพ่อ (อัปโหลดหน้าจริง)"
 
 [node name="BtnToggleHideFace" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/CustomFaceRow"]
 unique_name_in_owner = true
@@ -155,7 +155,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 32)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "💄 ตั๋วแปลงโฉม 2499 (150 Gems)"
+text = "ตั๋วแปลงโฉม 2499 (150 Gems)"
 
 [node name="StatsGrid" type="GridContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
 unique_name_in_owner = true
@@ -354,7 +354,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(124, 30)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "♻️ ย่อยซ้ำทั้งหมด"
+text = "ย่อยซ้ำทั้งหมด"
 
 [node name="ForgeSlotRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
 layout_mode = 2
@@ -524,7 +524,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
-text = "💄 ตั๋วแปลงโฉม 2499 (150 Gems)"
+text = "ตั๋วแปลงโฉม 2499 (150 Gems)"
 horizontal_alignment = 1
 
 [node name="GenderModalBodyLabel" type="Label" parent="GenderChangeOverlay/GenderModalCenter/GenderChangeModal/GenderModalMargin/GenderModalVBox"]

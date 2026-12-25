@@ -243,7 +243,7 @@ func share_victory_card(replay_data: Dictionary) -> Dictionary:
 	var a_pwr: int = int(replay_data.get("team_a_power", 0))
 	var b_pwr: int = int(replay_data.get("team_b_power", 0))
 	var sp_cnt: int = int(replay_data.get("spotlight_count", 0))
-	var headline: String = "🏆 ชนะศึกยกพวกตี!" if won else "💥 ลุยศึกยกพวกตีเดือด!"
+	var headline: String = "ชนะศึกยกพวกตี!"if won else "ลุยศึกยกพวกตีเดือด!"
 	var share_text: String = "[2499 อันธพาลครองเมือง] %s %s ปะทะ %s! พลังรวม %d vs %d (ช็อตขิงอาวุธแรร์ %d ช็อต) มาซัดกันใน Telegram Mini App!" % [
 		headline,
 		player_name,
@@ -261,7 +261,7 @@ func share_rare_weapon_spotlight(item_name: String, rarity: String, owner_name: 
 	if who.is_empty() and has_node("/root/SaveManager"):
 		who = str(SaveManager.state.get("player_name", "ไอ้หนุ่มซอย 1"))
 	var quote_part: String = (" \"%s\"" % quote) if not quote.is_empty() else ""
-	var share_text: String = "[2499 อันธพาลครองเมือง] ✨ ช็อตซูมขิงอาวุธแรร์! %s ชู [%s] %s กลางศึกยกพวกตี!%s เข้าซอยมาวัดฝีมือเลย!" % [
+	var share_text: String = "[2499 อันธพาลครองเมือง] ช็อตซูมขิงอาวุธแรร์! %s ชู [%s] %s กลางศึกยกพวกตี!%s เข้าซอยมาวัดฝีมือเลย!"% [
 		who,
 		rarity.to_upper(),
 		item_name,

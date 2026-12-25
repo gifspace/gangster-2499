@@ -47,7 +47,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "⚔️ ศึกยกพวกตี 2499 (5v5 Auto-Battle)"
+text = "ศึกยกพวกตี 2499 (5v5 Auto-Battle)"
 
 [node name="StatusLabel" type="Label" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
@@ -66,14 +66,14 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
-text = "⚔️ ยกพวกตี! (ใช้ 1 แต้มตี)"
+text = "ยกพวกตี! (ใช้ 1 แต้มตี)"
 
 [node name="BtnWatchLastReplay" type="Button" parent="PrepScroll/PrepVBox/HeaderCard/HeaderMargin/HeaderVBox/ActionRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(150, 44)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "🎬 ดูรีเพลย์ล่าสุด"
+text = "ดูรีเพลย์ล่าสุด"
 
 [node name="SoiRankCard" type="PanelContainer" parent="PrepScroll/PrepVBox"]
 unique_name_in_owner = true
@@ -94,7 +94,7 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "👑 อันดับในซอย (ชิงหัวโจกซอย)"
+text = "อันดับในซอย (ชิงหัวโจกซอย)"
 
 [node name="SoiRankList" type="VBoxContainer" parent="PrepScroll/PrepVBox/SoiRankCard/RankMargin/RankVBox"]
 unique_name_in_owner = true
@@ -106,7 +106,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "👑 ท้าชิงหัวโจกซอย! (ใช้ 1 แต้มตี)"
+text = "ท้าชิงหัวโจกซอย! (ใช้ 1 แต้มตี)"
 
 [node name="RivalSoisCard" type="PanelContainer" parent="PrepScroll/PrepVBox"]
 unique_name_in_owner = true
@@ -127,7 +127,7 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "🏴 ซอยคู่แข่งในจังหวัด (เลือกเป้าหมายยกพวกตี)"
+text = "ซอยคู่แข่งในจังหวัด (เลือกเป้าหมายยกพวกตี)"
 
 [node name="RivalSoisList" type="VBoxContainer" parent="PrepScroll/PrepVBox/RivalSoisCard/RivalMargin/RivalVBox"]
 unique_name_in_owner = true
@@ -202,7 +202,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(64, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
-text = "ข้าม ⏭"
+text = "ข้าม "
 
 [node name="TeamBHpBar" type="ProgressBar" parent="ReplayRoot/BattleHudPanel/HudMargin/HudVBox/HpRow"]
 unique_name_in_owner = true
@@ -271,7 +271,7 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "✦ MYTHIC ตำนานลับ ✦"
+text = "MYTHIC ตำนานลับ "
 horizontal_alignment = 1
 
 [node name="SpotlightAvatarStage" type="Control" parent="ReplayRoot/ArenaStage/SpotlightOverlay/SpotlightCenter/SpotlightCard/SpotMargin/SpotVBox"]
@@ -375,7 +375,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "🏆 ชัยชนะ!"
+text = "ชัยชนะ!"
 horizontal_alignment = 1
 
 [node name="SummaryBodyLabel" type="Label" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
@@ -397,14 +397,14 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "📤 แชร์ลง Telegram"
+text = "แชร์ลง Telegram"
 
 [node name="BtnBidMvp" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "💰 ขอซื้อตัว MVP เลย!"
+text = "ขอซื้อตัว MVP เลย!"
 
 [node name="SummaryFooterRow" type="HBoxContainer" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox"]
 layout_mode = 2
@@ -416,7 +416,7 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "🔁 ดูซ้ำ"
+text = "ดูซ้ำ"
 
 [node name="BtnBackToPrep" type="Button" parent="SummaryOverlay/SummaryCenter/SummaryCard/SummaryMargin/SummaryVBox/SummaryFooterRow"]
 unique_name_in_owner = true

@@ -97,6 +97,8 @@ signal stage_changed(new_stage: int)
 signal combat_moves_changed()
 @warning_ignore("unused_signal")
 signal wave9_rival_updated(rival: Dictionary)
+@warning_ignore("unused_signal")
+signal amulet_obtained_rare(item_data: Dictionary)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

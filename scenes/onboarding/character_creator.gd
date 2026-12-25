@@ -357,7 +357,7 @@ func _setup_patch_c_gacha_onboarding() -> void:
 	margin.add_child(vbox)
 
 	var app_title := Label.new()
-	app_title.text = "✨ โครงหน้า (10 แบบ) & ทรงผม (20 แบบ) — ไม่มีผลต่อ Stat"
+	app_title.text = "โครงหน้า (10 แบบ) & ทรงผม (20 แบบ) — ไม่มีผลต่อ Stat"
 	app_title.add_theme_font_size_override("font_size", 12)
 	app_title.add_theme_color_override("font_color", COLOR_CRIMSON)
 	vbox.add_child(app_title)
@@ -393,7 +393,7 @@ func _setup_patch_c_gacha_onboarding() -> void:
 	# Button to open Step 2 Gacha Spawn Roll
 	_btn_gacha_start = Button.new()
 	_btn_gacha_start.custom_minimum_size = Vector2(0, 40)
-	_btn_gacha_start.text = "🎲 สุ่มดวงเกิดนักเลง! (การันตี 1 เกรด A)"
+	_btn_gacha_start.text = "สุ่มดวงเกิดนักเลง! (การันตี 1 เกรด A)"
 	_style_button(_btn_gacha_start, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	_btn_gacha_start.pressed.connect(trigger_spawn_gacha_animation)
 	vbox.add_child(_btn_gacha_start)
@@ -434,7 +434,7 @@ func _build_gacha_overlay() -> void:
 	margin.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "🎰 ดวงเกิดนักเลง 2499! (5 ส่วน — ล็อกรอยสักไว้ขั้น 2)"
+	title.text = "ดวงเกิดนักเลง 2499! (5 ส่วน — ล็อกรอยสักไว้ขั้น 2)"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 17)
 	title.add_theme_color_override("font_color", COLOR_CRIMSON)
@@ -514,7 +514,7 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 			card.modulate.a = 0.0
 			var lbl := Label.new()
 			lbl.text = "%s [%s] %s (+%.0f%% %s)%s" % [
-				"⭐" if rarity == "A" else "•",
+				""if rarity == "A"else "•",
 				rarity,
 				str(SLOT_LABELS.get(slot_id, slot_id)),
 				float(part.get("bonus_pct", 0.0)),
@@ -531,7 +531,7 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 			delay_idx += 1
 
 		var lock_lbl := Label.new()
-		lock_lbl.text = "🔒 รอยสัก (AURA): ล็อกไว้ — ปลดล็อกตอนเลื่อนขั้น 2"
+		lock_lbl.text = "[ล็อก] รอยสัก (AURA): ล็อกไว้ — ปลดล็อกตอนเลื่อนขั้น 2"
 		lock_lbl.add_theme_font_size_override("font_size", 12)
 		lock_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		_gacha_cards_box.add_child(lock_lbl)

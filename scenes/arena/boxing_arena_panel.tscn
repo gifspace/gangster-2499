@@ -49,7 +49,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 20
-text = "🥊 เวทีมวยสนาม 2499"
+text = "เวทีมวยสนาม 2499"
 horizontal_alignment = 1
 
 [node name="TowerStatusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
@@ -64,7 +64,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 theme_override_font_size = 15
-text = "🥊 ท้าชกชั้น 1"
+text = "ท้าชกชั้น 1"
 
 [node name="HSep" type="HSeparator" parent="Center/ModalCard/Margin/VBox"]
 layout_mode = 2
@@ -81,7 +81,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 theme_override_font_size = 15
-text = "⚔️ ขึ้นชก PvP (-1 ตั๋ว)"
+text = "ขึ้นชก PvP (-1 ตั๋ว)"
 
 [node name="FeedbackLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
 unique_name_in_owner = true

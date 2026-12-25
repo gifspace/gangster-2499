@@ -82,4 +82,4 @@ func _mark_daily_share_progress(source: String) -> void:
 		save_node.call("progress_daily_quest", "dq_share", 1)
 	var bus_node: Node = get_node_or_null("/root/EventBus")
 	if bus_node != null and bus_node.has_method("post_auto_log"):
-		bus_node.call("post_auto_log", "📤 แชร์เกมจากหน้า %s แล้ว (นับภารกิจรายวัน dq_share)" % source, "share")
+		bus_node.call("post_auto_log", "แชร์เกมจากหน้า %s แล้ว (นับภารกิจรายวัน dq_share)"% source, "share")

@@ -86,6 +86,11 @@ const STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
 @onready var btn_cancel_gender_change: Button = %BtnCancelGenderChange
 
 var _stat_value_labels: Dictionary = {}
+var _selected_equip_category: String = "weapon"
+var _swap_picker_overlay: ColorRect = null
+var _swap_picker_title: Label = null
+var _swap_picker_buttons_box: VBoxContainer = null
+var _pending_swap_item_uid: String = ""
 
 
 func _ready() -> void:
@@ -94,18 +99,21 @@ func _ready() -> void:
 	_build_stat_grid()
 	_connect_signals()
 	_setup_patch_b_cash_sinks_and_codex()
+	_setup_swap_picker_modal()
 	refresh_all()
 
 
 func _setup_forge_slot_options() -> void:
 	forge_slot_option.clear()
-	forge_slot_option.add_item("อาวุธ (Weapon)", 0)
-	forge_slot_option.set_item_metadata(0, "weapon")
-	forge_slot_option.add_item("ของขลัง (Charm)", 1)
-	forge_slot_option.set_item_metadata(1, "charm")
-	forge_slot_option.add_item("อวดเบ่ง (Flex)", 2)
-	forge_slot_option.set_item_metadata(2, "flex")
-	forge_slot_option.select(0)
+	var cats: Array[Dictionary] = ConfigManager.get_equipment_categories()
+	for i in range(cats.size()):
+		var c: Dictionary = cats[i]
+		var cid: String = str(c.get("id", "weapon"))
+		var cname: String = "%s %s" % [str(c.get("icon", "")), str(c.get("name", cid))]
+		forge_slot_option.add_item(cname, i)
+		forge_slot_option.set_item_metadata(i, cid)
+	if forge_slot_option.item_count > 0:
+		forge_slot_option.select(0)
 
 
 func _apply_theme() -> void:
@@ -268,7 +276,7 @@ func _refresh_avatar_and_stats() -> void:
 	var lv_num: int = int(st.get("level", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
 	var occ_info: Dictionary = SaveManager.get_current_occupation_info()
-	var occ_tag: String = "★ " if bool(occ_info.get("is_secret", false)) else ""
+	var occ_tag: String = ""if bool(occ_info.get("is_secret", false)) else ""
 	var occ_label: String = str(occ_info.get("name", "")) if not str(occ_info.get("id", "")).is_empty() else "ยังไม่สุ่มอาชีพ"
 	avatar_tier_label.text = "Lv.%d • ขั้น %d: %s  |  %s%s" % [lv_num, tier_num, str(tier_data.get("name", "")), occ_tag, occ_label]
 
@@ -277,7 +285,7 @@ func _refresh_avatar_and_stats() -> void:
 	var g_name: String = str(gender_data.get("name", gender_id))
 	var ticket_gems: int = ConfigManager.get_gender_change_ticket_gems()
 	gender_info_label.text = "เพศปัจจุบัน: %s (%s)" % [g_name, str(gender_data.get("label", ""))]
-	btn_gender_change.text = "💄 ตั๋วแปลงโฉม 2499 (%d Gems)" % ticket_gems
+	btn_gender_change.text = "ตั๋วแปลงโฉม 2499 (%d Gems)"% ticket_gems
 
 	if kunio_avatar != null and kunio_avatar.has_method("apply_from_state"):
 		kunio_avatar.call("apply_from_state", st)
@@ -432,7 +440,7 @@ func _refresh_inspection_roll() -> void:
 		lock_btn.custom_minimum_size = Vector2(78, 30)
 		lock_btn.add_theme_font_size_override("font_size", 12)
 		if is_unlocked and has_part:
-			lock_btn.text = "🔒 ล็อค" if is_locked else "🔓 ปลด"
+			lock_btn.text = "[ล็อก] ล็อค" if is_locked else "[เปิด] ปลด"
 			_style_button(
 				lock_btn,
 				COLOR_CRIMSON if is_locked else COLOR_DARK,
@@ -474,112 +482,148 @@ func _refresh_equipment_and_inventory() -> void:
 	for child in inventory_list.get_children():
 		child.queue_free()
 
-	var equip_slots: Array = ConfigManager.get_equipment_slots()
+	var max_slots: int = ConfigManager.get_max_equipped_slots()
+	var equipped_list: Array[Dictionary] = SaveManager.get_equipped_items_list()
 	var equipped_map: Dictionary = SaveManager.state.get("equipment", {})
+	equip_title_label.text = "อุปกรณ์สวมใส่ (%d / %d ช่อง — เลือกได้ 3 จาก 4 หมวด)"% [equipped_list.size(), max_slots]
 
-	for entry in equip_slots:
-		if not (entry is Dictionary):
-			continue
-		var slot_cfg: Dictionary = entry
-		var slot_id: String = str(slot_cfg.get("id", ""))
-		var slot_num: int = int(slot_cfg.get("slot", 0))
-		var slot_name: String = str(slot_cfg.get("name", slot_id))
-		var is_unlocked: bool = SaveManager.is_equipment_slot_unlocked(slot_id)
-		var equipped_item: Dictionary = equipped_map.get(slot_id, {})
+	# Top bar: 3 Active Loadout Slots (tap to unequip)
+	var active_row := HBoxContainer.new()
+	active_row.add_theme_constant_override("separation", 6)
+	equip_slots_list.add_child(active_row)
 
-		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD if is_unlocked else COLOR_MUTED, 6, 1))
-		equip_slots_list.add_child(card)
+	for slot_idx in range(max_slots):
+		var slot_card := PanelContainer.new()
+		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var has_item: bool = slot_idx < equipped_list.size()
+		var border_c: Color = COLOR_MUTED
+		if has_item:
+			var r_str: String = str(equipped_list[slot_idx].get("rarity", "C"))
+			border_c = ConfigManager.get_rarity_color(r_str)
+		slot_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, border_c, 8, 2))
+		active_row.add_child(slot_card)
 
-		var margin := MarginContainer.new()
+		var sm := MarginContainer.new()
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			margin.add_theme_constant_override(side, 8)
-		card.add_child(margin)
+			sm.add_theme_constant_override(side, 6)
+		slot_card.add_child(sm)
 
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		margin.add_child(hbox)
+		var sv := VBoxContainer.new()
+		sv.add_theme_constant_override("separation", 3)
+		sm.add_child(sv)
 
-		var info_vbox := VBoxContainer.new()
-		info_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_vbox.add_theme_constant_override("separation", 2)
-		hbox.add_child(info_vbox)
+		if has_item:
+			var eq_item: Dictionary = equipped_list[slot_idx]
+			var cat_id: String = str(eq_item.get("category", eq_item.get("slot_id", "weapon")))
+			var rar: String = str(eq_item.get("rarity", "C"))
+			var icon: String = ConfigManager.get_equipment_category_icon(cat_id)
+			var hdr := Label.new()
+			hdr.text = "%s [%s]" % [icon, rar]
+			hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			hdr.add_theme_font_size_override("font_size", 11)
+			hdr.add_theme_color_override("font_color", ConfigManager.get_rarity_color(rar).darkened(0.2))
+			sv.add_child(hdr)
 
-		var title_lbl := Label.new()
-		title_lbl.text = "ช่อง %d: %s" % [slot_num, slot_name]
-		title_lbl.add_theme_font_size_override("font_size", 13)
-		title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
-		info_vbox.add_child(title_lbl)
+			var nm := Label.new()
+			nm.text = str(eq_item.get("name_th", eq_item.get("name", "")))
+			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nm.add_theme_font_size_override("font_size", 11)
+			nm.add_theme_color_override("font_color", COLOR_DARK)
+			sv.add_child(nm)
 
-		var detail_lbl := Label.new()
-		detail_lbl.add_theme_font_size_override("font_size", 12)
-		detail_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if not is_unlocked:
-			var cost_info: Dictionary = SaveManager.get_equipment_slot_unlock_cost(slot_id)
-			var cur_label: String = "Cash" if str(cost_info["currency"]) == "cash" else "Gems"
-			detail_lbl.text = "ยังไม่ปลดล็อก — ใช้ %d %s" % [int(cost_info["amount"]), cur_label]
-			detail_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-		elif equipped_item.is_empty():
-			detail_lbl.text = "ว่าง (เลือกสวมใส่จากคลังด้านล่าง)"
-			detail_lbl.add_theme_color_override("font_color", COLOR_DARK)
+			var btn_un := Button.new()
+			btn_un.text = "ถอด"
+			btn_un.custom_minimum_size = Vector2(0, 26)
+			btn_un.add_theme_font_size_override("font_size", 10)
+			_style_button(btn_un, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+			btn_un.pressed.connect(_on_unequip_slot_pressed.bind(cat_id))
+			sv.add_child(btn_un)
 		else:
-			var rarity: String = str(equipped_item.get("rarity", "C"))
-			detail_lbl.text = "[%s] %s (%s)" % [
-				rarity,
-				str(equipped_item.get("name", "")),
-				_format_mod_summary(equipped_item.get("mod", {})),
-			]
-			detail_lbl.add_theme_color_override("font_color", ConfigManager.get_rarity_color(rarity).darkened(0.2))
-		info_vbox.add_child(detail_lbl)
+			var empty_slot_lbl := Label.new()
+			empty_slot_lbl.text = "ช่อง %d\n(ว่าง)\nแตะใส่ด้านล่าง" % (slot_idx + 1)
+			empty_slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			empty_slot_lbl.add_theme_font_size_override("font_size", 11)
+			empty_slot_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			sv.add_child(empty_slot_lbl)
 
-		var action_btn := Button.new()
-		action_btn.custom_minimum_size = Vector2(96, 34)
-		action_btn.add_theme_font_size_override("font_size", 12)
-		if not is_unlocked:
-			var cost_info: Dictionary = SaveManager.get_equipment_slot_unlock_cost(slot_id)
-			var cur_type: String = str(cost_info["currency"])
-			var cost_amt: int = int(cost_info["amount"])
-			var can_afford: bool = int(SaveManager.state.get(cur_type, 0)) >= cost_amt
-			action_btn.text = "ปลดล็อก"
-			action_btn.disabled = not can_afford
-			_style_button(action_btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
-			action_btn.pressed.connect(_on_unlock_equip_slot_pressed.bind(slot_id))
-		elif not equipped_item.is_empty():
-			action_btn.text = "ถอด"
-			_style_button(action_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-			action_btn.pressed.connect(_on_unequip_slot_pressed.bind(slot_id))
+	# Live Stat + Active Passives Summary
+	var passive_lines: PackedStringArray = PackedStringArray()
+	for eq_item in equipped_list:
+		var pdesc: String = str(eq_item.get("passive_desc_th", "")).strip_edges()
+		if not pdesc.is_empty():
+			passive_lines.append("• %s: %s" % [str(eq_item.get("name_th", eq_item.get("name", ""))), pdesc])
+	var altar_pct: float = SaveManager.get_amulet_altar_bonus_pct() * 100.0
+	var summary_panel := PanelContainer.new()
+	summary_panel.add_theme_stylebox_override("panel", _make_box(Color("#fef9ee"), COLOR_GOLD, 6, 1))
+	equip_slots_list.add_child(summary_panel)
+	var sum_m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		sum_m.add_theme_constant_override(side, 6)
+	summary_panel.add_child(sum_m)
+	var sum_lbl := Label.new()
+	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sum_lbl.add_theme_font_size_override("font_size", 11)
+	sum_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	var p_body: String = "\n".join(passive_lines) if not passive_lines.is_empty() else "ยังไม่มีเอฟเฟกต์พิเศษ (สวมใส่ไอเทมจาก 4 หมวดด้านล่าง)"
+	sum_lbl.text = "พุทธคุณ & สกิลติดตัวที่ทำงานอยู่ (หิ้งพระ +%.0f%% All-Stat):\n%s"% [altar_pct, p_body]
+	sum_m.add_child(sum_lbl)
+
+	# 4 Category Tabs below Active Slots
+	var tabs_row := HBoxContainer.new()
+	tabs_row.add_theme_constant_override("separation", 4)
+	equip_slots_list.add_child(tabs_row)
+	for cat_def in ConfigManager.get_equipment_categories():
+		var cid: String = str(cat_def.get("id", "weapon"))
+		var tab_btn := Button.new()
+		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_btn.custom_minimum_size = Vector2(0, 32)
+		tab_btn.add_theme_font_size_override("font_size", 11)
+		tab_btn.text = "%s %s" % [str(cat_def.get("icon", "")), str(cat_def.get("name", cid))]
+		if cid == _selected_equip_category:
+			_style_button(tab_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 		else:
-			action_btn.text = "พร้อมใส่"
-			action_btn.disabled = true
-			_style_button(action_btn, COLOR_MUTED, COLOR_DARK, COLOR_CREAM_CARD)
-		hbox.add_child(action_btn)
+			_style_button(tab_btn, COLOR_DARK, COLOR_MUTED, COLOR_CREAM_CARD)
+		tab_btn.pressed.connect(func() -> void:
+			_selected_equip_category = cid
+			_refresh_equipment_and_inventory()
+		)
+		tabs_row.add_child(tab_btn)
 
 	_refresh_shards_section()
 
-	# Inventory section
+	# Inventory section filtered by selected category
 	var inv: Array = SaveManager.state.get("inventory", [])
-	inventory_title_label.text = "คลังไอเทม (%d ชิ้น — กดสวมใส่หรือย่อยเป็น Cash/Shards)" % inv.size()
+	var filtered: Array[Dictionary] = []
+	for i in range(inv.size() - 1, -1, -1):
+		var item_entry: Variant = inv[i]
+		if item_entry is Dictionary:
+			var item_d: Dictionary = item_entry as Dictionary
+			var item_cat: String = ConfigManager.normalize_equipment_category(str(item_d.get("category", item_d.get("slot_id", ""))))
+			if item_cat == _selected_equip_category:
+				filtered.append(item_d)
 
-	if inv.is_empty():
+	inventory_title_label.text = "คลังหมวด%s (%d ชิ้น / รวมทั้งหมด %d ชิ้น)" % [
+		_slot_short_name(_selected_equip_category),
+		filtered.size(),
+		inv.size(),
+	]
+
+	if filtered.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "ยังไม่มีไอเทมในคลัง (กดปุ่ม '+สุ่มไอเทมเข้าคลัง (เทส)' ใน Debug Bar ด้านบนเพื่อทดสอบ)"
+		empty_lbl.text = "ยังไม่มีไอเทมในหมวด%s (ล้วงกระเป๋า / ตีซอย / หลอม Shard เพื่อสุ่มรับ)" % _slot_short_name(_selected_equip_category)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		inventory_list.add_child(empty_lbl)
 		return
 
-	for i in range(inv.size() - 1, -1, -1):
-		var item_entry: Variant = inv[i]
-		if not (item_entry is Dictionary):
-			continue
-		var item: Dictionary = item_entry
+	for item in filtered:
 		var uid: String = str(item.get("uid", ""))
-		var slot_id: String = str(item.get("slot_id", ""))
+		var cat_id: String = ConfigManager.normalize_equipment_category(str(item.get("category", item.get("slot_id", ""))))
 		var rarity: String = str(item.get("rarity", "C"))
-		var item_name: String = str(item.get("name", ""))
-		var slot_unlocked: bool = SaveManager.is_equipment_slot_unlocked(slot_id)
-		var equipped_entry: Dictionary = equipped_map.get(slot_id, {})
+		var item_name: String = str(item.get("name_th", item.get("name", "")))
+		var equipped_entry: Dictionary = equipped_map.get(cat_id, {})
 		var is_equipped: bool = str(equipped_entry.get("uid", "")) == uid
 		var is_dupe: bool = SaveManager.is_duplicate_inventory_item(uid)
 
@@ -598,16 +642,18 @@ func _refresh_equipment_and_inventory() -> void:
 		item_margin.add_child(hbox)
 
 		var dupe_tag: String = " [ซ้ำ]" if is_dupe else ""
+		var pdesc: String = str(item.get("passive_desc_th", "")).strip_edges()
+		var p_line: String = ("\n %s"% pdesc) if not pdesc.is_empty() else ""
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_lbl.add_theme_font_size_override("font_size", 12)
-		info_lbl.text = "[%s] %s (%s)%s\n%s" % [
+		info_lbl.text = "[%s] %s%s\n%s%s" % [
 			rarity,
 			item_name,
-			_slot_short_name(slot_id),
 			dupe_tag,
-			_format_mod_summary(item.get("mod", {})),
+			_format_mod_summary(item.get("mod", item.get("stats", {}))),
+			p_line,
 		]
 		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
 		hbox.add_child(info_lbl)
@@ -619,10 +665,6 @@ func _refresh_equipment_and_inventory() -> void:
 			equip_btn.text = "ใส่อยู่"
 			equip_btn.disabled = true
 			_style_button(equip_btn, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
-		elif not slot_unlocked:
-			equip_btn.text = "ช่องล็อก"
-			equip_btn.disabled = true
-			_style_button(equip_btn, COLOR_MUTED, COLOR_DARK, COLOR_CREAM_CARD)
 		else:
 			equip_btn.text = "สวมใส่"
 			_style_button(equip_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
@@ -640,15 +682,7 @@ func _refresh_equipment_and_inventory() -> void:
 
 
 func _slot_short_name(slot_id: String) -> String:
-	match slot_id:
-		"weapon":
-			return "อาวุธ"
-		"charm":
-			return "ของขลัง"
-		"flex":
-			return "อวดเบ่ง"
-		_:
-			return slot_id
+	return ConfigManager.get_equipment_category_name(slot_id)
 
 
 func _format_mod_summary(mods_variant: Variant) -> String:
@@ -732,16 +766,95 @@ func _on_unlock_equip_slot_pressed(slot_id: String) -> void:
 		refresh_all()
 
 
+func _setup_swap_picker_modal() -> void:
+	_swap_picker_overlay = ColorRect.new()
+	_swap_picker_overlay.visible = false
+	_swap_picker_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_swap_picker_overlay.color = Color(0, 0, 0, 0.7)
+	add_child(_swap_picker_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_swap_picker_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(400, 260)
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	center.add_child(card)
+
+	var m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		m.add_theme_constant_override(side, 14)
+	card.add_child(m)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	m.add_child(vb)
+
+	_swap_picker_title = Label.new()
+	_swap_picker_title.text = "ช่องสวมใส่เต็ม 3/3 — เลือกชิ้นที่จะสลับออก"
+	_swap_picker_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_swap_picker_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_swap_picker_title.add_theme_font_size_override("font_size", 14)
+	_swap_picker_title.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vb.add_child(_swap_picker_title)
+
+	_swap_picker_buttons_box = VBoxContainer.new()
+	_swap_picker_buttons_box.add_theme_constant_override("separation", 6)
+	vb.add_child(_swap_picker_buttons_box)
+
+	var btn_cancel := Button.new()
+	btn_cancel.text = "ยกเลิก"
+	btn_cancel.custom_minimum_size = Vector2(0, 34)
+	_style_button(btn_cancel, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	btn_cancel.pressed.connect(func() -> void: _swap_picker_overlay.visible = false)
+	vb.add_child(btn_cancel)
+
+
+func _open_swap_picker(item_uid: String, item_data: Dictionary) -> void:
+	if _swap_picker_overlay == null:
+		return
+	_pending_swap_item_uid = item_uid
+	_swap_picker_title.text = "ช่องเต็ม 3/3 — เลือกถอด 1 ชิ้นเพื่อใส่ [%s] %s"% [
+		str(item_data.get("rarity", "C")),
+		str(item_data.get("name_th", item_data.get("name", ""))),
+	]
+	for ch in _swap_picker_buttons_box.get_children():
+		ch.queue_free()
+	for eq_item in SaveManager.get_equipped_items_list():
+		var cat_id: String = str(eq_item.get("category", ""))
+		var btn := Button.new()
+		btn.custom_minimum_size = Vector2(0, 38)
+		btn.text = "สลับแทน %s [%s] %s" % [
+			ConfigManager.get_equipment_category_icon(cat_id),
+			str(eq_item.get("rarity", "C")),
+			str(eq_item.get("name_th", eq_item.get("name", ""))),
+		]
+		_style_button(btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+		btn.pressed.connect(func() -> void:
+			_swap_picker_overlay.visible = false
+			var sres: Dictionary = NetworkService.swap_equipment(_pending_swap_item_uid, cat_id)
+			if bool(sres.get("ok", false)):
+				if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
+					kunio_avatar.call("play_raise_weapon")
+				refresh_all()
+		)
+		_swap_picker_buttons_box.add_child(btn)
+	_swap_picker_overlay.visible = true
+
+
 func _on_equip_item_pressed(item_uid: String) -> void:
-	var res: Dictionary = SaveManager.equip_item(item_uid)
+	var res: Dictionary = NetworkService.equip_item(item_uid)
 	if bool(res.get("ok", false)):
 		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
 			kunio_avatar.call("play_raise_weapon")
 		refresh_all()
+	elif str(res.get("reason", "")) == "slots_full":
+		_open_swap_picker(item_uid, res.get("item", {}) as Dictionary)
 
 
 func _on_unequip_slot_pressed(slot_id: String) -> void:
-	SaveManager.unequip_slot(slot_id)
+	NetworkService.unequip_category(slot_id)
 	refresh_all()
 
 
@@ -813,7 +926,7 @@ func _refresh_skills_and_combos() -> void:
 		for sid_var in owned:
 			var sid: String = str(sid_var)
 			var sk: Dictionary = ConfigManager.get_skill_data(sid)
-			var locked_mark: String = " 🔒" if SaveManager.is_skill_locked(sid) else ""
+			var locked_mark: String = " [ล็อก]" if SaveManager.is_skill_locked(sid) else ""
 			var lbl := Label.new()
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lbl.add_theme_font_size_override("font_size", 12)
@@ -837,11 +950,11 @@ func _refresh_skills_and_combos() -> void:
 		c_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c_lbl.add_theme_font_size_override("font_size", 12)
 		c_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
-		c_lbl.text = "🔥 คอมโบ [%s]: %s" % [str(combo.get("name", "")), str(combo.get("effect", ""))]
+		c_lbl.text = "คอมโบ [%s]: %s"% [str(combo.get("name", "")), str(combo.get("effect", ""))]
 		m.add_child(c_lbl)
 
 	if pending_free > 0:
-		btn_open_skill_draft.text = "🎉 เลือกสกิลฟรี! (คงเหลือ %d สิทธิ์ — 3 ใบเลือก 1)" % pending_free
+		btn_open_skill_draft.text = "เลือกสกิลฟรี! (คงเหลือ %d สิทธิ์ — 3 ใบเลือก 1)"% pending_free
 		_style_button(btn_open_skill_draft, COLOR_OK, Color("#f59e0b"), COLOR_CREAM)
 	else:
 		btn_open_skill_draft.text = "เลือก / ล็อค / รีโรลสกิล (ล็อค %d • %d Gems)" % [
@@ -868,7 +981,7 @@ func _on_combos_updated(_combos: Array) -> void:
 func _on_skill_draft_requested(reason: String, tier_num: int) -> void:
 	_refresh_skills_and_combos()
 	if skill_draft_panel != null and skill_draft_panel.has_method("open_draft"):
-		var msg: String = "🎉 อัปขั้น Tier %d สำเร็จ! เลือกสกิลฟรี 1 จาก 3 ใบ" % tier_num if reason == "tier_upgrade" else ""
+		var msg: String = "อัปขั้น Tier %d สำเร็จ! เลือกสกิลฟรี 1 จาก 3 ใบ"% tier_num if reason == "tier_upgrade"else ""
 		skill_draft_panel.call("open_draft", true, msg)
 
 
@@ -906,7 +1019,7 @@ func _on_open_gender_change_pressed() -> void:
 	var ticket_gems: int = ConfigManager.get_gender_change_ticket_gems()
 	var cur_gender: String = str(SaveManager.state.get("gender", "male"))
 	var cur_gems: int = int(SaveManager.state.get("gems", 0))
-	gender_modal_title_label.text = "💄 ตั๋วแปลงโฉม 2499 (%d Gems)" % ticket_gems
+	gender_modal_title_label.text = "ตั๋วแปลงโฉม 2499 (%d Gems)"% ticket_gems
 	gender_modal_body_label.text = "เลือกเพศใหม่ที่ต้องการเปลี่ยน (มี %d Gems)\n• สถิติทั้งหมดและชิ้นส่วนร่างกายที่ล็อคไว้จะยังคงอยู่" % cur_gems
 	gender_modal_feedback_label.text = ""
 	var btn_map: Dictionary = {
@@ -952,11 +1065,11 @@ func _refresh_shards_section() -> void:
 	var rec_s: Dictionary = ConfigManager.get_shard_craft_recipe("S")
 	var rec_l: Dictionary = ConfigManager.get_shard_craft_recipe("LEGEND")
 	var rec_m: Dictionary = ConfigManager.get_shard_craft_recipe("MYTHIC")
-	var need_s: int = int(rec_s.get("shards_required", 30))
+	var need_s: int = int(rec_s.get("shards_req", rec_s.get("shards_required", 30)))
 	var cash_s: int = int(rec_s.get("cash_fee", 50000))
-	var need_l: int = int(rec_l.get("shards_required", 50))
+	var need_l: int = int(rec_l.get("shards_req", rec_l.get("shards_required", 50)))
 	var cash_l: int = int(rec_l.get("cash_fee", 250000))
-	var need_m: int = int(rec_m.get("shards_required", 100))
+	var need_m: int = int(rec_m.get("shards_req", rec_m.get("shards_required", 100)))
 	var cash_m: int = int(rec_m.get("cash_fee", 1000000))
 
 	btn_forge_s.text = "หลอม S (%d/%d • %dk)" % [s_cnt, need_s, int(cash_s / 1000)]
@@ -968,7 +1081,7 @@ func _refresh_shards_section() -> void:
 
 
 func _on_salvage_item_pressed(item_uid: String) -> void:
-	var res: Dictionary = SaveManager.salvage_item(item_uid)
+	var res: Dictionary = NetworkService.salvage_item(item_uid)
 	if bool(res.get("ok", false)):
 		var cash_gain: int = int(res.get("cash_gained", 0))
 		var shard_r: String = str(res.get("shard_type", res.get("shard_rarity", "")))
@@ -985,7 +1098,7 @@ func _on_salvage_item_pressed(item_uid: String) -> void:
 
 
 func _on_salvage_all_dupes_pressed() -> void:
-	var res: Dictionary = SaveManager.salvage_all_duplicates()
+	var res: Dictionary = NetworkService.salvage_all_duplicates()
 	var count: int = int(res.get("salvaged_count", 0))
 	if count <= 0:
 		shards_feedback_label.text = "ไม่มีไอเทมซ้ำในคลังให้ย่อย"
@@ -1006,10 +1119,10 @@ func _on_salvage_all_dupes_pressed() -> void:
 func _on_forge_shard_pressed(target_rarity: String) -> void:
 	var sel_idx: int = forge_slot_option.selected
 	var slot_id: String = str(forge_slot_option.get_item_metadata(sel_idx)) if sel_idx >= 0 else "weapon"
-	var res: Dictionary = SaveManager.craft_item_from_shards(target_rarity, slot_id)
+	var res: Dictionary = NetworkService.craft_shard_item(target_rarity, slot_id)
 	if bool(res.get("ok", false)):
 		var crafted: Dictionary = res.get("item", {})
-		shards_feedback_label.text = "🔥 หลอมสำเร็จ! ได้รับ [%s] %s" % [str(crafted.get("rarity", target_rarity)), str(crafted.get("name", ""))]
+		shards_feedback_label.text = "หลอมสำเร็จ! ได้รับ [%s] %s"% [str(crafted.get("rarity", target_rarity)), str(crafted.get("name", ""))]
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
 		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
 			kunio_avatar.call("play_raise_weapon")
@@ -1050,13 +1163,13 @@ func _setup_patch_b_cash_sinks_and_codex() -> void:
 	margin.add_child(vbox)
 
 	var header := Label.new()
-	header.text = "💸 เผาเงินเกม (Cash Sinks) & สมุดสะสม Codex"
+	header.text = "เผาเงินเกม (Cash Sinks) & สมุดสะสม Codex"
 	header.add_theme_font_size_override("font_size", 15)
 	header.add_theme_color_override("font_color", COLOR_CRIMSON)
 	vbox.add_child(header)
 
 	var btn_codex := Button.new()
-	btn_codex.text = "📖 เปิดสมุดสะสม 2499 (Codex — โบนัสถาวรทั้งไอดี)"
+	btn_codex.text = "สมุดสะสม / หิ้งพระ 2499 (โบนัสถาวร)"
 	btn_codex.custom_minimum_size = Vector2(0, 38)
 	_style_button(btn_codex, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	btn_codex.pressed.connect(func() -> void:
@@ -1087,7 +1200,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 
 	# 1. Stat training (6 base stats)
 	var t_lbl := Label.new()
-	t_lbl.text = "🏋️ ฝึก Stat พื้นฐาน 6 ค่า (ราคา x1.4/เลเวล)"
+	t_lbl.text = "ฝึก Stat พื้นฐาน 6 ค่า (ราคา x1.4/เลเวล)"
 	t_lbl.add_theme_font_size_override("font_size", 13)
 	t_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_patch_b_box.add_child(t_lbl)
@@ -1116,7 +1229,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 
 	# 2. Corner shop buffs (4 buffs)
 	var s_lbl := Label.new()
-	s_lbl.text = "🥤 ร้านโชห่วยปากซอย (ซื้อบัฟด้วย Cash)"
+	s_lbl.text = "ร้านโชห่วยปากซอย (ซื้อบัฟด้วย Cash)"
 	s_lbl.add_theme_font_size_override("font_size", 13)
 	s_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_patch_b_box.add_child(s_lbl)
@@ -1148,7 +1261,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 	# 3. Safe Deposit (5% fee)
 	var fee_pct: int = int(round(ConfigManager.get_safe_deposit_fee_pct() * 100.0))
 	var safe_lbl := Label.new()
-	safe_lbl.text = "🔐 ตู้เซฟกันล้วง (ค่าธรรมเนียม %d%%): เก็บอยู่ %d Cash" % [fee_pct, SaveManager.get_safe_cash()]
+	safe_lbl.text = "ตู้เซฟกันล้วง (ค่าธรรมเนียม %d%%): เก็บอยู่ %d Cash"% [fee_pct, SaveManager.get_safe_cash()]
 	safe_lbl.add_theme_font_size_override("font_size", 13)
 	safe_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_patch_b_box.add_child(safe_lbl)
@@ -1182,7 +1295,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 	_patch_b_box.add_child(biz_hdr)
 	var biz_lbl := Label.new()
 	biz_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	biz_lbl.text = "🏪 กิจการในซอย (5 กิจการ)"
+	biz_lbl.text = "กิจการในซอย (5 กิจการ)"
 	biz_lbl.add_theme_font_size_override("font_size", 13)
 	biz_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	biz_hdr.add_child(biz_lbl)

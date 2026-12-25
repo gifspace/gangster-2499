@@ -1,0 +1,186 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/avatar/amulet_inspect_modal.gd" id="1_loupe"]
+
+[node name="AmuletInspectModal" type="Control"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_loupe")
+
+[node name="Dim" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.78)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalCard" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(460, 440)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="Center/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="VBox" type="VBoxContainer" parent="Center/ModalCard/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 18
+text = "กล้องส่องพระ 10x"
+horizontal_alignment = 1
+
+[node name="StagePanel" type="Panel" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 180)
+layout_mode = 2
+clip_contents = true
+
+[node name="LightRays" type="ColorRect" parent="Center/ModalCard/Margin/VBox/StagePanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.98, 0.78, 0.25, 0.22)
+
+[node name="AmuletFrameBox" type="PanelContainer" parent="Center/ModalCard/Margin/VBox/StagePanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -46.0
+offset_top = -54.0
+offset_right = 46.0
+offset_bottom = 54.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="AmuletGlyphLabel" type="Label" parent="Center/ModalCard/Margin/VBox/StagePanel/AmuletFrameBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 42
+text = "?"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="LoupeRing" type="PanelContainer" parent="Center/ModalCard/Margin/VBox/StagePanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 96)
+layout_mode = 0
+offset_left = 36.0
+offset_top = 62.0
+offset_right = 132.0
+offset_bottom = 158.0
+
+[node name="LoupeLabel" type="Label" parent="Center/ModalCard/Margin/VBox/StagePanel/LoupeRing"]
+layout_mode = 2
+theme_override_font_size = 13
+text = "10x"
+horizontal_alignment = 1
+vertical_alignment = 2
+
+[node name="FlashRect" type="ColorRect" parent="Center/ModalCard/Margin/VBox/StagePanel"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 0.94, 0.6, 0)
+
+[node name="RarityBadgeLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 14
+text = "[S]"
+horizontal_alignment = 1
+
+[node name="AmuletNameLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 20
+text = "พระเครื่อง 2499"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="FrameStyleLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "กรอบพระ"
+horizontal_alignment = 1
+
+[node name="PassiveDescLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 13
+text = "พุทธคุณ"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ChatLogStatusLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_size = 11
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ShareRow" type="HBoxContainer" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnShareFB" type="Button" parent="Center/ModalCard/Margin/VBox/ShareRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_size = 12
+text = "แชร์อวดพระลงเฟส"
+
+[node name="BtnShareTG" type="Button" parent="Center/ModalCard/Margin/VBox/ShareRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 38)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_size = 12
+text = "แชร์อวดพระลง Telegram"
+
+[node name="BtnClose" type="Button" parent="Center/ModalCard/Margin/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+theme_override_font_size = 14
+text = "เก็บขึ้นหิ้งพระ 2499"

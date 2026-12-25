@@ -83,7 +83,7 @@ func open_draft(is_free_upgrade: bool = false, reason_text: String = "") -> void
 	if not reason_text.is_empty():
 		subtitle_label.text = reason_text
 	elif _is_free_draft_mode:
-		subtitle_label.text = "🎉 อัปขั้นสำเร็จ! เลือกสกิลฟรี 1 จาก 3 ใบ (สิทธิ์ฟรีคงเหลือ %d)" % SaveManager.get_pending_skill_drafts()
+		subtitle_label.text = "อัปขั้นสำเร็จ! เลือกสกิลฟรี 1 จาก 3 ใบ (สิทธิ์ฟรีคงเหลือ %d)"% SaveManager.get_pending_skill_drafts()
 	else:
 		subtitle_label.text = "ล็อคสกิลดีไว้ แล้วจ่าย Gems รีโรลหาสกิลจับคู่คอมโบ 6 ชุด!"
 	draft_status_label.text = "เลือก 1 ใบจากสกิลที่สุ่มขึ้นมาด้านล่าง:"
@@ -166,7 +166,7 @@ func _refresh_owned_skills() -> void:
 		var lock_btn := Button.new()
 		lock_btn.custom_minimum_size = Vector2(68, 28)
 		lock_btn.add_theme_font_size_override("font_size", 11)
-		lock_btn.text = "🔒 ล็อค" if is_locked else "🔓 ปลด"
+		lock_btn.text = "[ล็อก] ล็อค" if is_locked else "[เปิด] ปลด"
 		_style_button(lock_btn, COLOR_CRIMSON if is_locked else COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 		lock_btn.pressed.connect(_on_toggle_skill_lock.bind(sid))
 		hbox.add_child(lock_btn)
@@ -180,7 +180,7 @@ func _refresh_active_combos() -> void:
 
 	var active_ids: Array = SaveManager.check_active_combos(false)
 	var total_combos: int = ConfigManager.get_all_combos().size()
-	combos_header_label.text = "✨ ป้ายคอมโบทำงาน (%d/%d ชุด)" % [active_ids.size(), total_combos]
+	combos_header_label.text = "ป้ายคอมโบทำงาน (%d/%d ชุด)"% [active_ids.size(), total_combos]
 
 	if active_ids.is_empty():
 		var hint_lbl := Label.new()
@@ -210,7 +210,7 @@ func _refresh_active_combos() -> void:
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_font_size_override("font_size", 12)
 		lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
-		lbl.text = "🔥 [คอมโบ] %s — %s" % [str(combo.get("name", "")), str(combo.get("effect", ""))]
+		lbl.text = "[คอมโบ] %s — %s"% [str(combo.get("name", "")), str(combo.get("effect", ""))]
 		m.add_child(lbl)
 
 	if not badge_panels.is_empty() and is_inside_tree():
@@ -277,7 +277,7 @@ func _refresh_draft_choices() -> void:
 			syn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			syn_lbl.add_theme_font_size_override("font_size", 11)
 			syn_lbl.add_theme_color_override("font_color", COLOR_OK)
-			syn_lbl.text = "🔥 จับคู่คอมโบ [%s]: %s" % [str(potential_combo.get("name", "")), str(potential_combo.get("effect", ""))]
+			syn_lbl.text = "จับคู่คอมโบ [%s]: %s"% [str(potential_combo.get("name", "")), str(potential_combo.get("effect", ""))]
 			text_box.add_child(syn_lbl)
 
 		var pick_btn := Button.new()
@@ -350,18 +350,18 @@ func _on_pick_skill_pressed(skill_id: String) -> void:
 	var unlocked_combos: Array = res.get("newly_unlocked_combos", [])
 	if not unlocked_combos.is_empty():
 		var first_c: Dictionary = unlocked_combos[0]
-		draft_status_label.text = "🔥 ติดตั้ง [%s] และปลดล็อกคอมโบ [%s]!" % [
+		draft_status_label.text = "ติดตั้ง [%s] และปลดล็อกคอมโบ [%s]!"% [
 			str(sk_dict.get("name", "")),
 			str(first_c.get("name", "")),
 		]
 	else:
-		draft_status_label.text = "✅ ติดตั้งสกิล [%s] เรียบร้อยแล้ว!" % str(sk_dict.get("name", ""))
+		draft_status_label.text = "[OK] ติดตั้งสกิล [%s] เรียบร้อยแล้ว!" % str(sk_dict.get("name", ""))
 
 	_is_free_draft_mode = SaveManager.get_pending_skill_drafts() > 0
 	_selected_replace_idx = -1
 	_current_choices = SaveManager.generate_skill_draft_choices("")
 	if _is_free_draft_mode:
-		subtitle_label.text = "🎉 ยังมีสิทธิ์เลือกสกิลฟรีคงเหลือ %d ครั้ง!" % SaveManager.get_pending_skill_drafts()
+		subtitle_label.text = "ยังมีสิทธิ์เลือกสกิลฟรีคงเหลือ %d ครั้ง!"% SaveManager.get_pending_skill_drafts()
 	else:
 		subtitle_label.text = "ล็อคสกิลดีไว้ แล้วจ่าย Gems รีโรลหาสกิลจับคู่คอมโบ 6 ชุด!"
 	refresh_view()
@@ -386,9 +386,9 @@ func _on_reroll_draft_pressed() -> void:
 
 	var pity_hit: String = str(res.get("pity_triggered", ""))
 	if not pity_hit.is_empty():
-		draft_status_label.text = "🌟 ติดการันตี Pity %s! ดันสกิลคู่คอมโบขึ้นมาให้เลือกแล้ว (-%d Gems)" % [pity_hit, int(res.get("cost", 0))]
+		draft_status_label.text = "ติดการันตี Pity %s! ดันสกิลคู่คอมโบขึ้นมาให้เลือกแล้ว (-%d Gems)"% [pity_hit, int(res.get("cost", 0))]
 	else:
-		draft_status_label.text = "🎲 สุ่มสกิลชุดใหม่ 3 ใบเรียบร้อย (-%d Gems)" % int(res.get("cost", 0))
+		draft_status_label.text = "สุ่มสกิลชุดใหม่ 3 ใบเรียบร้อย (-%d Gems)"% int(res.get("cost", 0))
 	refresh_view()
 
 

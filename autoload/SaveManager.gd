@@ -101,14 +101,12 @@ func _create_default_state() -> Dictionary:
 
 	var default_equip: Dictionary = {}
 	var default_unlocked_equip: Dictionary = {}
-	var equip_slots: Array = ConfigManager.get_equipment_slots()
-	for entry in equip_slots:
-		if entry is Dictionary:
-			var slot_dict: Dictionary = entry
-			var slot_id: String = str(slot_dict.get("id", ""))
-			if not slot_id.is_empty():
-				default_equip[slot_id] = {}
-				default_unlocked_equip[slot_id] = false
+	var equip_cats: Array[Dictionary] = ConfigManager.get_equipment_categories()
+	for entry in equip_cats:
+		var cat_id: String = str(entry.get("id", ""))
+		if not cat_id.is_empty():
+			default_equip[cat_id] = {}
+			default_unlocked_equip[cat_id] = true
 
 	return {
 		"onboarding_completed": false,
@@ -195,6 +193,7 @@ func _create_default_state() -> Dictionary:
 		"turf_businesses": {},
 		"codex_unlocked": {
 			"items": [],
+			"amulets": [],
 			"body_parts": [],
 			"occupations": [],
 		},
@@ -584,15 +583,39 @@ func recalculate_stats() -> Dictionary:
 			if not stat_key.is_empty() and stats.has(stat_key):
 				stats[stat_key] = float(stats[stat_key]) + bonus_pct
 
-	# 2. Equipment bonuses (3 slots: weapon, charm, flex)
+	# 2. Equipment bonuses (4 categories: weapon, amulet, drip, flex; max 3 active slots)
+	var equip_all_stats_pct: float = 0.0
+	var equip_anti_steal_pct: float = 0.0
 	var equip_dict: Dictionary = state.get("equipment", {})
 	for slot_id in equip_dict.keys():
 		var item_entry: Variant = equip_dict[slot_id]
 		if item_entry is Dictionary and not (item_entry as Dictionary).is_empty():
 			var item_dict: Dictionary = item_entry
-			var mods: Variant = item_dict.get("mod", item_dict.get("stat_mods", {}))
+			var mods: Variant = item_dict.get("mod", item_dict.get("stats", item_dict.get("stat_mods", {})))
 			if mods is Dictionary:
 				_apply_mod_dict(stats, mods as Dictionary)
+			var ptype: String = str(item_dict.get("passive_type", "none"))
+			var pval: float = float(item_dict.get("passive_value", 0.0))
+			match ptype:
+				"steal_cd_reduce":
+					stats["cooldown_reduce_pct"] = float(stats["cooldown_reduce_pct"]) + pval
+				"turf_income_pct":
+					stats["idle_cash_pct"] = float(stats["idle_cash_pct"]) + pval
+				"cash_mult":
+					stats["popup_cash_pct"] = float(stats["popup_cash_pct"]) + pval
+				"auction_mult":
+					stats["bid_value_pct"] = float(stats["bid_value_pct"]) + pval
+				"anti_steal":
+					equip_anti_steal_pct += pval
+				"all_stats_pct":
+					equip_all_stats_pct += pval
+			var extra_p: Variant = item_dict.get("extra_passives", {})
+			if extra_p is Dictionary:
+				if (extra_p as Dictionary).has("anti_steal"):
+					equip_anti_steal_pct += float((extra_p as Dictionary).get("anti_steal", 0.0))
+				if (extra_p as Dictionary).has("turf_income_pct"):
+					stats["idle_cash_pct"] = float(stats["idle_cash_pct"]) + float((extra_p as Dictionary).get("turf_income_pct", 0.0))
+	stats["anti_steal_pct"] = clampf(equip_anti_steal_pct, 0.0, 0.75)
 
 	# 3. Occupation bonuses (regular 10 lines evolved by tier + 4 gender-specific secret jobs)
 	var occ_id: String = str(state.get("occupation_id", ""))
@@ -753,6 +776,15 @@ func recalculate_stats() -> Dictionary:
 		var chat_cfg: Dictionary = ConfigManager.get_daily_chat_reward_config()
 		stats["active_exp_pct"] = float(stats["active_exp_pct"]) + float(chat_cfg.get("exp_buff_pct", 0.10))
 
+	# 5f. Patch D: Amulet Altar permanent collection bonus (+1% per unique amulet, capped at +25%)
+	# plus equipment all_stats_pct passive (e.g. dr_white_silk_suit +15%)
+	var altar_bonus_pct: float = get_amulet_altar_bonus_pct()
+	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
+	var total_all_stat_mult: float = 1.0 + altar_bonus_pct + equip_all_stats_pct
+	if total_all_stat_mult > 1.0:
+		for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+			stats[base_k] = snappedf(float(stats[base_k]) * total_all_stat_mult, 0.01)
+
 	# 6. Derive item_drop_rate (DEX contributes modestly) and enforce hard cap [0.01, 0.10]
 	var dex_drop_bonus: float = (float(stats["DEX"]) / 100.0) * 0.05
 	var final_drop_rate: float = clampf(float(stats["item_drop_rate"]) + dex_drop_bonus, min_drop, max_drop)
@@ -827,7 +859,7 @@ func add_exp(amount: int, log_level_up: bool = true) -> Dictionary:
 	EventBus.level_changed.emit(cur_level, cur_exp, req_exp)
 	EventBus.exp_changed.emit(float(cur_exp), int(state.get("tier", 1)))
 	if levels_up > 0 and log_level_up:
-		EventBus.post_auto_log("⬆️ อัปเลเวลเป็น Lv.%d! (ต้องการ %d EXP สำหรับเลเวลถัดไป)" % [cur_level, req_exp], "level")
+		EventBus.post_auto_log("อัปเลเวลเป็น Lv.%d! (ต้องการ %d EXP สำหรับเลเวลถัดไป)"% [cur_level, req_exp], "level")
 	return {"gained": amount, "levels_up": levels_up, "level": cur_level, "exp": cur_exp, "exp_to_next": req_exp}
 
 
@@ -1171,44 +1203,249 @@ func unlock_equipment_slot(slot_id: String) -> Dictionary:
 func add_item_to_inventory(item_data: Dictionary) -> void:
 	if item_data.is_empty():
 		return
+	var item_copy: Dictionary = item_data.duplicate(true)
+	var cat_id: String = ConfigManager.normalize_equipment_category(str(item_copy.get("category", item_copy.get("slot_id", ""))))
+	if not cat_id.is_empty():
+		item_copy["category"] = cat_id
+		item_copy["slot_id"] = cat_id
 	var inv: Array = state.get("inventory", [])
-	inv.append(item_data)
+	inv.append(item_copy)
 	state["inventory"] = inv
+
+	var cid: String = str(item_copy.get("id", item_copy.get("catalog_id", item_copy.get("name", ""))))
+	if not cid.is_empty():
+		register_codex_unlock("items", cid)
+		if cat_id == "amulet":
+			register_codex_unlock("amulets", cid)
+
 	save_game()
-	EventBus.item_dropped.emit(item_data)
+	EventBus.item_dropped.emit(item_copy)
 	EventBus.inventory_changed.emit(inv)
 
+	var rarity_str: String = str(item_copy.get("rarity", "C")).strip_edges().to_upper()
+	if cat_id == "amulet" and RARE_DROP_RARITIES.has(rarity_str):
+		EventBus.amulet_obtained_rare.emit(item_copy)
 
-func equip_item(item_uid: String) -> Dictionary:
+
+func get_equipped_categories() -> Array[String]:
+	var result: Array[String] = []
+	var equip_dict: Dictionary = state.get("equipment", {})
+	for cat_id in ["weapon", "amulet", "drip", "flex"]:
+		var entry: Variant = equip_dict.get(cat_id, {})
+		if entry is Dictionary and not (entry as Dictionary).is_empty():
+			result.append(cat_id)
+	return result
+
+
+func get_equipped_items_list() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var equip_dict: Dictionary = state.get("equipment", {})
+	for cat_id in ["weapon", "amulet", "drip", "flex"]:
+		var entry: Variant = equip_dict.get(cat_id, {})
+		if entry is Dictionary and not (entry as Dictionary).is_empty():
+			var d: Dictionary = (entry as Dictionary).duplicate(true)
+			d["category"] = cat_id
+			d["slot_id"] = cat_id
+			result.append(d)
+	return result
+
+
+func get_equipped_passives() -> Dictionary:
+	var passives: Dictionary = {
+		"invulnerable_block_chance": 0.0,
+		"cheat_death_once": false,
+		"boss_dmg_reduce": 0.0,
+		"reflect_dmg": 0.0,
+		"move_gauge_mult": 1.0,
+		"wave_start_stun": 0.0,
+		"aoe_every_n_hits": 0,
+		"bounce_hit": 0,
+		"bleed_dot": 0.0,
+		"crit_dmg_mult": 1.75,
+		"crit_chance_bonus": 0.0,
+		"piercing_wave": 0.0,
+		"rapid_barrage_zoom": 0,
+		"accuracy_vs_fast": 0.0,
+		"steal_cd_reduce": 0.0,
+		"evade": 0.0,
+		"wave_walk_speed": 0.0,
+		"all_stats_pct": 0.0,
+		"double_sandal_max_spd": false,
+		"stage_clear_vespa": false,
+		"team_aura_buff": 0.0,
+		"wave_entry_ram": 0.0,
+		"sidekick_assist": 0.0,
+		"turf_income_pct": 0.0,
+		"bodyguards": 0,
+		"province_broadcast": false,
+		"soi_war_drummer_buff": 0.0,
+		"anti_steal": 0.0,
+		"cash_mult": 0.0,
+		"auction_mult": 0.0,
+		"flirt_mult": 1.0,
+		"golden_aura": false,
+	}
+	for item in get_equipped_items_list():
+		var cat_id: String = str(item.get("category", ""))
+		var rarity: String = str(item.get("rarity", "C")).to_upper()
+		if cat_id == "amulet" and rarity in ["S", "LEGEND", "MYTHIC"]:
+			var base_blk: float = 0.15 if rarity == "S" else (0.22 if rarity == "LEGEND" else 0.30)
+			passives["invulnerable_block_chance"] = maxf(float(passives["invulnerable_block_chance"]), base_blk)
+
+		var ptype: String = str(item.get("passive_type", "none"))
+		var pval: float = float(item.get("passive_value", 0.0))
+		_accumulate_passive(passives, ptype, pval)
+
+		var extra_var: Variant = item.get("extra_passives", {})
+		if extra_var is Dictionary:
+			for ek in (extra_var as Dictionary).keys():
+				_accumulate_passive(passives, str(ek), (extra_var as Dictionary)[ek])
+	return passives
+
+
+func _accumulate_passive(passives: Dictionary, ptype: String, raw_val: Variant) -> void:
+	match ptype:
+		"cheat_death_once":
+			if bool(raw_val) or float(raw_val) > 0.0:
+				passives["cheat_death_once"] = true
+		"boss_dmg_reduce":
+			passives["boss_dmg_reduce"] = clampf(float(passives["boss_dmg_reduce"]) + float(raw_val), 0.0, 0.75)
+		"reflect_dmg":
+			passives["reflect_dmg"] = float(passives["reflect_dmg"]) + float(raw_val)
+		"move_gauge_mult":
+			passives["move_gauge_mult"] = maxf(float(passives["move_gauge_mult"]), float(raw_val))
+		"wave_start_stun":
+			passives["wave_start_stun"] = maxf(float(passives["wave_start_stun"]), float(raw_val))
+		"aoe_every_n_hits":
+			var n_hits: int = maxi(int(raw_val), 1)
+			var cur_n: int = int(passives["aoe_every_n_hits"])
+			passives["aoe_every_n_hits"] = n_hits if cur_n <= 0 else mini(cur_n, n_hits)
+		"bounce_hit":
+			passives["bounce_hit"] = maxi(int(passives["bounce_hit"]), int(raw_val))
+		"bleed_dot":
+			passives["bleed_dot"] = float(passives["bleed_dot"]) + float(raw_val)
+		"crit_dmg_mult":
+			passives["crit_dmg_mult"] = maxf(float(passives["crit_dmg_mult"]), float(raw_val))
+		"crit_chance_bonus":
+			passives["crit_chance_bonus"] = float(passives["crit_chance_bonus"]) + float(raw_val)
+		"piercing_wave":
+			passives["piercing_wave"] = maxf(float(passives["piercing_wave"]), float(raw_val))
+		"rapid_barrage_zoom":
+			passives["rapid_barrage_zoom"] = maxi(int(passives["rapid_barrage_zoom"]), int(raw_val))
+		"accuracy_vs_fast":
+			passives["accuracy_vs_fast"] = float(passives["accuracy_vs_fast"]) + float(raw_val)
+		"steal_cd_reduce":
+			passives["steal_cd_reduce"] = float(passives["steal_cd_reduce"]) + float(raw_val)
+		"evade":
+			passives["evade"] = clampf(float(passives["evade"]) + float(raw_val), 0.0, 0.65)
+		"wave_walk_speed":
+			passives["wave_walk_speed"] = float(passives["wave_walk_speed"]) + float(raw_val)
+		"all_stats_pct":
+			passives["all_stats_pct"] = float(passives["all_stats_pct"]) + float(raw_val)
+		"double_sandal_max_spd":
+			if bool(raw_val) or float(raw_val) > 0.0:
+				passives["double_sandal_max_spd"] = true
+		"stage_clear_vespa":
+			if bool(raw_val) or float(raw_val) > 0.0:
+				passives["stage_clear_vespa"] = true
+		"team_aura_buff":
+			passives["team_aura_buff"] = float(passives["team_aura_buff"]) + float(raw_val)
+		"wave_entry_ram":
+			passives["wave_entry_ram"] = maxf(float(passives["wave_entry_ram"]), float(raw_val))
+		"sidekick_assist":
+			passives["sidekick_assist"] = maxf(float(passives["sidekick_assist"]), float(raw_val))
+		"turf_income_pct":
+			passives["turf_income_pct"] = float(passives["turf_income_pct"]) + float(raw_val)
+		"bodyguards":
+			passives["bodyguards"] = maxi(int(passives["bodyguards"]), int(raw_val))
+		"province_broadcast":
+			if bool(raw_val):
+				passives["province_broadcast"] = true
+		"soi_war_drummer_buff":
+			passives["soi_war_drummer_buff"] = float(passives["soi_war_drummer_buff"]) + float(raw_val)
+		"anti_steal":
+			passives["anti_steal"] = clampf(float(passives["anti_steal"]) + float(raw_val), 0.0, 0.75)
+		"cash_mult":
+			passives["cash_mult"] = float(passives["cash_mult"]) + float(raw_val)
+		"auction_mult":
+			passives["auction_mult"] = float(passives["auction_mult"]) + float(raw_val)
+		"flirt_mult":
+			passives["flirt_mult"] = maxf(float(passives["flirt_mult"]), float(raw_val))
+		"golden_aura":
+			if bool(raw_val):
+				passives["golden_aura"] = true
+
+
+func get_amulet_altar_bonus_pct() -> float:
+	var codex_var: Variant = state.get("codex_unlocked", {})
+	if not (codex_var is Dictionary):
+		return 0.0
+	var am_var: Variant = (codex_var as Dictionary).get("amulets", [])
+	var count: int = (am_var as Array).size() if am_var is Array else 0
+	return minf(float(count) * 0.01, 0.25)
+
+
+func equip_item(item_uid: String, replace_category: String = "") -> Dictionary:
 	var inv: Array = state.get("inventory", [])
 	var found_item: Dictionary = {}
 	for entry in inv:
 		if entry is Dictionary and str((entry as Dictionary).get("uid", "")) == item_uid:
-			found_item = entry as Dictionary
+			found_item = (entry as Dictionary).duplicate(true)
 			break
 
 	if found_item.is_empty():
 		return {"ok": false, "reason": "not_found"}
 
-	var slot_id: String = str(found_item.get("slot_id", ""))
-	if not is_equipment_slot_unlocked(slot_id):
-		return {"ok": false, "reason": "slot_locked", "slot_id": slot_id}
+	var cat_id: String = ConfigManager.normalize_equipment_category(str(found_item.get("category", found_item.get("slot_id", ""))))
+	if cat_id.is_empty():
+		return {"ok": false, "reason": "invalid_category"}
+	found_item["category"] = cat_id
+	found_item["slot_id"] = cat_id
 
 	var equip_dict: Dictionary = state.get("equipment", {})
-	equip_dict[slot_id] = found_item.duplicate(true)
+	if equip_dict.has("charm"):
+		if not (equip_dict.get("amulet", {}) is Dictionary) or (equip_dict.get("amulet", {}) as Dictionary).is_empty():
+			equip_dict["amulet"] = equip_dict["charm"]
+		equip_dict.erase("charm")
+
+	var equipped_cats: Array[String] = get_equipped_categories()
+	var max_slots: int = ConfigManager.get_max_equipped_slots()
+	var already_in_cat: bool = equipped_cats.has(cat_id)
+
+	if not already_in_cat and equipped_cats.size() >= max_slots:
+		var norm_replace: String = ConfigManager.normalize_equipment_category(replace_category)
+		if norm_replace.is_empty() or not equipped_cats.has(norm_replace):
+			return {
+				"ok": false,
+				"reason": "slots_full",
+				"max_slots": max_slots,
+				"equipped_categories": equipped_cats,
+				"item": found_item,
+			}
+		equip_dict[norm_replace] = {}
+
+	equip_dict[cat_id] = found_item
 	state["equipment"] = equip_dict
 	recalculate_stats()
 	save_game()
 	EventBus.equipment_changed.emit(equip_dict)
-	EventBus.post_auto_log("สวมใส่ [%s] %s" % [str(found_item.get("rarity", "C")), str(found_item.get("name", ""))], "equipment")
-	return {"ok": true, "slot_id": slot_id, "item": found_item}
+	EventBus.post_auto_log("สวมใส่ [%s] %s (%s)" % [
+		str(found_item.get("rarity", "C")),
+		str(found_item.get("name_th", found_item.get("name", ""))),
+		ConfigManager.get_equipment_category_name(cat_id),
+	], "equipment")
+	return {"ok": true, "slot_id": cat_id, "category": cat_id, "item": found_item}
 
 
 func unequip_slot(slot_id: String) -> void:
+	var norm_cat: String = ConfigManager.normalize_equipment_category(slot_id)
 	var equip_dict: Dictionary = state.get("equipment", {})
-	if not equip_dict.has(slot_id):
+	if not norm_cat.is_empty() and equip_dict.has(norm_cat):
+		equip_dict[norm_cat] = {}
+	elif equip_dict.has(slot_id):
+		equip_dict[slot_id] = {}
+	else:
 		return
-	equip_dict[slot_id] = {}
 	state["equipment"] = equip_dict
 	recalculate_stats()
 	save_game()
@@ -1334,7 +1571,10 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 	var target_type: String = str(target_data.get("type", "npc"))
 	var target_tier: int = maxi(int(target_data.get("tier", 1)), 1)
 	var target_role: String = str(target_data.get("role", ""))
-	var success_chance: float = get_steal_success_chance(target_tier)
+	var base_success_chance: float = get_steal_success_chance(target_tier)
+	var anti_steal_info: Dictionary = NetworkService.calculate_steal_chance(base_success_chance, target_data)
+	var success_chance: float = float(anti_steal_info.get("effective_chance", base_success_chance))
+	var target_anti_steal_pct: float = float(anti_steal_info.get("anti_steal_pct", 0.0))
 	var drop_rate: float = get_steal_item_drop_rate()
 	var stats_dict: Dictionary = state.get("user_activity_stats", {})
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
@@ -1346,6 +1586,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 		"target_type": target_type,
 		"target_tier": target_tier,
 		"success_chance": success_chance,
+		"target_anti_steal_pct": target_anti_steal_pct,
 		"drop_rate": drop_rate,
 		"cash_gained": 0,
 		"fine_paid": 0,
@@ -1378,7 +1619,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 				if RARE_DROP_RARITIES.has(rarity_str):
 					result["is_rare_celebration"] = true
 					EventBus.post_auto_log(
-						"🎉 แตกแตนทั้งซอย! %s ล้วงได้ [%s] %s จาก %s!" % [
+						"แตกแตนทั้งซอย! %s ล้วงได้ [%s] %s จาก %s!"% [
 							player_name,
 							rarity_str,
 							str(dropped_item.get("name", "")),
@@ -1388,7 +1629,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 					)
 				else:
 					EventBus.post_auto_log(
-						"🎒 %s ล้วงกระเป๋า %s ได้เงิน +%d Cash และหยิบติดมือ [%s] %s" % [
+						"%s ล้วงกระเป๋า %s ได้เงิน +%d Cash และหยิบติดมือ [%s] %s"% [
 							player_name,
 							target_name,
 							cash_loot,
@@ -1424,7 +1665,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 				var hide_name: bool = has_combo("silent_thief") and randf() < 0.35
 				var actor_txt: String = "มือดีนิรนาม" if hide_name else player_name
 				EventBus.post_auto_log(
-					"🕵️ %s แอบล้วง %s (ผู้เล่น T%d) ได้ +%d Cash — รอลุ้นจับคาหนังคาเขา %d นาที!" % [
+					"%s แอบล้วง %s (ผู้เล่น T%d) ได้ +%d Cash — รอลุ้นจับคาหนังคาเขา %d นาที!"% [
 						actor_txt,
 						target_name,
 						target_tier,
@@ -1437,7 +1678,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 			if dropped_item.is_empty():
 				var role_suffix: String = " (%s)" % target_role if not target_role.is_empty() else ""
 				EventBus.post_auto_log(
-					"💨 %s ล้วง %s%s สำเร็จทันที! รับ +%d Cash" % [player_name, target_name, role_suffix, cash_loot],
+					"%s ล้วง %s%s สำเร็จทันที! รับ +%d Cash"% [player_name, target_name, role_suffix, cash_loot],
 					"steal"
 				)
 	else:
@@ -1458,7 +1699,7 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 		result["fine_paid"] = fine
 
 		EventBus.post_auto_log(
-			"🚨 ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา! เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)" % [
+			"ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา! เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)"% [
 				player_name,
 				target_name,
 				fine,
@@ -1511,7 +1752,7 @@ func simulate_counter_caught_alert(record_id: String = "") -> Dictionary:
 
 	var target_name: String = str(chosen.get("target_name", "นักเลงร่วมซอย"))
 	var cash_stolen: int = int(chosen.get("cash_stolen", 150))
-	var msg: String = "⚠️ จับคาหนังคาเขา! %s รู้ตัวแล้วว่าโดนล้วงไป %d Cash — กำลังวิ่งไล่กวดเอาคืน!" % [target_name, cash_stolen]
+	var msg: String = "จับคาหนังคาเขา! %s รู้ตัวแล้วว่าโดนล้วงไป %d Cash — กำลังวิ่งไล่กวดเอาคืน!"% [target_name, cash_stolen]
 	EventBus.post_auto_log(msg, "counter_alert")
 	return {"ok": true, "message": msg, "record": chosen}
 
@@ -1576,7 +1817,7 @@ func activate_hot_time(event_id: String = "") -> Dictionary:
 	save_game()
 	EventBus.flash_hot_time_changed.emit(chosen_ev, float(duration_sec))
 	EventBus.post_auto_log(
-		"🔥 Flash Hot-Time (15 นาที): %s เริ่มแล้ว!" % str(chosen_ev.get("name", "")),
+		"Flash Hot-Time (15 นาที): %s เริ่มแล้ว!"% str(chosen_ev.get("name", "")),
 		"hot_time"
 	)
 	return {"active": true, "event": chosen_ev, "remaining_sec": float(duration_sec)}
@@ -1629,7 +1870,7 @@ func claim_active_cash_popup(event_title: String) -> Dictionary:
 	state["active_exp"] = float(state.get("active_exp", 0.0)) + bonus_exp
 	EventBus.exp_changed.emit(float(state["active_exp"]), tier_num)
 	EventBus.post_auto_log(
-		"💰 เก็บเงินด่วน [%s] รับ +%d Cash และ +%.0f Active EXP!" % [event_title, final_cash, bonus_exp],
+		"เก็บเงินด่วน [%s] รับ +%d Cash และ +%.0f Active EXP!"% [event_title, final_cash, bonus_exp],
 		"cash_popup"
 	)
 	return {"cash": final_cash, "exp": bonus_exp, "title": event_title}
@@ -1725,12 +1966,12 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 			if randf() < 0.80:
 				cash_delta = int(round(float(randi_range(160, 320) * tier_num) * reward_mult))
 				exp_delta = round(90.0 * reward_mult)
-				summary_text = "🌿 %s เร่ขายสมุนไพรผีบอกขายดีเทน้ำเทท่า! รับ +%d Cash, +%.0f EXP" % [player_name, cash_delta, exp_delta]
+				summary_text = "%s เร่ขายสมุนไพรผีบอกขายดีเทน้ำเทท่า! รับ +%d Cash, +%.0f EXP"% [player_name, cash_delta, exp_delta]
 			else:
 				outcome_success = false
 				cash_delta = int(round(float(60 * tier_num) * reward_mult))
 				exp_delta = 40.0
-				summary_text = "🌿 %s ขายยาผีบอกแต่รสขมปี๋โดนลูกค้าบ่นยับ! ได้ค่าน้ำชามา +%d Cash" % [player_name, cash_delta]
+				summary_text = "%s ขายยาผีบอกแต่รสขมปี๋โดนลูกค้าบ่นยับ! ได้ค่าน้ำชามา +%d Cash"% [player_name, cash_delta]
 		"flirt_soi":
 			if randf() < 0.55:
 				stat_updated_key = "flirt_success"
@@ -1738,13 +1979,13 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				cash_delta = int(round(float(randi_range(120, 240) * tier_num) * reward_mult))
 				exp_delta = round(120.0 * reward_mult)
 				_set_active_buff("cha_buff", 1800, "CHA +15% & ค่าตัวบิดดิ้งพุ่ง")
-				summary_text = "💘 %s หยอดมุกจีบติดกลางซอย! ค่าตัวพุ่ง + ได้บัฟ CHA (%d ครั้ง)" % [player_name, stat_updated_val]
+				summary_text = "%s หยอดมุกจีบติดกลางซอย! ค่าตัวพุ่ง + ได้บัฟ CHA (%d ครั้ง)"% [player_name, stat_updated_val]
 			else:
 				outcome_success = false
 				stat_updated_key = "flirt_caught"
 				stat_updated_val = increment_activity_stat("flirt_caught", 1)
 				log_category = "drama"
-				summary_text = "💔 ดราม่าลั่นซอย! %s โดนจับได้คาหนังคาเขาว่าจีบซ้อน โดนสาดน้ำไล่! (โดนจับ %d ครั้ง)" % [player_name, stat_updated_val]
+				summary_text = "ดราม่าลั่นซอย! %s โดนจับได้คาหนังคาเขาว่าจีบซ้อน โดนสาดน้ำไล่! (โดนจับ %d ครั้ง)"% [player_name, stat_updated_val]
 		"hilo_market":
 			var base_bet: int = maxi(150 * tier_num, mini(floori(float(state.get("cash", 0)) / 5.0), 1000 * tier_num))
 			var win_chance: float = 0.42
@@ -1755,7 +1996,7 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				cash_delta = int(round(float(base_bet) * mult * reward_mult))
 				exp_delta = round(100.0 * reward_mult)
 				log_category = "gamble"
-				summary_text = "🎲 %s แทงไฮโลหลังตลาดเข้าเต็มๆ x%.1f! กวาดกำไร +%d Cash" % [player_name, mult, cash_delta]
+				summary_text = "%s แทงไฮโลหลังตลาดเข้าเต็มๆ x%.1f! กวาดกำไร +%d Cash"% [player_name, mult, cash_delta]
 			else:
 				outcome_success = false
 				stat_updated_key = "gamble_loss"
@@ -1765,7 +2006,7 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 					actual_loss = int(round(float(actual_loss) * 0.80))
 				cash_delta = -actual_loss
 				log_category = "drama"
-				summary_text = "💸 %s แทงไฮโลหลังตลาดกินเรียบ! เสีย %d Cash (แพ้สะสม %d ครั้ง)" % [player_name, actual_loss, stat_updated_val]
+				summary_text = "%s แทงไฮโลหลังตลาดกินเรียบ! เสีย %d Cash (แพ้สะสม %d ครั้ง)"% [player_name, actual_loss, stat_updated_val]
 		"rob_shop":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
@@ -1774,13 +2015,13 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				shards_delta = randi_range(1, 2)
 				exp_delta = round(260.0 * reward_mult)
 				log_category = "heist"
-				summary_text = "💰 %s งัดตู้เซฟเจ๊ใหญ่สำเร็จ! กวาด +%d Cash + เศษตั๋วรีโรล +%d" % [player_name, cash_delta, shards_delta]
+				summary_text = "%s งัดตู้เซฟเจ๊ใหญ่สำเร็จ! กวาด +%d Cash + เศษตั๋วรีโรล +%d"% [player_name, cash_delta, shards_delta]
 			else:
 				outcome_success = false
 				var fine: int = mini(int(state.get("cash", 0)), 180 * tier_num)
 				cash_delta = -fine
 				log_category = "drama"
-				summary_text = "🔪 เจ๊ใหญ่ถืออีโต้วิ่งไล่! %s ปล้นพลาดเผ่นป่าราบ เสียค่าทำขวัญ %d Cash" % [player_name, fine]
+				summary_text = "เจ๊ใหญ่ถืออีโต้วิ่งไล่! %s ปล้นพลาดเผ่นป่าราบ เสียค่าทำขวัญ %d Cash"% [player_name, fine]
 		"ambush_soi":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
@@ -1788,30 +2029,30 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				cash_delta = int(round(float(randi_range(260, 480) * tier_num) * reward_mult))
 				exp_delta = round(140.0 * reward_mult)
 				_set_active_buff("aura_buff", 1800, "AURA +15% บารมีปากซอย")
-				summary_text = "👊 %s ดักเก็บส่วยหน้าปากซอยสำเร็จ! รับ +%d Cash + บัฟ AURA" % [player_name, cash_delta]
+				summary_text = "%s ดักเก็บส่วยหน้าปากซอยสำเร็จ! รับ +%d Cash + บัฟ AURA"% [player_name, cash_delta]
 			else:
 				outcome_success = false
 				exp_delta = 50.0
 				log_category = "drama"
-				summary_text = "🏃 %s ดักผิดคนเจอขาใหญ่ซอยข้างๆ สวนกลับจนต้องวิ่งหนี!" % player_name
+				summary_text = "%s ดักผิดคนเจอขาใหญ่ซอยข้างๆ สวนกลับจนต้องวิ่งหนี!"% player_name
 		"scout_soi":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
 			if randf() < 0.75:
 				exp_delta = round(220.0 * reward_mult)
 				_set_active_buff("steal_and_drop_buff", 3600, "บัฟสอดแนม: ล้วงแม่นและดรอปดีขึ้น")
-				summary_text = "🕵️ %s แอบซุ่มดูลาดเลาซอยอื่นสำเร็จ! ได้บัฟล้วงกระเป๋า +%.0f EXP" % [player_name, exp_delta]
+				summary_text = "%s แอบซุ่มดูลาดเลาซอยอื่นสำเร็จ! ได้บัฟล้วงกระเป๋า +%.0f EXP"% [player_name, exp_delta]
 			else:
 				outcome_success = false
 				exp_delta = 60.0
 				log_category = "drama"
-				summary_text = "🐕 %s แอบซุ่มแต่หมาในซอยเห่าลั่น! เผ่นกลับแทบไม่ทัน" % player_name
+				summary_text = "%s แอบซุ่มแต่หมาในซอยเห่าลั่น! เผ่นกลับแทบไม่ทัน"% player_name
 		"vespa_ride":
 			if randf() < 0.60:
 				exp_delta = round(420.0 * reward_mult)
 				cash_delta = int(round(float(randi_range(200, 360) * tier_num) * reward_mult))
 				_set_active_buff("steal_cd_buff", 3600, "บัฟแว้นพระนคร: ลดคูลดาวน์ขโมย")
-				summary_text = "🛵 %s บิดเวสป้าแว้นรอบพระนครเท่จัด! รับ +%.0f EXP, +%d Cash" % [player_name, exp_delta, cash_delta]
+				summary_text = "%s บิดเวสป้าแว้นรอบพระนครเท่จัด! รับ +%.0f EXP, +%d Cash"% [player_name, exp_delta, cash_delta]
 			else:
 				outcome_success = false
 				stat_updated_key = "vespa_crash"
@@ -1820,24 +2061,24 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				cash_delta = -repair
 				exp_delta = 100.0
 				log_category = "drama"
-				summary_text = "💥 แหกโค้ง! %s แว้นเวสป้ารถพังลงข้างทาง เสียค่าซ่อม %d Cash (แหกโค้ง %d ครั้ง)" % [player_name, repair, stat_updated_val]
+				summary_text = "แหกโค้ง! %s แว้นเวสป้ารถพังลงข้างทาง เสียค่าซ่อม %d Cash (แหกโค้ง %d ครั้ง)"% [player_name, repair, stat_updated_val]
 		"secret_delivery":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
 			if randf() < 0.75:
 				if randf() < 0.55:
 					gems_delta = randi_range(8, 18)
-					summary_text = "📦 %s ส่งของลับท้ายตลาดถึงมือเจ้าพ่อ! รับ +%d Gems" % [player_name, gems_delta]
+					summary_text = "%s ส่งของลับท้ายตลาดถึงมือเจ้าพ่อ! รับ +%d Gems"% [player_name, gems_delta]
 				else:
 					shards_delta = randi_range(2, 4)
 					cash_delta = int(round(float(300 * tier_num) * reward_mult))
-					summary_text = "📦 %s ส่งของลับท้ายตลาดสำเร็จ! รับเศษตั๋วรีโรล +%d และ +%d Cash" % [player_name, shards_delta, cash_delta]
+					summary_text = "%s ส่งของลับท้ายตลาดสำเร็จ! รับเศษตั๋วรีโรล +%d และ +%d Cash"% [player_name, shards_delta, cash_delta]
 				exp_delta = round(240.0 * reward_mult)
 			else:
 				outcome_success = false
 				cash_delta = int(round(float(100 * tier_num) * reward_mult))
 				log_category = "drama"
-				summary_text = "🚓 %s เกือบเจอด่านตรวจท้ายตลาด ต้องรีบโยนห่อหนี ได้ค่าเหนื่อย +%d Cash" % [player_name, cash_delta]
+				summary_text = "%s เกือบเจอด่านตรวจท้ายตลาด ต้องรีบโยนห่อหนี ได้ค่าเหนื่อย +%d Cash"% [player_name, cash_delta]
 		"temple_boxing":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
@@ -1846,13 +2087,13 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 				exp_delta = round(500.0 * reward_mult)
 				_grant_title("แชมป์เวทีงานวัด 2499")
 				log_category = "boxing"
-				summary_text = "🥊 น็อกเอาต์! %s ชนะมวยงานวัด รับเงินรางวัล +%d Cash + ฉายา [แชมป์เวทีงานวัด 2499]!" % [player_name, cash_delta]
+				summary_text = "น็อกเอาต์! %s ชนะมวยงานวัด รับเงินรางวัล +%d Cash + ฉายา [แชมป์เวทีงานวัด 2499]!"% [player_name, cash_delta]
 			else:
 				outcome_success = false
 				cash_delta = int(round(float(250 * tier_num) * reward_mult))
 				exp_delta = 180.0
 				log_category = "drama"
-				summary_text = "🥊 %s โดนหมัดฮุกหลับกลางเวทีมวยงานวัด! รับค่าตัวปลอบใจ +%d Cash" % [player_name, cash_delta]
+				summary_text = "%s โดนหมัดฮุกหลับกลางเวทีมวยงานวัด! รับค่าตัวปลอบใจ +%d Cash"% [player_name, cash_delta]
 		"treat_soi":
 			stat_updated_key = stat_key
 			stat_updated_val = increment_activity_stat(stat_key, 1)
@@ -1860,7 +2101,7 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 			gems_delta = 5
 			_set_active_buff("soi_100_buff_1h", 3600, "บัฟเลี้ยงโต๊ะจีน: พลังซอย 100 คนพุ่ง 1 ชม.")
 			log_category = "soi_feast"
-			summary_text = "🧋 ใจป๋าตัวจริง! %s เลี้ยงโอเลี้ยงโต๊ะจีนหน้าซอยครบ 100 คน! เปิดบัฟซอย 1 ชม. (เลี้ยงสะสม %d ครั้ง)" % [player_name, stat_updated_val]
+			summary_text = "ใจป๋าตัวจริง! %s เลี้ยงโอเลี้ยงโต๊ะจีนหน้าซอยครบ 100 คน! เปิดบัฟซอย 1 ชม. (เลี้ยงสะสม %d ครั้ง)"% [player_name, stat_updated_val]
 		_:
 			cash_delta = int(round(float(150 * tier_num) * reward_mult))
 			exp_delta = 100.0
@@ -1940,7 +2181,7 @@ func claim_free_envelope() -> Dictionary:
 	save_game()
 
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
-	var msg: String = "✉️ %s เปิดซองขาวฟรีทุก 4 ชม.! รับ +%d Cash และ +%d Gems" % [player_name, cash_gain, gems_gain]
+	var msg: String = "%s เปิดซองขาวฟรีทุก 4 ชม.! รับ +%d Cash และ +%d Gems"% [player_name, cash_gain, gems_gain]
 	EventBus.post_auto_log(msg, "envelope")
 	var reward: Dictionary = {"ok": true, "cash": cash_gain, "gems": gems_gain, "message": msg}
 	EventBus.free_envelope_claimed.emit(reward)
@@ -1975,7 +2216,7 @@ func claim_soi_roll_call() -> Dictionary:
 
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
 	var soi_name: String = str(state.get("soi_id", "ซอย 1"))
-	var msg: String = "📣 %s ลงชื่อคุม%sเรียบร้อย! (ต่อเนื่อง %d วัน) รับ +%d Cash, +%d Gems" % [
+	var msg: String = "%s ลงชื่อคุม%sเรียบร้อย! (ต่อเนื่อง %d วัน) รับ +%d Cash, +%d Gems"% [
 		player_name,
 		soi_name,
 		streak,
@@ -2032,7 +2273,7 @@ func _check_newly_eligible_secret_occupations() -> Array:
 			newly_unlocked.append(sec_dict)
 			var sec_name: String = ConfigManager.get_occupation_display_name(sec_dict, cur_tier, true)
 			EventBus.post_auto_log(
-				"✨ ปลดล็อกเงื่อนไขอาชีพลับเข้าถังสุ่มแล้ว! รีบไปรีโรลอาชีพเพื่อลุ้น [%s]" % sec_name,
+				"ปลดล็อกเงื่อนไขอาชีพลับเข้าถังสุ่มแล้ว! รีบไปรีโรลอาชีพเพื่อลุ้น [%s]"% sec_name,
 				"secret_hint"
 			)
 	state["unlocked_secret_occupations"] = unlocked_ids
@@ -2148,12 +2389,12 @@ func roll_occupation(use_gems: bool = true) -> Dictionary:
 	if is_secret:
 		EventBus.secret_occupation_unlocked.emit(chosen_data)
 		EventBus.post_auto_log(
-			"🌟 สะเทือนทั้งซอย! %s ปลดล็อกอาชีพลับ [%s] (%s)!" % [player_name, occ_name, occ_buff],
+			"สะเทือนทั้งซอย! %s ปลดล็อกอาชีพลับ [%s] (%s)!"% [player_name, occ_name, occ_buff],
 			"secret_job"
 		)
 	else:
 		EventBus.post_auto_log(
-			"💼 %s เปลี่ยนอาชีพเป็น [%s] — %s" % [player_name, occ_name, occ_buff],
+			"%s เปลี่ยนอาชีพเป็น [%s] — %s"% [player_name, occ_name, occ_buff],
 			"occupation"
 		)
 
@@ -2213,11 +2454,11 @@ func get_closest_secret_occupation_hint() -> Dictionary:
 		return {
 			"all_unlocked": true,
 			"eligible_count": eligible_count,
-			"hint": "🔮 ใบดูดวงลับ: ชะตาอาชีพลับประจำเพศเปิดครบแล้ว! รีบกดรีโรลอาชีพเพื่อรับโชคใหญ่!",
+			"hint": "ใบดูดวงลับ: ชะตาอาชีพลับประจำเพศเปิดครบแล้ว! รีบกดรีโรลอาชีพเพื่อรับโชคใหญ่!",
 		}
 
 	var joined_hint: String = " และ ".join(best_remaining_parts)
-	var hint_text: String = "🔮 ใบดูดวงลับ: %s จะเห็นทางสว่าง! (คืบหน้า %.0f%%)" % [joined_hint, best_ratio * 100.0]
+	var hint_text: String = "ใบดูดวงลับ: %s จะเห็นทางสว่าง! (คืบหน้า %.0f%%)"% [joined_hint, best_ratio * 100.0]
 	return {
 		"all_unlocked": false,
 		"target_id": str(best_sec.get("id", "")),
@@ -2264,7 +2505,7 @@ func buy_secret_fortune_hint() -> Dictionary:
 
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
 	EventBus.post_auto_log(
-		"🔮 %s ซื้อใบดูดวงลับ (-%d Gems) แอบส่องชะตาอาชีพลับ!" % [player_name, FORTUNE_SLIP_GEM_COST],
+		"%s ซื้อใบดูดวงลับ (-%d Gems) แอบส่องชะตาอาชีพลับ!"% [player_name, FORTUNE_SLIP_GEM_COST],
 		"fortune"
 	)
 	info["ok"] = true
@@ -2598,7 +2839,7 @@ func equip_drafted_skill(skill_id: String, replace_index: int = -1, consume_free
 			if not c_data.is_empty():
 				newly_unlocked_combos.append(c_data)
 				EventBus.post_auto_log(
-					"🔥 ปลดล็อกคอมโบ [%s]! %s" % [str(c_data.get("name", "")), str(c_data.get("effect", ""))],
+					"ปลดล็อกคอมโบ [%s]! %s"% [str(c_data.get("name", "")), str(c_data.get("effect", ""))],
 					"combo"
 				)
 
@@ -2712,7 +2953,7 @@ func record_battle_replay_result(replay_data: Dictionary) -> Dictionary:
 		if mode == "soi_boss":
 			state["soi_rank"] = maxi(int(state.get("soi_rank", 7)) - 1, 1)
 		EventBus.post_auto_log(
-			"🏆 ยกพวกตีชนะ %s! ยึดเงิน +%d Cash และ +%.0f EXP (อันดับในซอย #%d)" % [
+			"ยกพวกตีชนะ %s! ยึดเงิน +%d Cash และ +%.0f EXP (อันดับในซอย #%d)"% [
 				rival_name, cash_delta, exp_gain, int(state.get("soi_rank", 7))
 			],
 			"brawl"
@@ -2728,7 +2969,7 @@ func record_battle_replay_result(replay_data: Dictionary) -> Dictionary:
 			add_cash(cash_delta)
 		state["active_exp"] = float(state.get("active_exp", 0.0)) + exp_gain
 		EventBus.post_auto_log(
-			"💥 พ่ายศึกยกพวกตีให้ %s (%s) รับปลอบใจ +%.0f EXP" % [
+			"พ่ายศึกยกพวกตีให้ %s (%s) รับปลอบใจ +%.0f EXP"% [
 				rival_name,
 				"สายตรวจพักเที่ยงไม่เสียค่าปรับ!" if no_loss_penalty else ("เสียค่าปรับ %d Cash" % absi(cash_delta)),
 				exp_gain,
@@ -2902,7 +3143,7 @@ func _create_default_chat_feed(now_ts: int) -> Array:
 			"type": "auto_log",
 			"category": "counter_alert",
 			"sender": "ประกาศซอย 2499",
-			"text": "🚨 ดำ เตาปูน แอบล้วงเงินไป 2,400 Cash! รีบกดจับคาหนังคาเขาภายใน 5 นาที!",
+			"text": "ดำ เตาปูน แอบล้วงเงินไป 2,400 Cash! รีบกดจับคาหนังคาเขาภายใน 5 นาที!",
 			"timestamp": now_ts - 45,
 			"action_type": "counter_catch",
 			"action_label": "จับได้คาหนังคาเขา!",
@@ -2914,7 +3155,7 @@ func _create_default_chat_feed(now_ts: int) -> Array:
 			"type": "auto_log",
 			"category": "bidding",
 			"sender": "ประกาศซอย 2499",
-			"text": "💰 เฮียกวง คลองถม เปิดประมูลซื้อตัว แดง ไบเล่ย์น้อย (25,000 Cash + 80 Gems) ซอยเดิมมีเวลา 60 นาทีสู้ราคา!",
+			"text": "เฮียกวง คลองถม เปิดประมูลซื้อตัว แดง ไบเล่ย์น้อย (25,000 Cash + 80 Gems) ซอยเดิมมีเวลา 60 นาทีสู้ราคา!",
 			"timestamp": now_ts - 180,
 			"action_type": "counter_bid",
 			"action_label": "สู้ราคา",
@@ -2938,7 +3179,7 @@ func _create_default_chat_feed(now_ts: int) -> Array:
 			"type": "auto_log",
 			"category": "rare_drop",
 			"sender": "ประกาศซอย 2499",
-			"text": "👑 ป๋าช้าง เยาวราช ล้วงติดไอเทมตำนานลับ [MYTHIC] ปืนฉีดน้ำทองคำรุ่นปู่พระนคร! ทั้งพระนครแตกตื่น!",
+			"text": "ป๋าช้าง เยาวราช ล้วงติดไอเทมตำนานลับ [MYTHIC] ปืนฉีดน้ำทองคำรุ่นปู่พระนคร! ทั้งพระนครแตกตื่น!",
 			"timestamp": now_ts - 420,
 			"action_type": "revenge",
 			"action_label": "เอาคืน",
@@ -2950,7 +3191,7 @@ func _create_default_chat_feed(now_ts: int) -> Array:
 			"type": "auto_log",
 			"category": "tier_upgrade",
 			"sender": "ประกาศซอย 2499",
-			"text": "🔥 เสี่ยเฮง โรงน้ำแข็ง ก้าวขึ้นขั้น 4 เจ้าพ่อระดับตำนาน เปิดออร่าทองคำทั่วซอย 1!",
+			"text": "เสี่ยเฮง โรงน้ำแข็ง ก้าวขึ้นขั้น 4 เจ้าพ่อระดับตำนาน เปิดออร่าทองคำทั่วซอย 1!",
 			"timestamp": now_ts - 600,
 			"action_type": "rally",
 			"action_label": "ช่วยกันรุม",
@@ -3096,7 +3337,7 @@ func execute_revenge_attack(entry_id: String = "", fallback_name: String = "") -
 	EventBus.exp_changed.emit(float(state.get("active_exp", 0.0)), int(state.get("tier", 1)))
 	EventBus.revenge_list_updated.emit()
 
-	var msg: String = "⚔️ %s กด [เอาคืน] ซัด %s ด้วยบัฟบัญชีแค้น +15%% ยึดเงินคืนได้ %d Cash!" % [
+	var msg: String = "%s กด [เอาคืน] ซัด %s ด้วยบัฟบัญชีแค้น +15%% ยึดเงินคืนได้ %d Cash!"% [
 		str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		target_name,
 		total_loot,
@@ -3137,7 +3378,7 @@ func execute_counter_catch(entry_id: String = "") -> Dictionary:
 	save_game()
 	EventBus.revenge_list_updated.emit()
 
-	var msg: String = "🚓 จับได้คาหนังคาเขา! %s ล็อกคอ %s ยึดเงินคืนพร้อมค่าปรับ %d Cash ประจานทั้งซอย!" % [
+	var msg: String = "จับได้คาหนังคาเขา! %s ล็อกคอ %s ยึดเงินคืนพร้อมค่าปรับ %d Cash ประจานทั้งซอย!"% [
 		str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		target_name,
 		recovered,
@@ -3156,7 +3397,7 @@ func execute_gang_rally(target_name: String = "ซอยคู่แข่ง") 
 	state["active_exp"] = float(state.get("active_exp", 0.0)) + 250.0
 	save_game()
 	EventBus.exp_changed.emit(float(state.get("active_exp", 0.0)), int(state.get("tier", 1)))
-	var msg: String = "🔥 %s กด [ช่วยกันรุม] ระดมลูกพี่ซอย 1 ล้อมกรอบ %s รับส่วนแบ่งปลอบใจ +%d Cash!" % [
+	var msg: String = "%s กด [ช่วยกันรุม] ระดมลูกพี่ซอย 1 ล้อมกรอบ %s รับส่วนแบ่งปลอบใจ +%d Cash!"% [
 		str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		target_name,
 		bonus_cash,
@@ -3241,7 +3482,7 @@ func create_bidding_offer(target_player: Dictionary, offer_cash: int, offer_gems
 	save_game()
 	EventBus.bidding_updated.emit()
 
-	var msg: String = "💰 เปิดศึกบิดดิ้งซื้อตัว! %s (%s) ยื่น %d Cash + %d Gems ดึงตัว %s จาก %s (นับถอยหลัง %d นาทีสู้ราคา!)" % [
+	var msg: String = "เปิดศึกบิดดิ้งซื้อตัว! %s (%s) ยื่น %d Cash + %d Gems ดึงตัว %s จาก %s (นับถอยหลัง %d นาทีสู้ราคา!)"% [
 		str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		my_soi,
 		cash_cost,
@@ -3297,7 +3538,7 @@ func counter_bid_offer(auction_id: String, extra_cash: int = 2000, extra_gems: i
 	save_game()
 	EventBus.bidding_updated.emit()
 
-	var msg: String = "🔥 สู้ราคาเดือด! %s อัดเพิ่ม +%d Cash / +%d Gems รั้งตัว %s (ค่าตัวรวม %d)!" % [
+	var msg: String = "สู้ราคาเดือด! %s อัดเพิ่ม +%d Cash / +%d Gems รั้งตัว %s (ค่าตัวรวม %d)!"% [
 		str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		extra_cash,
 		extra_gems,
@@ -3321,7 +3562,7 @@ func buy_face_engraving_card() -> Dictionary:
 	state["has_face_engraving_card"] = true
 	save_game()
 	EventBus.post_auto_log(
-		"🪪 %s เปิดใช้งาน บัตรสลักหน้าเจ้าพ่อ พร้อมอัปโหลดหน้าจริงโทน 2499!" % str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
+		"%s เปิดใช้งาน บัตรสลักหน้าเจ้าพ่อ พร้อมอัปโหลดหน้าจริงโทน 2499!"% str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		"system"
 	)
 	return {"ok": true, "already_owned": false}
@@ -3341,7 +3582,7 @@ func save_custom_face_image(img: Image, crop_meta: Dictionary) -> Dictionary:
 	save_game()
 	EventBus.custom_face_updated.emit(true, CUSTOM_FACE_SAVE_PATH, false)
 	EventBus.post_auto_log(
-		"📸 %s สลักหน้าจริงโทนซีเปีย 2499 ลงอวาตาร์เรียบร้อย!" % str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
+		"%s สลักหน้าจริงโทนซีเปีย 2499 ลงอวาตาร์เรียบร้อย!"% str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 		"system"
 	)
 	return {"ok": true, "path": CUSTOM_FACE_SAVE_PATH}
@@ -3393,7 +3634,7 @@ func report_player_custom_face(player_id: String, player_name: String, reason: S
 	state["reported_profiles"] = reports
 	save_game()
 	EventBus.post_auto_log(
-		"🚩 ส่งรายงานรูปโปรไฟล์ของ %s ให้หัวหน้าซอย/แอดมินตรวจสอบแล้ว (%s)" % [player_name, reason],
+		"ส่งรายงานรูปโปรไฟล์ของ %s ให้หัวหน้าซอย/แอดมินตรวจสอบแล้ว (%s)"% [player_name, reason],
 		"system"
 	)
 	return {"ok": true, "player_id": player_id, "reason": reason}
@@ -3467,7 +3708,7 @@ func apply_verified_shop_purchase(product_id: String, receipt_id: String, paymen
 	var channel_label: String = "Telegram Stars" if payment_method == "telegram_stars" else "PromptPay"
 	EventBus.shop_purchase_completed.emit(receipt_record)
 	EventBus.post_auto_log(
-		"🧾 %s ซื้อ [%s] สำเร็จผ่าน %s! (ใบเสร็จ #%s)" % [
+		"%s ซื้อ [%s] สำเร็จผ่าน %s! (ใบเสร็จ #%s)"% [
 			str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 			str(item_cfg.get("name", product_id)),
 			channel_label,
@@ -3500,7 +3741,7 @@ func buy_anti_steal_safe() -> Dictionary:
 	state["safe_shield_until_ts"] = base_ts + duration_sec
 	save_game()
 	EventBus.post_auto_log(
-		"🔐 %s เปิดใช้งานตู้เซฟกันล้วง (-%d Gems)! ป้องกันหัวขโมยซอยอื่นนาน 12 ชม." % [
+		"%s เปิดใช้งานตู้เซฟกันล้วง (-%d Gems)! ป้องกันหัวขโมยซอยอื่นนาน 12 ชม."% [
 			str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 			cost,
 		],
@@ -3521,7 +3762,7 @@ func buy_soi_megaphone(custom_text: String = "") -> Dictionary:
 	if msg.is_empty():
 		msg = "ใครเจ๋งจริงมาเจอกันปากซอย!"
 	EventBus.post_auto_log(
-		"📢 [โทรโข่งทั้งจังหวัด] %s (%s): \"%s\"" % [
+		"[โทรโข่งทั้งจังหวัด] %s (%s): \"%s\""% [
 			str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 			str(state.get("province", "พระนคร")),
 			msg,
@@ -3559,7 +3800,7 @@ func buy_and_use_gender_change_ticket(new_gender: String) -> Dictionary:
 	var gdata: Dictionary = ConfigManager.get_gender_data(clean_gender)
 	var g_name: String = str(gdata.get("name", clean_gender))
 	EventBus.post_auto_log(
-		"✨ %s ใช้ [ตั๋วแปลงโฉม 2499] (-%d Gems) เปลี่ยนเพศเป็น [%s] (คงสถิติและชิ้นส่วนที่ล็อคไว้ครบ!)" % [
+		"%s ใช้ [ตั๋วแปลงโฉม 2499] (-%d Gems) เปลี่ยนเพศเป็น [%s] (คงสถิติและชิ้นส่วนที่ล็อคไว้ครบ!)"% [
 			str(state.get("player_name", "ไอ้หนุ่มซอย 1")),
 			cost,
 			g_name,
@@ -3725,7 +3966,7 @@ func claim_idle_offline_reward(mode: String = "normal") -> Dictionary:
 	}
 	EventBus.idle_reward_claimed.emit(result, doubled)
 	EventBus.post_auto_log(
-		"🌅 ตื่นมาซอยเป็นไงบ้าง? รับ%s Cash +%d | EXP +%d | ไอเทม %d ชิ้น" % [
+		"ตื่นมาซอยเป็นไงบ้าง? รับ%s Cash +%d | EXP +%d | ไอเทม %d ชิ้น"% [
 			" x2! " if doubled else " ",
 			final_cash,
 			final_exp,
@@ -3832,7 +4073,7 @@ func salvage_item(item_uid: String, require_duplicate: bool = false) -> Dictiona
 	EventBus.inventory_changed.emit(inv)
 	var reward_desc: String = "+%d Cash" % cash_gained if cash_gained > 0 else "+%d %s Shards" % [shard_amt, shard_type]
 	EventBus.post_auto_log(
-		"♻️ ย่อยไอเทม [%s] %s สำเร็จ (%s)" % [rarity, str(found_item.get("name", "")), reward_desc],
+		"ย่อยไอเทม [%s] %s สำเร็จ (%s)"% [rarity, str(found_item.get("name", "")), reward_desc],
 		"equipment"
 	)
 	return {
@@ -3907,8 +4148,9 @@ func craft_item_from_shards(target_rarity: String, chosen_slot_id: String = "") 
 		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee}
 
 	var slot_to_craft: String = ""
-	if can_choose_slot and chosen_slot_id in ["weapon", "charm", "flex"]:
-		slot_to_craft = chosen_slot_id
+	var norm_choice: String = ConfigManager.normalize_equipment_category(chosen_slot_id)
+	if can_choose_slot and not norm_choice.is_empty():
+		slot_to_craft = norm_choice
 
 	add_shards(rarity_key, -shards_req)
 	if cash_fee > 0:
@@ -3921,7 +4163,7 @@ func craft_item_from_shards(target_rarity: String, chosen_slot_id: String = "") 
 	add_item_to_inventory(crafted_item)
 	save_game()
 	EventBus.post_auto_log(
-		"🔨 หลอม Shard สำเร็จ! ได้ [%s] %s (ใช้ %d %s Shards + %d Cash)" % [
+		"หลอม Shard สำเร็จ! ได้ [%s] %s (ใช้ %d %s Shards + %d Cash)"% [
 			rarity_key,
 			str(crafted_item.get("name", "")),
 			shards_req,
@@ -4034,7 +4276,7 @@ func buy_corner_shop_buff(buff_id: String) -> Dictionary:
 	progress_daily_quest("dq_spend", 1)
 	save_game()
 	EventBus.cash_sinks_updated.emit()
-	EventBus.post_auto_log("🥤 ซื้อ %s (-%d Cash)" % [str(buff_cfg.get("name", buff_id)), cash_cost], "cash_sink")
+	EventBus.post_auto_log("ซื้อ %s (-%d Cash)"% [str(buff_cfg.get("name", buff_id)), cash_cost], "cash_sink")
 	return {"ok": true, "buff": buff_cfg, "cost_paid": cash_cost, "remaining_sec": get_corner_shop_buff_remaining(buff_id)}
 
 
@@ -4177,7 +4419,7 @@ func sabotage_turf_business(biz_id: String) -> Dictionary:
 	state["turf_businesses"] = all_dict
 	save_game()
 	EventBus.cash_sinks_updated.emit()
-	EventBus.post_auto_log("⚠️ ร้าน %s โดนป่วน! รายได้ลดเหลือ 25%% รีบกดซ่อมด้วย Cash" % str(cfg.get("name", biz_id)), "cash_sink")
+	EventBus.post_auto_log("ร้าน %s โดนป่วน! รายได้ลดเหลือ 25%% รีบกดซ่อมด้วย Cash"% str(cfg.get("name", biz_id)), "cash_sink")
 	return {"ok": true, "biz_id": biz_id, "damaged": true}
 
 
@@ -4199,7 +4441,7 @@ func repair_turf_business(biz_id: String) -> Dictionary:
 	state["turf_businesses"] = all_dict
 	save_game()
 	EventBus.cash_sinks_updated.emit()
-	EventBus.post_auto_log("🛠️ ซ่อมร้าน %s เรียบร้อย! (-%d Cash)" % [str(cfg.get("name", biz_id)), cost], "cash_sink")
+	EventBus.post_auto_log("ซ่อมร้าน %s เรียบร้อย! (-%d Cash)"% [str(cfg.get("name", biz_id)), cost], "cash_sink")
 	return {"ok": true, "biz_id": biz_id, "cost_paid": cost}
 
 
@@ -4208,7 +4450,7 @@ func help_repair_friend_shop(friend_name: String = "เพื่อนซอย 
 	add_cash(reward_cash)
 	progress_daily_quest("dq_help", 1)
 	save_game()
-	EventBus.post_auto_log("🤝 %s ช่วยซ่อมร้านให้ %s รับน้ำใจ +%d Cash" % [str(state.get("player_name", "เรา")), friend_name, reward_cash], "social")
+	EventBus.post_auto_log("%s ช่วยซ่อมร้านให้ %s รับน้ำใจ +%d Cash"% [str(state.get("player_name", "เรา")), friend_name, reward_cash], "social")
 	return {"ok": true, "friend_name": friend_name, "reward_cash": reward_cash}
 
 
@@ -4217,10 +4459,10 @@ func help_repair_friend_shop(friend_name: String = "เพื่อนซอย 
 func register_codex_unlock(category: String, entry_id: String) -> bool:
 	var cat: String = category.strip_edges().to_lower()
 	var clean_id: String = entry_id.strip_edges()
-	if clean_id.is_empty() or not (cat in ["items", "body_parts", "occupations"]):
+	if clean_id.is_empty() or not (cat in ["items", "amulets", "body_parts", "occupations"]):
 		return false
 	var codex_var: Variant = state.get("codex_unlocked", {})
-	var codex_dict: Dictionary = codex_var as Dictionary if codex_var is Dictionary else {"items": [], "body_parts": [], "occupations": []}
+	var codex_dict: Dictionary = codex_var as Dictionary if codex_var is Dictionary else {"items": [], "amulets": [], "body_parts": [], "occupations": []}
 	var list_var: Variant = codex_dict.get(cat, [])
 	var arr: Array = list_var as Array if list_var is Array else []
 	if arr.has(clean_id):
@@ -4240,16 +4482,24 @@ func sync_codex_from_current_state() -> int:
 	if inv_var is Array:
 		for item in (inv_var as Array):
 			if item is Dictionary:
-				var cid: String = str((item as Dictionary).get("catalog_id", (item as Dictionary).get("name", "")))
+				var item_d: Dictionary = item as Dictionary
+				var cid: String = str(item_d.get("id", item_d.get("catalog_id", item_d.get("name", ""))))
 				if register_codex_unlock("items", cid):
+					newly_added += 1
+				var cat_id: String = ConfigManager.normalize_equipment_category(str(item_d.get("category", item_d.get("slot_id", ""))))
+				if cat_id == "amulet" and register_codex_unlock("amulets", cid):
 					newly_added += 1
 	var eq_var: Variant = state.get("equipment", {})
 	if eq_var is Dictionary:
 		for s in (eq_var as Dictionary).keys():
 			var item_v: Variant = (eq_var as Dictionary)[s]
 			if item_v is Dictionary and not (item_v as Dictionary).is_empty():
-				var cid: String = str((item_v as Dictionary).get("catalog_id", (item_v as Dictionary).get("name", "")))
+				var item_d: Dictionary = item_v as Dictionary
+				var cid: String = str(item_d.get("id", item_d.get("catalog_id", item_d.get("name", ""))))
 				if register_codex_unlock("items", cid):
+					newly_added += 1
+				var cat_id: String = ConfigManager.normalize_equipment_category(str(item_d.get("category", item_d.get("slot_id", s))))
+				if cat_id == "amulet" and register_codex_unlock("amulets", cid):
 					newly_added += 1
 	var bp_var: Variant = state.get("body_parts", {})
 	if bp_var is Dictionary:
@@ -4284,13 +4534,17 @@ func get_codex_summary() -> Dictionary:
 	var codex_var: Variant = state.get("codex_unlocked", {})
 	var d: Dictionary = codex_var as Dictionary if codex_var is Dictionary else {}
 	var items_arr: Array = (d.get("items", []) as Array).duplicate()
+	var amulets_arr: Array = (d.get("amulets", []) as Array).duplicate()
 	var parts_arr: Array = (d.get("body_parts", []) as Array).duplicate()
 	var occs_arr: Array = (d.get("occupations", []) as Array).duplicate()
 	return {
 		"items": items_arr,
+		"amulets": amulets_arr,
 		"body_parts": parts_arr,
 		"occupations": occs_arr,
 		"items_total": ConfigManager.get_equipment_total_assets(),
+		"amulets_total": ConfigManager.get_amulet_catalog().size(),
+		"amulet_altar_bonus_pct": get_amulet_altar_bonus_pct(),
 		"body_parts_total": int((ConfigManager._config.get("body_parts", {}) as Dictionary).get("total_assets", 66)),
 		"occupations_total": ConfigManager.get_all_occupations().size() + ConfigManager.get_all_secret_occupations().size(),
 		"permanent_bonus": {
@@ -4362,7 +4616,7 @@ func challenge_tower_floor() -> Dictionary:
 	save_game()
 	EventBus.arena_updated.emit(int(arena["tower_floor"]), int(arena.get("pvp_tickets", 0)))
 	EventBus.post_auto_log(
-		"🥊 ชนะเวทีมวยชั้น %d%s! รับ %d Cash%s" % [
+		"ชนะเวทีมวยชั้น %d%s! รับ %d Cash%s"% [
 			cur_floor,
 			" (บอส!)" if is_boss else "",
 			reward_cash,
@@ -4475,7 +4729,7 @@ func start_or_join_rally_war() -> Dictionary:
 	progress_daily_quest("dq_help", 1)
 	save_game()
 	EventBus.territory_war_updated.emit()
-	EventBus.post_auto_log("📣 เป่านกหวีด Rally War! รวมพล %d/%d คน (เวลา %d นาที)" % [int(tw["rally_participants"]), min_part, window_min], "war")
+	EventBus.post_auto_log("เป่านกหวีด Rally War! รวมพล %d/%d คน (เวลา %d นาที)"% [int(tw["rally_participants"]), min_part, window_min], "war")
 	return {
 		"ok": true,
 		"participants": int(tw["rally_participants"]),
@@ -4536,7 +4790,7 @@ func attack_province_landmark(landmark_name: String) -> Dictionary:
 	progress_daily_quest("dq_brawl", 1)
 	save_game()
 	EventBus.territory_war_updated.emit()
-	EventBus.post_auto_log("🚩 %s เข้ายึดจุดยุทธศาสตร์ '%s' สำเร็จ!" % [my_soi, landmark_name], "war")
+	EventBus.post_auto_log("%s เข้ายึดจุดยุทธศาสตร์ '%s' สำเร็จ!"% [my_soi, landmark_name], "war")
 	return {"ok": true, "landmark": landmark_name, "owner": my_soi, "reward_cash": bonus_cash}
 
 
@@ -4583,7 +4837,7 @@ func attack_soi_boss_raid(force_raid_window: bool = true) -> Dictionary:
 		raid["defeated"] = true
 		raid["reward_claimed"] = true
 		legend_shards_gained = 5
-		EventBus.post_auto_log("👑 บอสซอย 20:00 น. ล้มลงแล้ว! ทั้งซอย 100 คนรับ Legend Shard!", "boss")
+		EventBus.post_auto_log("บอสซอย 20:00 น. ล้มลงแล้ว! ทั้งซอย 100 คนรับ Legend Shard!", "boss")
 	add_shards("LEGEND", legend_shards_gained)
 	add_cash(1500)
 	raid.erase("raid_time_th")
@@ -4618,7 +4872,7 @@ func claim_daily_chat_checkin() -> Dictionary:
 	recalculate_stats()
 	progress_daily_quest("dq_chat", 1)
 	save_game()
-	EventBus.post_auto_log("💬 เช็กชื่อแชตซอยรายวันสำเร็จ! รับบัฟ EXP +%d%% นาน %d นาที" % [int(round(exp_pct * 100.0)), int(dur / 60)], "social")
+	EventBus.post_auto_log("เช็กชื่อแชตซอยรายวันสำเร็จ! รับบัฟ EXP +%d%% นาน %d นาที"% [int(round(exp_pct * 100.0)), int(dur / 60)], "social")
 	return {"ok": true, "exp_buff_pct": exp_pct, "duration_sec": dur}
 
 
@@ -4657,7 +4911,7 @@ func claim_daily_share_reward() -> Dictionary:
 	var tg: Node = get_node_or_null("/root/TelegramBridge")
 	if tg != null and tg.has_method("share_game_link"):
 		tg.call("share_game_link", "มาลุยกันใน 2499 อันธพาลครองเมือง!")
-	EventBus.post_auto_log("📣 แชร์เกมลง Telegram รับ +%d Gems + %d โอเลี้ยง!" % [gems_gain, oliang_gain], "social")
+	EventBus.post_auto_log("แชร์เกมลง Telegram รับ +%d Gems + %d โอเลี้ยง!"% [gems_gain, oliang_gain], "social")
 	return {"ok": true, "gems": gems_gain, "oliang_refill": oliang_gain}
 
 
@@ -4808,7 +5062,7 @@ func claim_daily_quest_chest(chest_points: int) -> Dictionary:
 	state["battle_pass_level"] = clampi(1 + int(floor(float(state["battle_pass_xp"]) / 100.0)), 1, 30)
 	save_game()
 	EventBus.daily_quests_updated.emit(total_pts)
-	EventBus.post_auto_log("🎁 เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ!" % chest_points, "quest")
+	EventBus.post_auto_log("เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ!"% chest_points, "quest")
 	return {"ok": true, "chest_points": chest_points, "rewards": reward_summary}
 
 
@@ -4921,7 +5175,7 @@ func advance_stage() -> int:
 	state["current_stage"] = next_stage
 	save_game()
 	EventBus.stage_changed.emit(next_stage)
-	EventBus.post_auto_log("🏁 ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle เพิ่มขึ้น!)" % next_stage, "stage")
+	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle เพิ่มขึ้น!)"% next_stage, "stage")
 	return next_stage
 
 

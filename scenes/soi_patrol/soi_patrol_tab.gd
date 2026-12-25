@@ -618,19 +618,19 @@ func _update_counter_banner(delta: float) -> void:
 			counter_alert_banner.visible = false
 
 
-func _spawn_floating_text(msg: String, pos: Vector2, col: Color) -> void:
+func _spawn_floating_text(msg: String, pos: Vector2, col: Color, font_sz: int = 13, duration_sec: float = 1.1) -> void:
 	var lbl := Label.new()
 	lbl.text = msg
 	lbl.position = pos
-	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_font_size_override("font_size", font_sz)
 	lbl.add_theme_color_override("font_color", col)
 	lbl.add_theme_color_override("font_outline_color", Color("#111827"))
-	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.add_theme_constant_override("outline_size", 5 if font_sz >= 20 else 3)
 	floating_text_layer.add_child(lbl)
 
 	var tw: Tween = create_tween()
-	tw.tween_property(lbl, "position:y", pos.y - 34.0, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 1.1)
+	tw.tween_property(lbl, "position:y", pos.y - (42.0 if font_sz >= 20 else 34.0), duration_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, duration_sec)
 	tw.tween_callback(lbl.queue_free)
 
 
@@ -681,7 +681,7 @@ func _refresh_hot_time_banner() -> void:
 		@warning_ignore("integer_division")
 		var mins: int = rem / 60
 		var secs: int = rem % 60
-		hot_time_title_label.text = "🔥 Flash Hot-Time: %s (%02d:%02d)" % [str(ev.get("name", "")), mins, secs]
+		hot_time_title_label.text = "Flash Hot-Time: %s (%02d:%02d)"% [str(ev.get("name", "")), mins, secs]
 		hot_time_desc_label.text = _describe_hot_time_event(ev)
 		hot_time_banner.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD_BRIGHT, 8, 2))
 	else:
@@ -744,7 +744,7 @@ func _show_rare_celebration(item_data: Dictionary) -> void:
 	var rarity: String = str(item_data.get("rarity", "S")).to_upper()
 	var rarity_col: Color = ConfigManager.get_rarity_color(rarity)
 	celebration_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, rarity_col, 12, 4))
-	celebration_title_label.text = "🎉 ไอเทมระดับ [%s] ดรอปจากการล้วง!" % rarity
+	celebration_title_label.text = "ไอเทมระดับ [%s] ดรอปจากการล้วง!"% rarity
 	celebration_title_label.add_theme_color_override("font_color", rarity_col)
 	var slot_data: Dictionary = ConfigManager.get_equipment_slot_data(str(item_data.get("slot_id", "weapon")))
 	var slot_name: String = str(slot_data.get("name", str(item_data.get("slot_id", ""))))
@@ -764,7 +764,7 @@ func _show_counter_alert(msg: String) -> void:
 func _on_steal_popup_pressed() -> void:
 	if _current_passerby_data.is_empty():
 		return
-	var res: Dictionary = SaveManager.attempt_steal(_current_passerby_data)
+	var res: Dictionary = NetworkService.attempt_steal(_current_passerby_data)
 	if not bool(res.get("ok", false)):
 		var reason: String = str(res.get("reason", ""))
 		if reason == "on_cooldown":
@@ -797,13 +797,13 @@ func _on_steal_popup_pressed() -> void:
 
 		var pc: Dictionary = res.get("pending_counter", {})
 		if not pc.is_empty():
-			_show_counter_alert("🕵️ สร้างสถานะ pending_counter (3–5 นาที) รอลุ้น %s จับคาหนังคาเขา!" % str(pc.get("target_name", "")))
+			_show_counter_alert("สร้างสถานะ pending_counter (3–5 นาที) รอลุ้น %s จับคาหนังคาเขา!"% str(pc.get("target_name", "")))
 	else:
 		if player_avatar.has_method("play_shock"):
 			player_avatar.call("play_shock")
 		var fine_paid: int = int(res.get("fine_paid", 0))
 		_spawn_floating_text("โดนจับคาหนังคาเขา! -%d Cash" % fine_paid, Vector2(130.0, 118.0), COLOR_WARN)
-		_show_counter_alert("🚨 โดนประจานลงแชตกลาง! (โดนจับสะสม %d ครั้ง)" % int(res.get("steal_caught_total", 1)))
+		_show_counter_alert("โดนประจานลงแชตกลาง! (โดนจับสะสม %d ครั้ง)"% int(res.get("steal_caught_total", 1)))
 
 	_refresh_cooldown_and_stamina()
 	_refresh_pending_counters()
@@ -846,7 +846,7 @@ func _on_sim_counter_alert_pressed() -> void:
 	if bool(res.get("ok", false)):
 		_show_counter_alert(str(res.get("message", "จับคาหนังคาเขา!")))
 	else:
-		_show_counter_alert("⚠️ ยังไม่มีรายการ pending_counter — ลองล้วงผู้เล่นจริงก่อน!")
+		_show_counter_alert("ยังไม่มีรายการ pending_counter — ลองล้วงผู้เล่นจริงก่อน!")
 
 
 func _on_close_celebration_pressed() -> void:
@@ -917,6 +917,19 @@ var _wave9_rival_data: Dictionary = {}
 var _wave9_reroll_cd: float = 0.0
 var _wave9_defeated: bool = false
 var _wave9_is_boss_retry: bool = false
+
+# Patch D: Miracle Passives & Visual Flex runtime state
+var _player_max_hp: float = 220.0
+var _player_hp: float = 220.0
+var _cheat_death_used_this_match: bool = false
+var _hit_counter: int = 0
+var _bleed_dot_sec: float = 0.0
+var _bleed_dps: float = 0.0
+var _enemy_atk_accum: float = 0.0
+var _sidekick_node: Node2D = null
+var _sidekick_shot_accum: float = 0.0
+var _last_miracle_text: String = ""
+var _combat_log_lock_timer: float = 0.0
 
 
 func _setup_patch_c_idle_combat() -> void:
@@ -1040,7 +1053,27 @@ func _setup_patch_c_idle_combat() -> void:
 		if _combat_moves_bar.has_signal("move_triggered"):
 			_combat_moves_bar.connect("move_triggered", Callable(self, "_on_combat_move_triggered"))
 
+	_sync_sidekick_visual()
 	_spawn_wave(1)
+
+
+func _sync_sidekick_visual() -> void:
+	var passives: Dictionary = SaveManager.get_equipped_passives()
+	var has_sidekick: bool = float(passives.get("sidekick_assist", 0.0)) > 0.0
+	if has_sidekick:
+		if _sidekick_node == null or not is_instance_valid(_sidekick_node):
+			if player_avatar != null and player_avatar.get_parent() != null and KUNIO_AVATAR_SCENE != null:
+				_sidekick_node = KUNIO_AVATAR_SCENE.instantiate() as Node2D
+				_sidekick_node.name = "SidekickGunner"
+				_sidekick_node.scale = Vector2(0.55, 0.55)
+				_sidekick_node.position = player_avatar.position + Vector2(-42.0, 12.0)
+				player_avatar.get_parent().add_child(_sidekick_node)
+				if _sidekick_node.has_method("play_walk"):
+					_sidekick_node.call("play_walk")
+	else:
+		if _sidekick_node != null and is_instance_valid(_sidekick_node):
+			_sidekick_node.queue_free()
+		_sidekick_node = null
 
 
 func _spawn_wave(wave_num: int) -> void:
@@ -1048,6 +1081,14 @@ func _spawn_wave(wave_num: int) -> void:
 	var stage_num: int = SaveManager.get_current_stage()
 	var stage_scale: float = 1.0 + float(stage_num - 1) * 0.45
 	_enemy_stun_sec = 0.0
+	_bleed_dot_sec = 0.0
+	_bleed_dps = 0.0
+	_enemy_atk_accum = 0.0
+	_player_max_hp = 200.0 + float(SaveManager.computed_stats.get("PWR", 0.0)) * 3.0 + float(SaveManager.computed_stats.get("AURA", 0.0)) * 2.5
+	if _current_wave == 1 or _current_wave >= 9:
+		_player_hp = _player_max_hp
+		_cheat_death_used_this_match = false
+
 	var keep_wave9_actions: bool = (_current_wave == 10 and _wave9_defeated)
 	if not keep_wave9_actions:
 		_wave9_defeated = false
@@ -1069,7 +1110,7 @@ func _spawn_wave(wave_num: int) -> void:
 		_enemy_evade = float(e.get("evade", 0.08))
 		_enemy_cash_reward = int(round(float(e.get("cash_base", 45)) * stage_scale * float(_enemy_swarm_count)))
 		_enemy_exp_reward = int(round(float(e.get("exp_base", 25)) * stage_scale * float(_enemy_swarm_count)))
-		_combat_header_lbl.text = "⚔️ Stage %d-%d (เวฟปกติ)" % [stage_num, _current_wave]
+		_combat_header_lbl.text = "Stage %d-%d (เวฟปกติ)"% [stage_num, _current_wave]
 		_combat_boss_timer_lbl.text = ""
 	elif _current_wave == 9:
 		_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
@@ -1080,23 +1121,40 @@ func _spawn_wave(wave_num: int) -> void:
 		_enemy_evade = clampf(float(rs.get("AGI", 5.0)) * 0.003, 0.05, 0.25)
 		_enemy_cash_reward = int(round(180.0 * stage_scale))
 		_enemy_exp_reward = int(round(90.0 * stage_scale))
-		_combat_header_lbl.text = "🔥 Stage %d-9 — คู่ปรับขวางซอย!" % stage_num
+		_combat_header_lbl.text = "Stage %d-9 — คู่ปรับขวางซอย!"% stage_num
 		_combat_boss_timer_lbl.text = "RIVAL"
 		_btn_reroll_rival.visible = true
 	else:
 		var bosses: Array[Dictionary] = ConfigManager.get_stage_bosses()
 		var b: Dictionary = bosses[(stage_num - 1) % bosses.size()] if not bosses.is_empty() else {"name": "เจ๊ใหญ่คุมตลาดสด", "timer_sec": 30, "hp_mult": 4.2, "cash_base": 600, "exp_base": 280, "s_shard": 1}
 		_enemy_swarm_count = 1
-		_enemy_name = "👑 BOSS: %s" % str(b.get("name", "บอสประจำด่าน"))
+		_enemy_name = "BOSS: %s" % str(b.get("name", "บอสประจำด่าน"))
 		_enemy_max_hp = round(180.0 * stage_scale * float(b.get("hp_mult", 4.2)))
 		_enemy_evade = 0.08
 		_enemy_cash_reward = int(round(float(b.get("cash_base", 600)) * stage_scale))
 		_enemy_exp_reward = int(round(float(b.get("exp_base", 280)) * stage_scale))
 		_boss_timer_sec = float(b.get("timer_sec", 30.0))
-		_combat_header_lbl.text = "👑 Stage %d-10 BOSS!" % stage_num
+		_combat_header_lbl.text = "Stage %d-10 BOSS!"% stage_num
 		_combat_boss_timer_lbl.text = "%.1fs" % _boss_timer_sec
 
 	_enemy_hp = _enemy_max_hp
+	_sync_sidekick_visual()
+
+	# Patch D: Wave-start passives (wave_start_stun & wave_entry_ram)
+	var passives: Dictionary = SaveManager.get_equipped_passives()
+	var start_stun: float = float(passives.get("wave_start_stun", 0.0))
+	if start_stun > 0.0:
+		_enemy_stun_sec = maxf(_enemy_stun_sec, start_stun)
+		_spawn_floating_text("คำรามสตั๊น %.1fs!"% start_stun, Vector2(180.0, 96.0), COLOR_GOLD_BRIGHT)
+
+	var ram_mult: float = float(passives.get("wave_entry_ram", 0.0))
+	if ram_mult > 0.0:
+		var pwr: float = maxf(float(SaveManager.computed_stats.get("PWR", 5.0)), 5.0)
+		var ram_dmg: float = (22.0 + pwr * 1.8) * ram_mult
+		_spawn_floating_text("รถจี๊ปพุ่งชน! -%.0f"% ram_dmg, Vector2(170.0, 112.0), COLOR_GOLD_BRIGHT)
+		_apply_enemy_damage(ram_dmg, "รถจี๊ปทหารพุ่งชนเปิดเวฟ! -%.0f"% ram_dmg)
+		return
+
 	_refresh_combat_ui()
 
 
@@ -1109,6 +1167,8 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 			_btn_reroll_rival.disabled = _wave9_reroll_cd > 0.0
 			_btn_reroll_rival.text = ("เปลี่ยน (%.0fs)" % _wave9_reroll_cd) if _wave9_reroll_cd > 0.0 else "เปลี่ยนคู่ปรับ"
 
+	if _combat_log_lock_timer > 0.0:
+		_combat_log_lock_timer = maxf(_combat_log_lock_timer - delta, 0.0)
 	if _enemy_stun_sec > 0.0:
 		_enemy_stun_sec = maxf(_enemy_stun_sec - delta, 0.0)
 	if _true_hit_sec > 0.0:
@@ -1116,18 +1176,30 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 	if _summon_boys_sec > 0.0:
 		_summon_boys_sec = maxf(_summon_boys_sec - delta, 0.0)
 
+	# Bleed DoT tick (wp_barbed_bat)
+	if _bleed_dot_sec > 0.0 and _enemy_hp > 0.0:
+		_bleed_dot_sec = maxf(_bleed_dot_sec - delta, 0.0)
+		_apply_enemy_damage(_bleed_dps * delta, "เลือดไหลต่อเนื่อง...")
+		if _enemy_hp <= 0.0:
+			return
+
 	if _current_wave == 10 and _enemy_hp > 0.0:
 		_boss_timer_sec -= delta
 		_combat_boss_timer_lbl.text = "%.1fs" % maxf(_boss_timer_sec, 0.0)
 		if _boss_timer_sec <= 0.0:
 			_boss_farm_mode = true
 			_wave9_is_boss_retry = true
-			_combat_log_lbl.text = "⏱️ หมดเวลาบอส! วนฟาร์มเวฟ 1–9 และกด [ท้าบอสอีกครั้ง] เมื่อพร้อม"
+			_combat_log_lbl.text = "หมดเวลาบอส! วนฟาร์มเวฟ 1–9 และกด [ท้าบอสอีกครั้ง] เมื่อพร้อม"
 			_spawn_wave(1)
 			return
 
+	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var agi: float = maxf(float(SaveManager.computed_stats.get("AGI", 0.0)), 0.0)
-	var atk_interval: float = clampf(1.05 / (1.0 + agi * 0.015), 0.32, 1.1)
+	var walk_spd_bonus: float = float(passives.get("wave_walk_speed", 0.0))
+	var atk_interval: float = clampf(1.05 / (1.0 + agi * 0.015 + walk_spd_bonus), 0.28, 1.1)
+	if bool(passives.get("double_sandal_max_spd", false)):
+		atk_interval = 0.26
+
 	_attack_accum += delta
 	if _attack_accum >= atk_interval:
 		_attack_accum = 0.0
@@ -1135,24 +1207,199 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		if _combat_moves_bar != null and _combat_moves_bar.has_method("tick_auto_cast"):
 			_combat_moves_bar.call("tick_auto_cast")
 
+	# Sidekick assist periodic shot (fx_righthand_gunner)
+	var sidekick_mult: float = float(passives.get("sidekick_assist", 0.0))
+	if sidekick_mult > 0.0 and _enemy_hp > 0.0:
+		_sidekick_shot_accum += delta
+		if _sidekick_shot_accum >= 1.6:
+			_sidekick_shot_accum = 0.0
+			var pwr: float = maxf(float(SaveManager.computed_stats.get("PWR", 5.0)), 5.0)
+			var sk_dmg: float = (18.0 + pwr * 1.6) * sidekick_mult
+			_spawn_floating_text("ปัง! -%.0f"% sk_dmg, Vector2(150.0, 130.0), COLOR_GOLD_BRIGHT)
+			_apply_enemy_damage(sk_dmg, "ลูกน้องมือขวาช่วยยิงเสริม! -%.0f"% sk_dmg)
+
+	# Enemy counter-attack (Boss / Rival / regular waves) triggering Miracle Passives
+	if _enemy_hp > 0.0 and _enemy_stun_sec <= 0.0:
+		_enemy_atk_accum += delta
+		var enemy_interval: float = 1.8 if _current_wave >= 9 else 2.6
+		if _enemy_atk_accum >= enemy_interval:
+			_enemy_atk_accum = 0.0
+			var stage_scale: float = 1.0 + float(SaveManager.get_current_stage() - 1) * 0.45
+			var raw_enemy_dmg: float = (14.0 if _current_wave <= 8 else (28.0 if _current_wave == 9 else 42.0)) * stage_scale
+			apply_incoming_damage(raw_enemy_dmg, _current_wave >= 9)
+
+
+func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force_invuln_block: bool = false) -> Dictionary:
+	var passives: Dictionary = SaveManager.get_equipped_passives()
+	var dmg: float = maxf(raw_dmg, 0.0)
+	_last_miracle_text = ""
+
+	# 1. Evade check (e.g. dr_leather_jacket +20%)
+	var evade_ch: float = float(passives.get("evade", 0.0))
+	if not force_invuln_block and evade_ch > 0.0 and randf() < evade_ch:
+		_spawn_floating_text("พลิ้วหลบ!", Vector2(120.0, 120.0), Color("#38bdf8"))
+		return {"blocked": false, "evaded": true, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": "พลิ้วหลบ!"}
+
+	# 2. Amulet S+ invulnerable_block ("เหนียว!" / "ไม่เข้า!")
+	var block_ch: float = float(passives.get("invulnerable_block_chance", 0.0))
+	if (force_invuln_block and block_ch > 0.0) or (block_ch > 0.0 and randf() < block_ch):
+		var block_txt: String = "เหนียว!" if (randi() % 2 == 0) else "ไม่เข้า!"
+		_last_miracle_text = block_txt
+		_spawn_floating_text(block_txt, Vector2(78.0, 96.0), COLOR_GOLD_BRIGHT, 26, 2.2)
+		if _combat_log_lbl != null:
+			_combat_log_lbl.text = "[พุทธคุณ] %s (กันดาเมจ 100%%)" % block_txt
+			_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT.darkened(0.15))
+			_combat_log_lock_timer = 2.2
+		return {"blocked": true, "evaded": false, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": block_txt}
+
+	# 3. Boss damage reduction (am_tiger_takrut -20%)
+	if is_boss_or_arena:
+		var boss_red: float = float(passives.get("boss_dmg_reduce", 0.0))
+		if boss_red > 0.0:
+			dmg *= (1.0 - boss_red)
+
+	# 4. Reflect damage (am_leklai_2499 25%)
+	var reflect_pct: float = float(passives.get("reflect_dmg", 0.0))
+	var reflected: float = 0.0
+	if reflect_pct > 0.0 and dmg > 0.0 and _enemy_hp > 0.0:
+		reflected = dmg * reflect_pct
+		_apply_enemy_damage(reflected, "[เหล็กไหล] สะท้อนดาเมจ -%.0f!" % reflected)
+
+	# 5. Cheat death once (am_benjapakee_soiluek — survive lethal hit at 25% HP with golden flash + "แคล้วคลาด!")
+	var has_cheat_death: bool = bool(passives.get("cheat_death_once", false))
+	if (_player_hp - dmg) <= 0.0 and has_cheat_death and not _cheat_death_used_this_match and is_boss_or_arena:
+		_cheat_death_used_this_match = true
+		_player_hp = maxf(round(_player_max_hp * 0.25), 1.0)
+		_last_miracle_text = "แคล้วคลาด!"
+		_spawn_floating_text("แคล้วคลาด!", Vector2(64.0, 92.0), Color("#fde047"), 26, 2.5)
+		_play_golden_flash()
+		if _combat_log_lbl != null:
+			_combat_log_lbl.text = "[แคล้วคลาด!] ชุดเบญจภาคีช่วยชีวิต รอดตายที่ 25% HP!"
+			_combat_log_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+			_combat_log_lock_timer = 2.5
+		return {
+			"blocked": false,
+			"evaded": false,
+			"cheated_death": true,
+			"damage_taken": 0.0,
+			"remaining_hp": _player_hp,
+			"reflected_dmg": reflected,
+			"floating_text": "แคล้วคลาด!",
+		}
+
+	_player_hp = maxf(_player_hp - dmg, 0.0)
+	if _player_hp <= 0.0:
+		# Reset player HP for next wave attempt (or drop boss into farm mode)
+		_player_hp = _player_max_hp
+		if _current_wave == 10:
+			_boss_farm_mode = true
+			_wave9_is_boss_retry = true
+			_spawn_wave(1)
+
+	return {
+		"blocked": false,
+		"evaded": false,
+		"cheated_death": false,
+		"damage_taken": dmg,
+		"remaining_hp": _player_hp,
+		"reflected_dmg": reflected,
+		"floating_text": "",
+	}
+
+
+func debug_jump_to_boss_and_hit(mode: String = "cheat_death") -> Dictionary:
+	_boss_farm_mode = false
+	_spawn_wave(10)
+	_cheat_death_used_this_match = false
+	_player_hp = 50.0
+	if mode == "invuln":
+		return apply_incoming_damage(120.0, true, true)
+	# Ensure cheat_death visual test hits deterministically in browser QA
+	var res: Dictionary = {}
+	for _i in range(25):
+		_player_hp = 50.0
+		_cheat_death_used_this_match = false
+		res = apply_incoming_damage(9999.0, true, false)
+		if bool(res.get("cheated_death", false)):
+			break
+		if not bool(res.get("blocked", false)) and not bool(res.get("evaded", false)):
+			break
+	return res
+
+
+func _play_golden_flash() -> void:
+	if patrol_stage_panel == null:
+		return
+	var flash := ColorRect.new()
+	flash.color = Color(1.0, 0.9, 0.3, 0.55)
+	flash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	patrol_stage_panel.add_child(flash)
+	var tw: Tween = create_tween()
+	tw.tween_property(flash, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(flash.queue_free)
+
+
+func _spawn_vespa_stage_clear_flex() -> void:
+	if patrol_stage_panel == null:
+		return
+	_spawn_floating_text("เวสป้า 1956 ซิ่งโชว์!", Vector2(120.0, 84.0), COLOR_GOLD_BRIGHT, 16, 1.5)
+	var vespa := Label.new()
+	vespa.text = ">> เวสป้า 1956 <<"
+	vespa.add_theme_font_size_override("font_size", 18)
+	vespa.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+	vespa.position = Vector2(-120.0, 165.0)
+	floating_text_layer.add_child(vespa)
+	var tw: Tween = create_tween()
+	tw.tween_property(vespa, "position:x", 560.0, 1.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	tw.tween_callback(vespa.queue_free)
+
 
 func _perform_idle_attack() -> void:
 	if _enemy_hp <= 0.0:
 		return
+	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var dex: float = maxf(float(SaveManager.computed_stats.get("DEX", 0.0)), 0.0)
-	var eff_evade: float = 0.0 if _true_hit_sec > 0.0 else maxf(_enemy_evade - (dex * 0.004), 0.0)
+	var acc_bonus: float = float(passives.get("accuracy_vs_fast", 0.0))
+	var eff_evade: float = 0.0 if _true_hit_sec > 0.0 else maxf(_enemy_evade - (dex * 0.004) - acc_bonus, 0.0)
 	if randf() < eff_evade:
-		_combat_log_lbl.text = "MISS! %s หลบพ้น (เพิ่ม DEX หรือใช้สาดโอเลี้ยงร้อน!)" % _enemy_name
+		_combat_log_lbl.text = "MISS! %s หลบพ้น (เพิ่ม DEX / แว่นดำเรย์แบน!)" % _enemy_name
 		return
 
+	_hit_counter += 1
 	var pwr: float = maxf(float(SaveManager.computed_stats.get("PWR", 5.0)), 5.0)
 	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
-	var crit_chance: float = clampf(0.08 + lck * 0.004, 0.08, 0.60)
+	var crit_chance: float = clampf(0.08 + lck * 0.004 + float(passives.get("crit_chance_bonus", 0.0)), 0.08, 0.70)
+	var crit_mult: float = maxf(float(passives.get("crit_dmg_mult", 1.75)), 1.75)
 	var is_crit: bool = randf() < crit_chance
-	var dmg: float = (18.0 + pwr * 1.8) * (1.75 if is_crit else 1.0)
+	var dmg: float = (18.0 + pwr * 1.8) * (crit_mult if is_crit else 1.0)
+
+	# Weapon & Drip offensive passives
+	var extra_tag: String = ""
+	if int(passives.get("bounce_hit", 0)) >= 2 and _enemy_swarm_count > 1:
+		dmg *= 1.35
+		extra_tag = " [ช้างดาวชิ่ง 2 เป้า]"
+	if float(passives.get("piercing_wave", 0.0)) > 0.0:
+		dmg *= float(passives.get("piercing_wave", 1.6))
+		extra_tag = " [ลูกซองทะลุคลื่น]"
+	if int(passives.get("rapid_barrage_zoom", 0)) >= 3 and (_hit_counter % 4 == 0):
+		dmg *= 1.5
+		extra_tag = " [เหล็กไหลรัว 3 ชุด!]"
+	if bool(passives.get("double_sandal_max_spd", false)):
+		dmg *= 1.25
+		extra_tag = " [ช้างดาวคู่ x2]"
+	if float(passives.get("bleed_dot", 0.0)) > 0.0:
+		_bleed_dot_sec = 3.0
+		_bleed_dps = dmg * float(passives.get("bleed_dot", 0.25)) * 0.5
+	var aoe_n: int = int(passives.get("aoe_every_n_hits", 0))
+	if aoe_n > 0 and (_hit_counter % aoe_n == 0):
+		dmg *= 1.65
+		extra_tag = "[คลื่นเสียงกีตาร์ AoE!]"
+		_spawn_floating_text("คลื่นเสียง AoE!", Vector2(180.0, 100.0), COLOR_GOLD_BRIGHT)
+
 	if _summon_boys_sec > 0.0:
 		dmg *= 1.45
-	_apply_enemy_damage(dmg, "CRIT! -%.0f" % dmg if is_crit else "-%.0f" % dmg)
+	_apply_enemy_damage(dmg, ("CRIT! -%.0f%s" % [dmg, extra_tag]) if is_crit else ("-%.0f%s" % [dmg, extra_tag]))
 
 
 func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
@@ -1167,21 +1414,25 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 		_enemy_stun_sec = float(move_data.get("stun_sec", 2.0))
 	if float(move_data.get("summon_sec", 0.0)) > 0.0:
 		_summon_boys_sec = float(move_data.get("summon_sec", 3.0))
-	_apply_enemy_damage(total_dmg, "🔥 %s (Lv.%d)! -%.0f" % [str(move_data.get("name", "")), level, total_dmg])
+	_apply_enemy_damage(total_dmg, "%s (Lv.%d)! -%.0f"% [str(move_data.get("name", "")), level, total_dmg])
 
 
 func _apply_enemy_damage(dmg: float, label_text: String) -> void:
 	_enemy_hp = maxf(_enemy_hp - dmg, 0.0)
-	_combat_log_lbl.text = label_text
+	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
+		_combat_log_lbl.text = label_text
+		_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	if _enemy_hp <= 0.0:
 		_handle_enemy_defeated()
 	_refresh_combat_ui()
 
 
 func _handle_enemy_defeated() -> void:
+	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var cha: float = maxf(float(SaveManager.computed_stats.get("CHA", 0.0)), 0.0)
 	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
-	var cash_gain: int = int(round(float(_enemy_cash_reward) * (1.0 + cha * 0.01)))
+	var cash_passive_mult: float = 1.0 + float(passives.get("cash_mult", 0.0))
+	var cash_gain: int = int(round(float(_enemy_cash_reward) * (1.0 + cha * 0.01) * cash_passive_mult))
 	var exp_gain: int = int(round(float(_enemy_exp_reward) * (1.0 + lck * 0.008)))
 	if _current_wave == 9:
 		cash_gain *= 2
@@ -1193,7 +1444,7 @@ func _handle_enemy_defeated() -> void:
 		_btn_wave9_share_tg.visible = true
 		SaveManager.add_cash(cash_gain)
 		SaveManager.add_exp(exp_gain, false)
-		_combat_log_lbl.text = "🏆 ชนะคู่ปรับเวฟ 9! +%d$ +%d EXP (x2) กดล้วง/ซื้อตัว/แชร์!" % [cash_gain, exp_gain]
+		_combat_log_lbl.text = "ชนะคู่ปรับเวฟ 9! +%d$ +%d EXP (x2) กดล้วง/ซื้อตัว/แชร์!"% [cash_gain, exp_gain]
 		_spawn_wave(10)
 		return
 	elif _current_wave == 10:
@@ -1202,8 +1453,10 @@ func _handle_enemy_defeated() -> void:
 		SaveManager.add_shards("S", 1)
 		_boss_farm_mode = false
 		_wave9_is_boss_retry = false
+		if bool(passives.get("stage_clear_vespa", false)):
+			_spawn_vespa_stage_clear_flex()
 		var new_st: int = SaveManager.advance_stage()
-		_combat_log_lbl.text = "👑 ปราบบอสสำเร็จ! ขึ้น Stage %d (+%d$, +1 S Shard)" % [new_st, cash_gain]
+		_combat_log_lbl.text = "ปราบบอสสำเร็จ! ขึ้น Stage %d (+%d$, +1 S Shard)"% [new_st, cash_gain]
 		_spawn_wave(1)
 		return
 	else:

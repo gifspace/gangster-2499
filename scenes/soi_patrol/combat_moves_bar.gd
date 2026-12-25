@@ -25,6 +25,7 @@ var _slot_buttons: Array[Button] = []
 
 
 func _ready() -> void:
+	aura_label.add_theme_color_override("font_color", COLOR_CRIMSON)
 	aura_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
 	aura_bar.add_theme_stylebox_override("fill", _make_box(Color("#f59e0b"), COLOR_CREAM, 4, 0))
 	upgrade_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 8, 2))
@@ -40,10 +41,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var passives: Dictionary = SaveManager.get_equipped_passives()
+	var gauge_mult: float = maxf(float(passives.get("move_gauge_mult", 1.0)), 1.0)
 	var aura_stat: float = maxf(float(SaveManager.computed_stats.get("AURA", 0.0)), 0.0)
-	_aura_gauge = clampf(_aura_gauge + delta * (8.0 + aura_stat * 0.25), 0.0, 100.0)
+	_aura_gauge = clampf(_aura_gauge + delta * (8.0 + aura_stat * 0.25) * gauge_mult, 0.0, 100.0)
 	aura_bar.value = _aura_gauge
-	aura_label.text = "AURA %.0f%%" % _aura_gauge
+	aura_label.text = "AURA %.0f%%%s" % [_aura_gauge, " (x%.0f)" % gauge_mult if gauge_mult > 1.05 else ""]
 
 	var unlocked: int = SaveManager.get_unlocked_move_slot_count()
 	var equipped: Array[String] = SaveManager.get_equipped_moves()
@@ -51,7 +54,7 @@ func _process(delta: float) -> void:
 		if i >= unlocked:
 			continue
 		if _slot_cooldowns[i] > 0.0:
-			_slot_cooldowns[i] = maxf(_slot_cooldowns[i] - delta, 0.0)
+			_slot_cooldowns[i] = maxf(_slot_cooldowns[i] - delta * gauge_mult, 0.0)
 		var move_data: Dictionary = ConfigManager.get_combat_move_data(equipped[i])
 		var btn: Button = _slot_buttons[i]
 		if _slot_cooldowns[i] <= 0.0:
@@ -111,7 +114,7 @@ func refresh_slots() -> void:
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
 			var req_t: int = unlock_tiers[i] if i < unlock_tiers.size() else (i + 1)
-			btn.text = "🔒 ช่อง %d\nปลดขั้น %d" % [i + 1, req_t]
+			btn.text = "[ล็อก] ช่อง %d\nปลดขั้น %d" % [i + 1, req_t]
 			btn.disabled = true
 			_style_btn(btn, COLOR_MUTED, COLOR_DARK)
 		slots_row.add_child(btn)

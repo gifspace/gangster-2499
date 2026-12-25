@@ -320,7 +320,7 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 	sender_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sender_lbl.add_theme_font_size_override("font_size", 12)
 	sender_lbl.add_theme_color_override("font_color", COLOR_CRIMSON if is_auto else COLOR_DARK)
-	var badge: String = "[AUTO-LOG • %s]" % cat.to_upper() if is_auto else "👤"
+	var badge: String = "[AUTO-LOG • %s]"% cat.to_upper() if is_auto else ""
 	sender_lbl.text = "%s %s" % [badge, str(msg.get("sender", "นักเลงซอย 1"))]
 	top_row.add_child(sender_lbl)
 
@@ -373,12 +373,12 @@ func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> vo
 				str(target_data.get("entry_id", "")),
 				str(target_data.get("player_name", "คู่อริ"))
 			)
-			_show_toast("⚔️ เอาคืนสำเร็จ (+15%% บัฟ)! ยึดคืน %d Cash" % int(res.get("loot_cash", 0)))
+			_show_toast("เอาคืนสำเร็จ (+15%% บัฟ)! ยึดคืน %d Cash"% int(res.get("loot_cash", 0)))
 		"counter_catch":
 			var eid: String = str(target_data.get("entry_id", ""))
 			var res: Dictionary = SaveManager.execute_counter_catch(eid)
 			ApiClient.counter_steal(eid)
-			_show_toast("🚓 จับได้คาหนังคาเขา! ยึดเงินคืนพร้อมค่าปรับ %d Cash" % int(res.get("recovered_cash", 0)))
+			_show_toast("จับได้คาหนังคาเขา! ยึดเงินคืนพร้อมค่าปรับ %d Cash"% int(res.get("recovered_cash", 0)))
 		"counter_bid":
 			_select_sub_tab("bidding")
 			var aid: String = str(target_data.get("auction_id", ""))
@@ -386,7 +386,7 @@ func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> vo
 				var res: Dictionary = SaveManager.counter_bid_offer(aid, 2000, 10)
 				if bool(res.get("ok", false)):
 					ApiClient.submit_bidding_offer({"auction_id": aid, "counter": true, "add_cash": 2000, "add_gems": 10})
-					_show_toast("🔥 สู้ราคาแล้ว! (+2,000 Cash +10 Gems)")
+					_show_toast("สู้ราคาแล้ว! (+2,000 Cash +10 Gems)")
 				else:
 					_show_toast("เงิน/เพชรไม่พอสู้ราคา (%s) — กดเพิ่มเงินใน Debug Bar ได้" % str(res.get("reason", "")), true)
 			else:
@@ -394,7 +394,7 @@ func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> vo
 		"rally":
 			var tname: String = str(target_data.get("player_name", target_data.get("soi_id", "ซอยคู่แข่ง")))
 			var res: Dictionary = SaveManager.execute_gang_rally(tname)
-			_show_toast("🔥 ช่วยกันรุม %s สำเร็จ! รับ +%d Cash" % [tname, int(res.get("bonus_cash", 0))])
+			_show_toast("ช่วยกันรุม %s สำเร็จ! รับ +%d Cash"% [tname, int(res.get("bonus_cash", 0))])
 
 
 func _on_send_chat_pressed() -> void:
@@ -548,7 +548,7 @@ func _build_revenge_card(rec: Dictionary) -> PanelContainer:
 	vbox.add_child(row)
 
 	var btn_rev := Button.new()
-	btn_rev.text = "⚔️ เอาคืน (+15%)"
+	btn_rev.text = "เอาคืน (+15%)"
 	btn_rev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_rev.disabled = status != "active"
 	btn_rev.add_theme_font_size_override("font_size", 12)
@@ -559,7 +559,7 @@ func _build_revenge_card(rec: Dictionary) -> PanelContainer:
 	if can_catch:
 		var btn_catch := Button.new()
 		var rem: int = maxi(0, exp_ts - now_ts)
-		btn_catch.text = "🚨 จับคาหนังคาเขา! (%s)" % _format_mm_ss(rem)
+		btn_catch.text = "จับคาหนังคาเขา! (%s)"% _format_mm_ss(rem)
 		btn_catch.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_catch.add_theme_font_size_override("font_size", 11)
 		_style_button(btn_catch, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
@@ -573,7 +573,7 @@ func _build_revenge_card(rec: Dictionary) -> PanelContainer:
 func _on_bounty_attack_pressed(target: Dictionary) -> void:
 	var res: Dictionary = SaveManager.execute_revenge_attack("", str(target.get("player_name", "")))
 	ApiClient.attempt_steal(str(target.get("player_id", "")), {"bounty": true})
-	_show_toast("💰 ล่าค่าหัว %s สำเร็จ! ยึดเงิน %d Cash" % [str(target.get("player_name", "")), int(res.get("loot_cash", 0))])
+	_show_toast("ล่าค่าหัว %s สำเร็จ! ยึดเงิน %d Cash"% [str(target.get("player_name", "")), int(res.get("loot_cash", 0))])
 
 
 # =============================================================================
@@ -589,7 +589,7 @@ func _refresh_bidding_tab() -> void:
 	if top_bid.is_empty():
 		top_value_detail.text = "ยังไม่มีการประมูลซื้อตัวข้ามซอย — กดปุ่มด้านล่างเพื่อเปิดประมูล!"
 	else:
-		top_value_detail.text = "🏆 %s (%s) — ค่าตัวแพงสุด %d แต้ม (%d Cash + %d Gems)\nผู้ยื่นสูงสุด: %s (%s)" % [
+		top_value_detail.text = "%s (%s) — ค่าตัวแพงสุด %d แต้ม (%d Cash + %d Gems)\nผู้ยื่นสูงสุด: %s (%s)"% [
 			str(top_bid.get("target_name", "")),
 			str(top_bid.get("origin_soi", "")),
 			int(top_bid.get("total_valuation", 0)),
@@ -626,7 +626,7 @@ func _build_bidding_card(auction: Dictionary, is_top_credit: bool) -> PanelConta
 	vbox.add_theme_constant_override("separation", 5)
 	m.add_child(vbox)
 
-	var crown: String = "👑 [ค่าตัวแพงสุด] " if is_top_credit else "💰 "
+	var crown: String = "[ค่าตัวแพงสุด] "if is_top_credit else ""
 	var title := Label.new()
 	title.add_theme_font_size_override("font_size", 15)
 	title.add_theme_color_override("font_color", COLOR_CRIMSON)
@@ -657,7 +657,7 @@ func _build_bidding_card(auction: Dictionary, is_top_credit: bool) -> PanelConta
 	var timer_lbl := Label.new()
 	timer_lbl.add_theme_font_size_override("font_size", 12)
 	timer_lbl.add_theme_color_override("font_color", COLOR_GOLD)
-	timer_lbl.text = "⏳ ซอยเดิมเหลือเวลาสู้ราคาเพื่อรั้งตัว: %s นาที" % _format_mm_ss(rem_sec)
+	timer_lbl.text = "ซอยเดิมเหลือเวลาสู้ราคาเพื่อรั้งตัว: %s นาที"% _format_mm_ss(rem_sec)
 	vbox.add_child(timer_lbl)
 	_bidding_countdown_labels.append({"label": timer_lbl, "expires_ts": exp_ts})
 
@@ -681,7 +681,7 @@ func _build_bidding_card(auction: Dictionary, is_top_credit: bool) -> PanelConta
 	row.add_child(btn_prof)
 
 	var btn_counter := Button.new()
-	btn_counter.text = "🔥 สู้ราคาเพื่อรั้งตัว (+2,000 Cash +10 Gems)"
+	btn_counter.text = "สู้ราคาเพื่อรั้งตัว (+2,000 Cash +10 Gems)"
 	btn_counter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_counter.custom_minimum_size = Vector2(0, 34)
 	btn_counter.add_theme_font_size_override("font_size", 11)
@@ -705,14 +705,14 @@ func _update_live_countdowns() -> void:
 		var lbl: Label = item.get("label") as Label
 		if is_instance_valid(lbl):
 			var rem: int = maxi(0, int(item.get("expires_ts", 0)) - now_ts)
-			lbl.text = "⏳ ซอยเดิมเหลือเวลาสู้ราคาเพื่อรั้งตัว: %s นาที" % _format_mm_ss(rem)
+			lbl.text = "ซอยเดิมเหลือเวลาสู้ราคาเพื่อรั้งตัว: %s นาที"% _format_mm_ss(rem)
 
 	for item in _revenge_countdown_labels:
 		var btn: Button = item.get("button") as Button
 		if is_instance_valid(btn):
 			var rem: int = maxi(0, int(item.get("expires_ts", 0)) - now_ts)
 			if rem > 0:
-				btn.text = "🚨 จับคาหนังคาเขา! (%s)" % _format_mm_ss(rem)
+				btn.text = "จับคาหนังคาเขา! (%s)"% _format_mm_ss(rem)
 			else:
 				btn.text = "หมดเวลาจับคาหนังคาเขา"
 				btn.disabled = true
@@ -745,11 +745,11 @@ func _on_confirm_bid_pressed() -> void:
 	if not bool(res.get("ok", false)):
 		var reason: String = str(res.get("reason", "unknown"))
 		if reason == "insufficient_cash":
-			bid_error_label.text = "⚠️ เงินสดไม่พอ (ต้องการ %d Cash) — ลองลดราคาหรือกด +1,000 Cash ใน Debug Bar" % int(res.get("needed", c))
+			bid_error_label.text = "เงินสดไม่พอ (ต้องการ %d Cash) — ลองลดราคาหรือกด +1,000 Cash ใน Debug Bar"% int(res.get("needed", c))
 		elif reason == "insufficient_gems":
-			bid_error_label.text = "⚠️ เพชรไม่พอ (ต้องการ %d Gems) — ลองลดจำนวนเพชรหรือกด +100 Gems ใน Debug Bar" % int(res.get("needed", g))
+			bid_error_label.text = "เพชรไม่พอ (ต้องการ %d Gems) — ลองลดจำนวนเพชรหรือกด +100 Gems ใน Debug Bar"% int(res.get("needed", g))
 		else:
-			bid_error_label.text = "⚠️ กรุณาระบุ Cash หรือ Gems มากกว่า 0"
+			bid_error_label.text = "กรุณาระบุ Cash หรือ Gems มากกว่า 0"
 		bid_error_label.visible = true
 		return
 
@@ -763,18 +763,18 @@ func _on_confirm_bid_pressed() -> void:
 	bidding_offer_overlay.visible = false
 	_refresh_bidding_tab()
 	_refresh_chat_feed()
-	_show_toast("💰 ยื่นประมูลซื้อตัว %s สำเร็จ! Auto-Log เด้งลงแชตกลางแล้ว" % str(auction.get("target_name", "")))
+	_show_toast("ยื่นประมูลซื้อตัว %s สำเร็จ! Auto-Log เด้งลงแชตกลางแล้ว"% str(auction.get("target_name", "")))
 
 
 func _on_counter_bid_pressed(auction_id: String) -> void:
 	var res: Dictionary = SaveManager.counter_bid_offer(auction_id, 2000, 10)
 	if not bool(res.get("ok", false)):
-		_show_toast("⚠️ เงินหรือเพชรไม่พอสู้ราคา (+2,000 Cash / +10 Gems)", true)
+		_show_toast("เงินหรือเพชรไม่พอสู้ราคา (+2,000 Cash / +10 Gems)", true)
 		return
 	ApiClient.submit_bidding_offer({"auction_id": auction_id, "counter": true, "add_cash": 2000, "add_gems": 10})
 	_refresh_bidding_tab()
 	_refresh_chat_feed()
-	_show_toast("🔥 สู้ราคาเพื่อรั้งตัวสำเร็จ! อัปเดต Auto-Log ในแชตกลางแล้ว")
+	_show_toast("สู้ราคาเพื่อรั้งตัวสำเร็จ! อัปเดต Auto-Log ในแชตกลางแล้ว")
 
 
 # =============================================================================
@@ -790,10 +790,10 @@ func _open_profile_modal(profile: Dictionary) -> void:
 	var has_face: bool = bool(_inspected_profile.get("has_custom_face", true))
 	var is_hidden: bool = SaveManager.is_profile_face_hidden(pid) or bool(_inspected_profile.get("hide_custom_face", false))
 
-	profile_title_label.text = "👤 โปรไฟล์: %s" % pname
+	profile_title_label.text = "โปรไฟล์: %s"% pname
 	var face_status: String = "หน้าการ์ตูนเดิม (ถูกซ่อนโดย hide_custom_face)" if is_hidden else ("เปิดใช้หน้าจริง 2499" if has_face else "หน้าการ์ตูนเดิม")
 	profile_info_label.text = "สังกัด: %s • Tier %d\nสถานะรูปหน้า: %s" % [psoi, ptier, face_status]
-	btn_admin_hide_face.text = "🛡️ เลิกซ่อนหน้าจริง" if is_hidden else "🛡️ ซ่อนหน้าจริง (hide_custom_face)"
+	btn_admin_hide_face.text = "เลิกซ่อนหน้าจริง"if is_hidden else "ซ่อนหน้าจริง (hide_custom_face)"
 
 	if profile_avatar != null and profile_avatar.has_method("apply_from_state"):
 		var inferred_gender: String = str(_inspected_profile.get("gender", ""))
@@ -816,7 +816,7 @@ func _on_report_face_pressed() -> void:
 	var pid: String = str(_inspected_profile.get("player_id", "unknown"))
 	var pname: String = str(_inspected_profile.get("player_name", "นักเลง"))
 	SaveManager.report_player_custom_face(pid, pname, "รูปหน้าไม่เหมาะสม")
-	_show_toast("🚩 ส่ง Report รูปหน้าของ %s แล้ว!" % pname)
+	_show_toast("ส่ง Report รูปหน้าของ %s แล้ว!"% pname)
 
 
 func _on_admin_hide_face_pressed() -> void:
@@ -826,7 +826,7 @@ func _on_admin_hide_face_pressed() -> void:
 	SaveManager.set_hide_custom_face(next_hidden, pid)
 	_inspected_profile["hide_custom_face"] = next_hidden
 	_open_profile_modal(_inspected_profile)
-	_show_toast("🛡️ ตั้งค่า hide_custom_face = %s เรียบร้อย!" % str(next_hidden))
+	_show_toast("ตั้งค่า hide_custom_face = %s เรียบร้อย!"% str(next_hidden))
 
 
 func _on_profile_bid_pressed() -> void:
@@ -853,7 +853,7 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_checkin := Button.new()
 	btn_checkin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_checkin.text = "💬 เช็กชื่อแชต (+10% EXP 1 ชม.)"
+	btn_checkin.text = "เช็กชื่อแชต (+10% EXP 1 ชม.)"
 	_style_button(btn_checkin, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
 	btn_checkin.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.claim_daily_chat_checkin()
@@ -866,7 +866,7 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_report := Button.new()
 	btn_report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_report.text = "📣 [ฟ้องแชตซอย]"
+	btn_report.text = "[ฟ้องแชตซอย]"
 	_style_button(btn_report, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
 	btn_report.pressed.connect(func() -> void:
 		SaveManager.report_to_soi_chat("มือดีท้ายซอย", "มาป่วนร้านและล้วงกระเป๋า!")
@@ -876,7 +876,7 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_help := Button.new()
 	btn_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_help.text = "🛠️ [ช่วยซ่อมร้าน]"
+	btn_help.text = "[ช่วยซ่อมร้าน]"
 	_style_button(btn_help, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	btn_help.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.help_repair_friend_shop("เพื่อนซอย 1")
@@ -886,7 +886,9 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_share := Button.new()
 	btn_share.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_share.text = "📤 แชร์ Telegram (+20 Gems +1 โอเลี้ยง)"
+	btn_share.custom_minimum_size = Vector2(0, 34)
+	btn_share.add_theme_font_size_override("font_size", 11)
+	btn_share.text = "แชร์ TG (+20G +โอเลี้ยง)"
 	_style_button(btn_share, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
 	btn_share.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.claim_daily_share_reward()

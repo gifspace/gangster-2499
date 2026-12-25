@@ -18,6 +18,7 @@ const SOCIAL_CHAT_TAB_SCENE: PackedScene = preload("res://scenes/social_chat/soc
 const CHARACTER_CREATOR_SCENE: PackedScene = preload("res://scenes/onboarding/character_creator.tscn")
 const SHOP_MODAL_SCENE: PackedScene = preload("res://scenes/main/shop_modal.tscn")
 const WELCOME_BACK_MODAL_SCENE: PackedScene = preload("res://scenes/main/welcome_back_modal.tscn")
+const AMULET_INSPECT_MODAL_SCENE: PackedScene = preload("res://scenes/avatar/amulet_inspect_modal.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "soi_patrol", "label": "เดินซอย", "subtitle": "Async Soi Patrol (Day 3)"},
@@ -56,6 +57,7 @@ var _active_sub_scene: Node = null
 var _onboarding_overlay: Control = null
 var _shop_modal: Control = null
 var _welcome_back_modal: Control = null
+var _amulet_inspect_modal: Control = null
 var _nav_buttons: Dictionary = {}
 var _auto_logs: Array[String] = []
 var _pending_bidding_target: Dictionary = {}
@@ -67,6 +69,7 @@ var _placeholder_body: Label
 func _ready() -> void:
 	_apply_retro_theme()
 	_build_bottom_nav()
+	_build_patch_d_debug_row()
 	_connect_signals()
 	_refresh_hud()
 	_select_tab("soi_patrol")
@@ -213,6 +216,20 @@ func _connect_signals() -> void:
 	EventBus.bidding_requested.connect(_on_bidding_requested)
 	EventBus.open_tab_requested.connect(_select_tab)
 	EventBus.open_shop_requested.connect(_on_open_shop_requested)
+	EventBus.amulet_obtained_rare.connect(open_amulet_inspect_modal)
+
+
+func open_amulet_inspect_modal(item_data: Dictionary) -> void:
+	if _amulet_inspect_modal == null or not is_instance_valid(_amulet_inspect_modal):
+		_amulet_inspect_modal = AMULET_INSPECT_MODAL_SCENE.instantiate() as Control
+		add_child(_amulet_inspect_modal)
+	move_child(_amulet_inspect_modal, get_child_count() - 1)
+	if _amulet_inspect_modal.has_method("open_for_amulet"):
+		_amulet_inspect_modal.call("open_for_amulet", item_data, true)
+
+
+func get_amulet_inspect_modal() -> Control:
+	return _amulet_inspect_modal
 
 
 func _select_tab(tab_id: String) -> void:
@@ -372,7 +389,7 @@ func _update_placeholder_body() -> void:
 			lines.append("หน้าจอ Auto-Battle Replay 10–15 วิ พร้อมช็อตซูมอาวุธระดับ S+ จะเชื่อมต่อใน Day 5")
 		"social_chat":
 			if not _pending_bidding_target.is_empty():
-				lines.append("💰 คำขอประมูลซื้อตัวด่วน (พร้อมเปิดบิดดิ้ง Day 6):")
+				lines.append("คำขอประมูลซื้อตัวด่วน (พร้อมเปิดบิดดิ้ง Day 6):")
 				lines.append("• เป้าหมาย: %s (%s • Tier %d)" % [
 					str(_pending_bidding_target.get("player_name", "")),
 					str(_pending_bidding_target.get("soi_id", "")),
@@ -464,11 +481,94 @@ func _on_add_random_item_pressed() -> void:
 	var item: Dictionary = ConfigManager.generate_random_equipment_item()
 	if item.is_empty():
 		return
-	SaveManager.add_item_to_inventory(item)
+	NetworkService.grant_item_to_player(item, "debug")
 	EventBus.post_auto_log(
 		"[เทส] สุ่มได้ไอเทม [%s] %s เข้าคลัง" % [str(item.get("rarity", "C")), str(item.get("name", ""))],
 		"debug"
 	)
+
+
+func _build_patch_d_debug_row() -> void:
+	var dbg_vbox: VBoxContainer = debug_bar_panel.get_node_or_null("DebugMargin/DebugVBox") as VBoxContainer
+	if dbg_vbox == null:
+		return
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	dbg_vbox.add_child(row)
+
+	var btn_kit := Button.new()
+	btn_kit.text = "+ชุด 4 หมวด"
+	btn_kit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_kit.custom_minimum_size = Vector2(0, 26)
+	btn_kit.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_kit, Color("#1e3a8a"), COLOR_GOLD, COLOR_CREAM)
+	btn_kit.pressed.connect(_on_debug_grant_4cat_kit)
+	row.add_child(btn_kit)
+
+	var btn_mythic := Button.new()
+	btn_mythic.text = "เสกพระ MYTHIC"
+	btn_mythic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_mythic.custom_minimum_size = Vector2(0, 26)
+	btn_mythic.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_mythic, Color("#7e22ce"), Color("#fde047"), COLOR_CREAM)
+	btn_mythic.pressed.connect(_on_debug_grant_mythic_amulet)
+	row.add_child(btn_mythic)
+
+	var btn_block := Button.new()
+	btn_block.text = "เทส: เหนียว!"
+	btn_block.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_block.custom_minimum_size = Vector2(0, 26)
+	btn_block.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_block, Color("#b45309"), COLOR_CREAM, COLOR_CREAM)
+	btn_block.pressed.connect(_on_debug_boss_miracle.bind("invuln"))
+	row.add_child(btn_block)
+
+	var btn_cheat := Button.new()
+	btn_cheat.text = "เทส: แคล้วคลาด!"
+	btn_cheat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_cheat.custom_minimum_size = Vector2(0, 26)
+	btn_cheat.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_cheat, COLOR_CRIMSON, Color("#fde047"), COLOR_CREAM)
+	btn_cheat.pressed.connect(_on_debug_boss_miracle.bind("cheat_death"))
+	row.add_child(btn_cheat)
+
+
+func _on_debug_grant_4cat_kit() -> void:
+	for item_id in ["wp_gold_guitar", "am_silver_naga_2499", "fx_vespa_1956", "dr_street_sneakers"]:
+		var inst: Dictionary = ConfigManager.create_equipment_instance(item_id)
+		if not inst.is_empty():
+			NetworkService.grant_item_to_player(inst, "debug_kit")
+	EventBus.post_auto_log("[เทส] เสกชุด 4 หมวด (อาวุธ + พระ + เวสป้า + รองเท้า) เข้าคลังแล้ว!", "debug")
+	_select_tab("avatar")
+
+
+func _on_debug_grant_mythic_amulet() -> void:
+	var am: Dictionary = ConfigManager.create_equipment_instance("am_benjapakee_soiluek")
+	if not am.is_empty():
+		NetworkService.grant_item_to_player(am, "debug_mythic")
+
+
+func _on_debug_boss_miracle(mode: String) -> void:
+	_select_tab("soi_patrol")
+	var eq_map: Dictionary = SaveManager.state.get("equipment", {})
+	var cur_am: Variant = eq_map.get("amulet", {})
+	var has_benja: bool = (cur_am is Dictionary and str((cur_am as Dictionary).get("id", "")) == "am_benjapakee_soiluek")
+	if not has_benja:
+		var am: Dictionary = ConfigManager.create_equipment_instance("am_benjapakee_soiluek")
+		if not am.is_empty():
+			# Put straight into inventory & equip cleanly without reopening modal during combat test
+			var inv: Array = SaveManager.state.get("inventory", [])
+			inv.append(am)
+			SaveManager.state["inventory"] = inv
+			SaveManager.register_codex_unlock("items", "am_benjapakee_soiluek")
+			SaveManager.register_codex_unlock("amulets", "am_benjapakee_soiluek")
+			var equipped_cats: Array[String] = SaveManager.get_equipped_categories()
+			var rep_cat: String = ""
+			if not equipped_cats.has("amulet") and equipped_cats.size() >= ConfigManager.get_max_equipped_slots():
+				rep_cat = equipped_cats[equipped_cats.size() - 1]
+			NetworkService.equip_item(str(am["uid"]), rep_cat)
+	if _active_sub_scene != null and _active_sub_scene.has_method("debug_jump_to_boss_and_hit"):
+		_active_sub_scene.call("debug_jump_to_boss_and_hit", mode)
 
 
 func _on_currency_changed(cash: int, gems: int) -> void:

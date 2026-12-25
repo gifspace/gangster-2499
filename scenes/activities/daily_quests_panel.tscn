@@ -49,7 +49,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_size = 19
-text = "📋 ภารกิจรายวัน (100 แต้ม) & สมุดบารมี"
+text = "ภารกิจรายวัน (100 แต้ม) & สมุดบารมี"
 horizontal_alignment = 1
 
 [node name="PointsLabel" type="Label" parent="Center/ModalCard/Margin/VBox"]

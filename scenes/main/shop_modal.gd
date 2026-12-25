@@ -94,7 +94,7 @@ func refresh_all() -> void:
 func _refresh_wallet() -> void:
 	var cash: int = int(SaveManager.state.get("cash", 0))
 	var gems: int = int(SaveManager.state.get("gems", 0))
-	wallet_gems_label.text = "💎 Gems: %d  |  💵 Cash: %d" % [gems, cash]
+	wallet_gems_label.text = "Gems: %d | Cash: %d"% [gems, cash]
 
 	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
 	var tg_info: Dictionary = tg_bridge.call("get_user_summary") if (tg_bridge != null and tg_bridge.has_method("get_user_summary")) else {}
@@ -111,17 +111,17 @@ func _rebuild_catalog() -> void:
 	_megaphone_input = null
 
 	# 1. VIP Real-Money Cards (Tier 4 Boss Card + Custom Face Card)
-	_add_section_header("👑 บัตรพิเศษเจ้าพ่อ (เงินจริง / Telegram Stars & PromptPay)")
+	_add_section_header("บัตรพิเศษเจ้าพ่อ (เงินจริง / Telegram Stars & PromptPay)")
 	for item in ConfigManager.get_shop_real_money_items():
 		_add_real_money_card(item)
 
 	# 2. Gem Packs
-	_add_section_header("💎 แพ็ก Gems (รีโรล/ล็อค • ช่องอุปกรณ์ 2–3 • บิดดิ้ง • ของใช้ซอย)")
+	_add_section_header("แพ็ก Gems (รีโรล/ล็อค • ช่องอุปกรณ์ 2–3 • บิดดิ้ง • ของใช้ซอย)")
 	for pack in ConfigManager.get_shop_gem_packs():
 		_add_real_money_card(pack)
 
 	# 3. Gem Utilities (Oliang, Safe, Megaphone, Secret Fortune Slip)
-	_add_section_header("🛍️ ของใช้ซอยด้วย Gems (กดซื้อใช้ทันที)")
+	_add_section_header("ของใช้ซอยด้วย Gems (กดซื้อใช้ทันที)")
 	for util in ConfigManager.get_shop_gem_utilities():
 		_add_gem_utility_card(util)
 
@@ -166,7 +166,7 @@ func _add_real_money_card(item: Dictionary) -> void:
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	top_row.add_child(name_lbl)
 
-	var badge_text: String = "✅ มีแล้ว" if is_owned else str(item.get("badge", ""))
+	var badge_text: String = "[OK] มีแล้ว" if is_owned else str(item.get("badge", ""))
 	if not badge_text.is_empty():
 		var badge := Label.new()
 		badge.text = "[%s]" % badge_text
@@ -192,7 +192,7 @@ func _add_real_money_card(item: Dictionary) -> void:
 	btn_stars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_stars.custom_minimum_size = Vector2(0, 34)
 	btn_stars.add_theme_font_size_override("font_size", 12)
-	btn_stars.text = "✅ ปลดล็อกแล้ว" if is_owned else ("⭐ %d Stars (TG)" % stars_price)
+	btn_stars.text = "[OK] ปลดล็อกแล้ว"if is_owned else ("%d Stars (TG)"% stars_price)
 	btn_stars.disabled = is_owned
 	_style_button(btn_stars, COLOR_STARS, COLOR_GOLD, COLOR_CREAM)
 	btn_stars.pressed.connect(start_purchase.bind(item_id, "telegram_stars"))
@@ -202,7 +202,7 @@ func _add_real_money_card(item: Dictionary) -> void:
 	btn_pp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_pp.custom_minimum_size = Vector2(0, 34)
 	btn_pp.add_theme_font_size_override("font_size", 12)
-	btn_pp.text = "✅ ปลดล็อกแล้ว" if is_owned else ("📱 ฿%d PromptPay" % thb_price)
+	btn_pp.text = "[OK] ปลดล็อกแล้ว"if is_owned else ("฿%d PromptPay"% thb_price)
 	btn_pp.disabled = is_owned
 	_style_button(btn_pp, COLOR_PROMPTPAY, COLOR_GOLD, COLOR_CREAM)
 	btn_pp.pressed.connect(start_purchase.bind(item_id, "promptpay"))
@@ -256,7 +256,7 @@ func _add_gem_utility_card(util: Dictionary) -> void:
 	var buy_btn := Button.new()
 	buy_btn.custom_minimum_size = Vector2(96, 34)
 	buy_btn.add_theme_font_size_override("font_size", 12)
-	buy_btn.text = "💎 %d Gems" % cost
+	buy_btn.text = "%d Gems"% cost
 	_style_button(buy_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	buy_btn.pressed.connect(buy_gem_utility.bind(util_id))
 	row.add_child(buy_btn)
@@ -283,28 +283,28 @@ func _is_one_time_item_owned(item_id: String) -> bool:
 ## Initiates real-money checkout via Telegram Stars (openInvoice) or Web Checkout (PromptPay).
 func start_purchase(product_id: String, payment_method: String) -> void:
 	if _is_one_time_item_owned(product_id):
-		status_label.text = "✅ คุณมีบัตรนี้อยู่แล้ว ไม่ต้องซื้อซ้ำ!"
+		status_label.text = "[OK] คุณมีบัตรนี้อยู่แล้ว ไม่ต้องซื้อซ้ำ!"
 		return
 
 	var item_cfg: Dictionary = ConfigManager.get_shop_item_by_id(product_id)
 	if item_cfg.is_empty():
-		status_label.text = "❌ ไม่พบสินค้าในระบบ (%s)" % product_id
+		status_label.text = "[X] ไม่พบสินค้าในระบบ (%s)" % product_id
 		return
 
-	status_label.text = "⏳ กำลังสร้างใบแจ้งหนี้ [%s]..." % str(item_cfg.get("name", product_id))
+	status_label.text = "กำลังสร้างใบแจ้งหนี้ [%s]..."% str(item_cfg.get("name", product_id))
 	ApiClient.create_shop_invoice(product_id, payment_method, _on_invoice_created.bind(product_id, payment_method))
 
 
 func _on_invoice_created(ok: bool, response: Dictionary, product_id: String, payment_method: String) -> void:
 	if not ok or not bool(response.get("ok", false)):
-		status_label.text = "❌ สร้างใบแจ้งหนี้ไม่สำเร็จ กรุณาลองใหม่"
+		status_label.text = "[X] สร้างใบแจ้งหนี้ไม่สำเร็จ กรุณาลองใหม่"
 		return
 
 	var invoice_id: String = str(response.get("invoice_id", ""))
 	var tg_bridge: Node = get_node_or_null("/root/TelegramBridge")
 	if payment_method == "telegram_stars":
 		var invoice_url: String = str(response.get("invoice_url", ""))
-		status_label.text = "⭐ เปิดหน้าต่างชำระ Telegram Stars..."
+		status_label.text = "เปิดหน้าต่างชำระ Telegram Stars..."
 		if tg_bridge != null and tg_bridge.has_method("open_invoice"):
 			tg_bridge.call("open_invoice", invoice_url, _on_telegram_invoice_closed.bind(product_id, invoice_id))
 	else:
@@ -318,18 +318,18 @@ func _on_invoice_created(ok: bool, response: Dictionary, product_id: String, pay
 			"amount": int(response.get("amount", 0)),
 		}
 		pending_verify_panel.visible = true
-		pending_info_label.text = "📱 เปิดลิงก์ PromptPay (฿%d) แล้ว! โอนเสร็จกดปุ่มด้านล่างเพื่อตรวจใบเสร็จ #%s" % [
+		pending_info_label.text = "เปิดลิงก์ PromptPay (฿%d) แล้ว! โอนเสร็จกดปุ่มด้านล่างเพื่อตรวจใบเสร็จ #%s"% [
 			int(response.get("amount", 0)),
 			invoice_id.right(8),
 		]
-		status_label.text = "📱 รอชำระผ่าน PromptPay Web Checkout..."
+		status_label.text = "รอชำระผ่าน PromptPay Web Checkout..."
 
 
 func _on_telegram_invoice_closed(status: String, product_id: String, invoice_id: String) -> void:
 	if status != "paid":
-		status_label.text = "⚠️ การชำระ Telegram Stars ถูกยกเลิก (%s)" % status
+		status_label.text = "การชำระ Telegram Stars ถูกยกเลิก (%s)"% status
 		return
-	status_label.text = "🧾 กำลังตรวจสอบใบเสร็จ Telegram Stars กับเซิร์ฟเวอร์..."
+	status_label.text = "กำลังตรวจสอบใบเสร็จ Telegram Stars กับเซิร์ฟเวอร์..."
 	ApiClient.verify_shop_receipt(product_id, invoice_id, "telegram_stars", status, _on_receipt_verified)
 
 
@@ -342,13 +342,13 @@ func verify_pending_promptpay() -> void:
 		return
 	var product_id: String = str(_pending_promptpay_invoice.get("product_id", ""))
 	var invoice_id: String = str(_pending_promptpay_invoice.get("invoice_id", ""))
-	status_label.text = "🧾 กำลังตรวจสอบใบเสร็จ PromptPay..."
+	status_label.text = "กำลังตรวจสอบใบเสร็จ PromptPay..."
 	ApiClient.verify_shop_receipt(product_id, invoice_id, "promptpay", "paid", _on_receipt_verified)
 
 
 func _on_receipt_verified(ok: bool, response: Dictionary) -> void:
 	if not ok or not bool(response.get("verified", false)):
-		status_label.text = "❌ ตรวจสอบใบเสร็จไม่ผ่าน กรุณาติดต่อแอดมินซอย"
+		status_label.text = "[X] ตรวจสอบใบเสร็จไม่ผ่าน กรุณาติดต่อแอดมินซอย"
 		return
 
 	var product_id: String = str(response.get("product_id", ""))
@@ -359,11 +359,11 @@ func _on_receipt_verified(ok: bool, response: Dictionary) -> void:
 		_pending_promptpay_invoice.clear()
 		pending_verify_panel.visible = false
 		_last_receipt = apply_res.get("receipt", {}) as Dictionary
-		status_label.text = "✅ รับสินค้า [%s] เรียบร้อย! (ตรวจใบเสร็จผ่านแล้ว)" % str(_last_receipt.get("product_name", product_id))
+		status_label.text = "[OK] รับสินค้า [%s] เรียบร้อย! (ตรวจใบเสร็จผ่านแล้ว)" % str(_last_receipt.get("product_name", product_id))
 		purchase_finished.emit(_last_receipt)
 		refresh_all()
 	else:
-		status_label.text = "⚠️ ไม่สามารถรับสินค้าซ้ำได้ (%s)" % str(apply_res.get("reason", "error"))
+		status_label.text = "ไม่สามารถรับสินค้าซ้ำได้ (%s)"% str(apply_res.get("reason", "error"))
 
 
 func buy_gem_utility(util_id: String) -> Dictionary:
@@ -385,14 +385,14 @@ func buy_gem_utility(util_id: String) -> Dictionary:
 
 	if bool(res.get("ok", false)):
 		var hint_extra: String = (" — คำใบ้: %s" % str(res.get("hint", ""))) if res.has("hint") else ""
-		status_label.text = "✅ ซื้อและใช้งานสำเร็จ!%s" % hint_extra
+		status_label.text = "[OK] ซื้อและใช้งานสำเร็จ!%s" % hint_extra
 		refresh_all()
 	else:
 		var reason: String = str(res.get("reason", "error"))
 		if reason == "not_enough_gems" or reason == "insufficient_gems":
-			status_label.text = "💎 Gems ไม่พอ! กดเติมแพ็ก Gems ด้านบนได้เลย"
+			status_label.text = "Gems ไม่พอ! กดเติมแพ็ก Gems ด้านบนได้เลย"
 		else:
-			status_label.text = "⚠️ ไม่สามารถซื้อได้ (%s)" % reason
+			status_label.text = "ไม่สามารถซื้อได้ (%s)"% reason
 	return res
 
 

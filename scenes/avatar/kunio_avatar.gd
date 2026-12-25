@@ -210,8 +210,10 @@ func apply_from_state(player_state: Dictionary) -> void:
 
 	var equip_var: Variant = player_state.get("equipment", {})
 	var equip_dict: Dictionary = equip_var as Dictionary if equip_var is Dictionary else {}
-	for slot_id in ["weapon", "charm", "flex"]:
+	for slot_id in ["weapon", "amulet", "drip", "flex"]:
 		var item_entry: Variant = equip_dict.get(slot_id, {})
+		if slot_id == "amulet" and (not (item_entry is Dictionary) or (item_entry as Dictionary).is_empty()):
+			item_entry = equip_dict.get("charm", {})
 		if item_entry is Dictionary and not (item_entry as Dictionary).is_empty():
 			var item_dict: Dictionary = item_entry
 			set_equipment(slot_id, item_dict)
@@ -370,10 +372,11 @@ func _get_skin_color() -> Color:
 
 func set_equipment(slot_id: String, item_data: Dictionary) -> void:
 	var has_item: bool = not item_data.is_empty()
-	var rarity: String = str(item_data.get("rarity", "C"))
+	var rarity: String = str(item_data.get("rarity", "C")).strip_edges().to_upper()
 	var rarity_col: Color = ConfigManager.get_rarity_color(rarity)
+	var norm_slot: String = "amulet" if slot_id == "charm" else slot_id
 
-	match slot_id:
+	match norm_slot:
 		"weapon":
 			layer_weapon.visible = has_item
 			if _weapon_poly != null:
@@ -383,19 +386,53 @@ func set_equipment(slot_id: String, item_data: Dictionary) -> void:
 				var glow_w: Color = ConfigManager.get_rarity_glow_color(rarity)
 				aura_w.color = glow_w
 				aura_w.visible = has_item and glow_w.a > 0.01
-		"charm":
+		"amulet":
 			layer_charm.visible = has_item
+			var frame_info: Dictionary = ConfigManager.get_amulet_frame_info(rarity)
+			var frame_style: String = str(item_data.get("frame_style", frame_info.get("style", "cord_plastic")))
+			var frame_col: Color = Color(str(frame_info.get("border_color", "#f59e0b")))
 			if _charm_poly != null:
-				_charm_poly.color = rarity_col
+				_charm_poly.color = frame_col
 			if _aura_polygons.has("charm"):
 				var aura_c: Polygon2D = _aura_polygons["charm"]
 				var glow_c: Color = ConfigManager.get_rarity_glow_color(rarity)
+				if frame_style == "ancient_gold_aura":
+					glow_c = Color(1.0, 0.88, 0.28, 0.92)
+					aura_c.scale = Vector2(1.45, 1.45)
+				elif frame_style == "diamond_gold_5baht":
+					glow_c = Color(0.99, 0.78, 0.18, 0.82)
+					aura_c.scale = Vector2(1.25, 1.25)
+				elif frame_style == "gold_frame":
+					glow_c = Color(0.96, 0.65, 0.08, 0.65)
+					aura_c.scale = Vector2(1.1, 1.1)
+				else:
+					aura_c.scale = Vector2.ONE
 				aura_c.color = glow_c
-				aura_c.visible = has_item and glow_c.a > 0.01
+				aura_c.visible = has_item and (frame_style in ["gold_frame", "diamond_gold_5baht", "ancient_gold_aura"] or glow_c.a > 0.01)
+		"drip":
+			# Drip affects torso/accent tinting only; never covers the 20 base hairstyles
+			if _rarity_tint_targets.has("body_base"):
+				var body_poly: Polygon2D = _rarity_tint_targets["body_base"]
+				if body_poly != null:
+					var item_id: String = str(item_data.get("id", ""))
+					if has_item and item_id == "dr_white_silk_suit":
+						body_poly.color = Color("#f8fafc")
+					elif has_item and item_id == "dr_leather_jacket":
+						body_poly.color = Color("#1f2937")
+					elif has_item:
+						body_poly.color = JACKET_BASE.lerp(rarity_col, 0.28)
+					else:
+						body_poly.color = FEMALE_TOP_BASE if _is_feminine_gender() else JACKET_BASE
 		"flex":
 			if _flex_prop_poly != null:
 				_flex_prop_poly.visible = has_item
 				_flex_prop_poly.color = rarity_col
+			var extra_p: Variant = item_data.get("extra_passives", {})
+			var has_bg_flex: bool = has_item and extra_p is Dictionary and int((extra_p as Dictionary).get("bodyguards", 0)) >= 2
+			if _bodyguard_left != null:
+				_bodyguard_left.visible = _current_tier >= 4 or has_bg_flex
+			if _bodyguard_right != null:
+				_bodyguard_right.visible = _current_tier >= 4 or has_bg_flex
 			if _aura_polygons.has("flex_aura_bodyguard"):
 				var aura_f: Polygon2D = _aura_polygons["flex_aura_bodyguard"]
 				var glow_f: Color = ConfigManager.get_rarity_glow_color(rarity)

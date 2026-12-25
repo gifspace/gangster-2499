@@ -219,7 +219,7 @@ func _refresh_occupation_card() -> void:
 	var occ_buff: String = str(occ_info.get("buff", ""))
 
 	if is_secret:
-		occ_name_label.text = "★ [อาชีพลับ] %s" % occ_name
+		occ_name_label.text = "[อาชีพลับ] %s"% occ_name
 		occ_name_label.add_theme_color_override("font_color", COLOR_SECRET)
 	else:
 		occ_name_label.text = "อาชีพปัจจุบัน: %s" % occ_name
@@ -246,7 +246,7 @@ func _refresh_occupation_card() -> void:
 
 	var saved_hint: String = str(SaveManager.state.get("last_fortune_hint", ""))
 	if saved_hint.is_empty():
-		fortune_hint_label.text = "🔮 ซื้อ \"ใบดูดวงลับ\" เพื่อแอบส่องสถิติที่ใกล้ปลดล็อกอาชีพลับที่สุด!"
+		fortune_hint_label.text = "ซื้อ \"ใบดูดวงลับ\"เพื่อแอบส่องสถิติที่ใกล้ปลดล็อกอาชีพลับที่สุด!"
 	else:
 		fortune_hint_label.text = saved_hint
 
@@ -308,7 +308,7 @@ func _on_reroll_occupation_pressed() -> void:
 	if bool(res.get("ok", false)):
 		var occ: Dictionary = res.get("occupation", {})
 		var is_sec: bool = bool(res.get("is_secret", false))
-		var prefix: String = "🌟 ปลดล็อกอาชีพลับ! " if is_sec else "💼 เปลี่ยนอาชีพเป็น "
+		var prefix: String = "ปลดล็อกอาชีพลับ! "if is_sec else "เปลี่ยนอาชีพเป็น "
 		_show_result_banner("%s[%s] — %s" % [prefix, str(occ.get("name", "")), str(occ.get("buff", ""))], true)
 	else:
 		_show_result_banner("Gems ไม่พอสำหรับรีโรลอาชีพ (ต้องใช้ %d Gems)" % int(res.get("cost", SaveManager.OCCUPATION_REROLL_GEM_COST)), false)
@@ -365,7 +365,7 @@ func _setup_patch_b_daily_quests() -> void:
 	var btn_dq := Button.new()
 	btn_dq.name = "BtnDailyQuests"
 	btn_dq.custom_minimum_size = Vector2(0, 42)
-	btn_dq.text = "📋 ภารกิจรายวัน (7 ข้อ / 100 แต้ม) & สมุดบารมี 30 วัน"
+	btn_dq.text = "ภารกิจรายวัน (7 ข้อ / 100 แต้ม) & สมุดบารมี 30 วัน"
 	_style_button(btn_dq, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	btn_dq.pressed.connect(func() -> void:
 		if _daily_quests_panel != null and _daily_quests_panel.has_method("open_panel"):

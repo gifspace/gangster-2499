@@ -59,7 +59,7 @@ func refresh() -> void:
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 42)
-		btn.text = "🎁 %d แต้ม\n%s" % [req_pts, "รับแล้ว" if claimed else ("กดเปิด!" if unlocked else "ล็อก")]
+		btn.text = "%d แต้ม\n%s"% [req_pts, "รับแล้ว"if claimed else ("กดเปิด!"if unlocked else "ล็อก")]
 		btn.disabled = (not unlocked) or claimed
 		_style_btn(btn, COLOR_GOLD if (unlocked and not claimed) else COLOR_MUTED, COLOR_CRIMSON)
 		btn.pressed.connect(_on_claim_chest_pressed.bind(req_pts))
@@ -75,7 +75,7 @@ func refresh() -> void:
 		row.add_theme_font_size_override("font_size", 12)
 		row.add_theme_color_override("font_color", COLOR_OK if done else COLOR_DARK)
 		row.text = "%s %s (%d/%d) • +%d แต้ม" % [
-			"✅" if done else "⬜",
+			"[OK]"if done else "",
 			str(q.get("name", "")),
 			int(q.get("current", 0)),
 			int(q.get("target", 1)),
@@ -86,7 +86,7 @@ func refresh() -> void:
 	var bp_lv: int = int(st.get("battle_pass_level", 1))
 	var bp_xp: int = int(st.get("battle_pass_xp", 0))
 	var has_bp: bool = bool(st.get("has_battle_pass", false))
-	pass_status_label.text = "📜 สมุดบารมี 30 วัน (Battle Pass): Lv.%d / 30 (XP %d) • %s" % [
+	pass_status_label.text = "สมุดบารมี 30 วัน (Battle Pass): Lv.%d / 30 (XP %d) • %s"% [
 		bp_lv,
 		bp_xp,
 		"ปลดล็อกสายพรีเมียมแล้ว" if has_bp else "สายฟรี (ซื้อบัตรบารมีปลดล็อกสายพรีเมียม)",

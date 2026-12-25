@@ -39,7 +39,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "🌅 ตื่นมาซอยเป็นไงบ้าง?"
+text = "ตื่นมาซอยเป็นไงบ้าง?"
 horizontal_alignment = 1
 
 [node name="DurationLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox"]
@@ -77,14 +77,14 @@ theme_override_constants/separation = 6
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "💰 เงินสด Cash: +0\n⭐ EXP: +0"
+text = "เงินสด Cash: +0\n EXP: +0"
 autowrap_mode = 3
 
 [node name="ItemsHeaderLabel" type="Label" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin/RewardsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "🎒 ไอเทมที่ได้ตอนหลับ (0 ชิ้น):"
+text = "ไอเทมที่ได้ตอนหลับ (0 ชิ้น):"
 
 [node name="ItemsListBox" type="VBoxContainer" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/RewardsPanel/RewardsMargin/RewardsVBox"]
 unique_name_in_owner = true
@@ -116,7 +116,7 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "📢 รับ x2 (แชร์ Telegram)"
+text = "รับ x2 (แชร์ Telegram)"
 
 [node name="BtnClaimDoubleGems" type="Button" parent="CenterBox/ModalPanel/ModalMargin/ModalVBox/DoubleRow"]
 unique_name_in_owner = true
@@ -124,4 +124,4 @@ custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "💎 รับ x2 (20 Gems)"
+text = "รับ x2 (20 Gems)"

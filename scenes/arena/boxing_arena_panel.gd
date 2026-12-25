@@ -51,16 +51,16 @@ func refresh() -> void:
 	var is_boss: bool = bool(st.get("next_is_boss", false))
 	var tickets: int = int(st.get("pvp_tickets", 0))
 	var max_tickets: int = int(st.get("pvp_max_tickets", 5))
-	tower_status_label.text = "🏢 หอคอยนักมวย (PvE Infinite Tower)\nชั้นปัจจุบัน: %d (สูงสุดที่ผ่าน: %d)\n%s" % [
+	tower_status_label.text = "หอคอยนักมวย (PvE Infinite Tower)\nชั้นปัจจุบัน: %d (สูงสุดที่ผ่าน: %d)\n%s"% [
 		floor_num,
 		int(st.get("highest_floor", 0)),
-		"🔥 ชั้นนี้เป็นบอส! ชนะรับ 3 S Shards + 1 PWR ถาวร" if is_boss else "ทุก 10 ชั้นเจอบอส (แจก S Shard & แต้ม Stat)",
+		"ชั้นนี้เป็นบอส! ชนะรับ 3 S Shards + 1 PWR ถาวร"if is_boss else "ทุก 10 ชั้นเจอบอส (แจก S Shard & แต้ม Stat)",
 	]
-	btn_tower_fight.text = "🥊 ท้าชกชั้น %d%s" % [floor_num, " (BOSS)" if is_boss else ""]
+	btn_tower_fight.text = "ท้าชกชั้น %d%s"% [floor_num, "(BOSS)"if is_boss else ""]
 
 	var rival: Dictionary = SaveManager.pick_wave9_rival_snapshot(-1, false)
 	var rival_plate: String = str(rival.get("nameplate", "คู่ปรับซอย Lv.1"))
-	pvp_status_label.text = "⚔️ สนามประลอง PvP Arena\nคู่ชก: %s\nตั๋ววันนี้: %d / %d • ชนะสะสม: %d • ตำรา Stat: %d เล่ม" % [
+	pvp_status_label.text = "สนามประลอง PvP Arena\nคู่ชก: %s\nตั๋ววันนี้: %d / %d • ชนะสะสม: %d • ตำรา Stat: %d เล่ม"% [
 		rival_plate,
 		tickets,
 		max_tickets,
@@ -68,7 +68,7 @@ func refresh() -> void:
 		int(st.get("stat_tomes", 0)),
 	]
 	btn_pvp_fight.disabled = tickets <= 0
-	btn_pvp_fight.text = "⚔️ ขึ้นชก PvP (-1 ตั๋ว)" if tickets > 0 else "ตั๋ววันนี้หมดแล้ว"
+	btn_pvp_fight.text = "ขึ้นชก PvP (-1 ตั๋ว)"if tickets > 0 else "ตั๋ววันนี้หมดแล้ว"
 
 
 func _on_tower_pressed() -> void:

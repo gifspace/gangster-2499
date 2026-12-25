@@ -39,7 +39,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "🪪 บัตรสลักหน้าเจ้าพ่อ (โทน 2499)"
+text = "บัตรสลักหน้าเจ้าพ่อ (โทน 2499)"
 
 [node name="SubtitleLabel" type="Label" parent="CenterBox/ModalPanel/Margin/VBox"]
 unique_name_in_owner = true
@@ -72,14 +72,14 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "📁 เลือกรูปจากเครื่อง / Web"
+text = "เลือกรูปจากเครื่อง / Web"
 
 [node name="BtnDemoPortrait" type="Button" parent="CenterBox/ModalPanel/Margin/VBox/UploadRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "🎞️ สร้างรูปตัวอย่าง 2499"
+text = "สร้างรูปตัวอย่าง 2499"
 
 [node name="ZoomRow" type="HBoxContainer" parent="CenterBox/ModalPanel/Margin/VBox"]
 layout_mode = 2
@@ -162,7 +162,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "✅ สลักหน้าลงอวาตาร์"
+text = "[OK] สลักหน้าลงอวาตาร์"
 
 [node name="FileDialog" type="FileDialog" parent="."]
 unique_name_in_owner = true

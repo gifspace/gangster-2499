@@ -1,0 +1,205 @@
+extends Node
+
+## NetworkService — Centralized Phase 3 Supabase / API abstraction (Patch D).
+## All equipment changes, shard crafts, anti-steal checks, collection unlocks,
+## and rare amulet Soi Central Chat broadcasts route through this autoload.
+## Set USE_MOCK = false when connecting to the live Phase 3 Supabase backend.
+
+signal network_response(action: String, ok: bool, payload: Dictionary)
+
+var USE_MOCK: bool = true
+
+
+func set_use_mock(enabled: bool) -> void:
+	USE_MOCK = enabled
+
+
+# --- 1. Equipment Loadout (4 Categories, 3 Active Slots, Max 1 Per Category) ---
+
+
+func equip_item(item_uid: String, replace_category: String = "", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.equip_item(item_uid, replace_category)
+		_finish("equipment/equip", bool(res.get("ok", false)), res, callback)
+		return res
+
+	# Phase 3 Supabase/REST hook
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_uid": item_uid, "replace_category": replace_category}
+	_finish("equipment/equip", false, pending, callback)
+	return pending
+
+
+func unequip_category(category_id: String, callback: Callable = Callable()) -> Dictionary:
+	var norm_cat: String = ConfigManager.normalize_equipment_category(category_id)
+	if norm_cat.is_empty():
+		var err: Dictionary = {"ok": false, "reason": "invalid_category"}
+		_finish("equipment/unequip", false, err, callback)
+		return err
+
+	if USE_MOCK:
+		SaveManager.unequip_slot(norm_cat)
+		var res: Dictionary = {"ok": true, "category": norm_cat, "equipment": SaveManager.state.get("equipment", {})}
+		_finish("equipment/unequip", true, res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "category": norm_cat}
+	_finish("equipment/unequip", false, pending, callback)
+	return pending
+
+
+func swap_equipment(item_uid: String, replace_category: String, callback: Callable = Callable()) -> Dictionary:
+	return equip_item(item_uid, replace_category, callback)
+
+
+# --- 2. Shard Crafting (All 4 Categories: weapon, amulet, drip, flex) ---
+
+
+func craft_shard_item(target_rarity: String, category_id: String = "", callback: Callable = Callable()) -> Dictionary:
+	var norm_cat: String = ConfigManager.normalize_equipment_category(category_id)
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.craft_item_from_shards(target_rarity, norm_cat)
+		_finish("shards/craft", bool(res.get("ok", false)), res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "rarity": target_rarity, "category": norm_cat}
+	_finish("shards/craft", false, pending, callback)
+	return pending
+
+
+func salvage_item(item_uid: String, require_duplicate: bool = false, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.salvage_item(item_uid, require_duplicate)
+		_finish("shards/salvage", bool(res.get("ok", false)), res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_uid": item_uid}
+	_finish("shards/salvage", false, pending, callback)
+	return pending
+
+
+func salvage_all_duplicates(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.salvage_all_duplicates()
+		_finish("shards/salvage_all", bool(res.get("ok", false)), res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("shards/salvage_all", false, pending, callback)
+	return pending
+
+
+# --- 3. Anti-Steal Check & Steal Resolution ---
+
+
+func get_target_anti_steal_pct(target_data: Dictionary) -> float:
+	if target_data.is_empty():
+		return 0.0
+	var direct_anti: float = float(target_data.get("anti_steal", 0.0))
+	var equip_anti: float = 0.0
+	var eq_var: Variant = target_data.get("equipment", {})
+	if eq_var is Dictionary:
+		for slot_k in (eq_var as Dictionary).keys():
+			var item_v: Variant = (eq_var as Dictionary)[slot_k]
+			if item_v is Dictionary and not (item_v as Dictionary).is_empty():
+				equip_anti += _extract_item_anti_steal(item_v as Dictionary)
+	var amulet_id: String = str(target_data.get("equipped_amulet_id", "")).strip_edges()
+	if not amulet_id.is_empty() and equip_anti <= 0.0:
+		var def: Dictionary = ConfigManager.get_equipment_catalog_item(amulet_id)
+		if not def.is_empty():
+			equip_anti += _extract_item_anti_steal(def)
+	return clampf(maxf(direct_anti, equip_anti), 0.0, 0.75)
+
+
+func _extract_item_anti_steal(item_dict: Dictionary) -> float:
+	var val: float = 0.0
+	if str(item_dict.get("passive_type", "")) == "anti_steal":
+		val += float(item_dict.get("passive_value", 0.0))
+	var extra_var: Variant = item_dict.get("extra_passives", {})
+	if extra_var is Dictionary and (extra_var as Dictionary).has("anti_steal"):
+		val += float((extra_var as Dictionary).get("anti_steal", 0.0))
+	return val
+
+
+func calculate_steal_chance(base_success_chance: float, target_data: Dictionary) -> Dictionary:
+	var anti_steal_pct: float = get_target_anti_steal_pct(target_data)
+	var effective_chance: float = clampf(base_success_chance - anti_steal_pct, 0.05, 0.92)
+	var res: Dictionary = {
+		"ok": true,
+		"base_chance": base_success_chance,
+		"anti_steal_pct": anti_steal_pct,
+		"effective_chance": effective_chance,
+		"protected": anti_steal_pct > 0.0,
+	}
+	return res
+
+
+func attempt_steal(target_data: Dictionary, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.attempt_steal(target_data)
+		_finish("steal/attempt", bool(res.get("ok", false)), res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "target": target_data}
+	_finish("steal/attempt", false, pending, callback)
+	return pending
+
+
+# --- 4. Collection / Codex & Amulet Altar Unlocks ---
+
+
+func unlock_collection_entry(bucket: String, entry_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var newly_unlocked: bool = SaveManager.register_codex_unlock(bucket, entry_id)
+		var res: Dictionary = {
+			"ok": true,
+			"bucket": bucket,
+			"entry_id": entry_id,
+			"newly_unlocked": newly_unlocked,
+			"amulet_altar_bonus_pct": SaveManager.get_amulet_altar_bonus_pct(),
+		}
+		_finish("codex/unlock", true, res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "bucket": bucket, "entry_id": entry_id}
+	_finish("codex/unlock", false, pending, callback)
+	return pending
+
+
+func grant_item_to_player(item_data: Dictionary, source: String = "loot", callback: Callable = Callable()) -> Dictionary:
+	if item_data.is_empty():
+		return {"ok": false, "reason": "empty_item"}
+	if USE_MOCK:
+		SaveManager.add_item_to_inventory(item_data)
+		var res: Dictionary = {"ok": true, "source": source, "item": item_data}
+		_finish("inventory/grant", true, res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "source": source}
+	_finish("inventory/grant", false, pending, callback)
+	return pending
+
+
+# --- 5. Soi Central Chat Auto-Broadcast for Rare Amulets ---
+
+
+func post_amulet_reveal_chat(item_data: Dictionary, callback: Callable = Callable()) -> Dictionary:
+	var player_name: String = str(SaveManager.state.get("player_name", "ไอ้หนุ่มซอย 1"))
+	var amulet_name: String = str(item_data.get("name_th", item_data.get("name", "พระเครื่อง 2499")))
+	var rarity: String = str(item_data.get("rarity", "S")).strip_edges().to_upper()
+	var msg: String = "%s ส่องได้ %s (%s) พิมพ์นิยม!" % [player_name, amulet_name, rarity]
+
+	if USE_MOCK:
+		EventBus.post_auto_log(msg, "amulet_reveal")
+		var res: Dictionary = {"ok": true, "message": msg, "rarity": rarity, "amulet_name": amulet_name}
+		_finish("chat/amulet_reveal", true, res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "message": msg}
+	_finish("chat/amulet_reveal", false, pending, callback)
+	return pending
+
+
+func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
+	network_response.emit(action, ok, payload)
+	if callback.is_valid():
+		callback.call(ok, payload)

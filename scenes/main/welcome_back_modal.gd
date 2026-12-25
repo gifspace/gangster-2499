@@ -97,14 +97,14 @@ func refresh_from_summary(summary: Dictionary) -> void:
 
 	var cash_val: int = int(_summary.get("cash", 0))
 	var exp_val: int = int(_summary.get("exp", 0))
-	rewards_summary_label.text = "💰 เงินสด Cash: +%d\n⭐ EXP: +%d" % [cash_val, exp_val]
+	rewards_summary_label.text = "เงินสด Cash: +%d\n EXP: +%d"% [cash_val, exp_val]
 
 	for child in items_list_box.get_children():
 		child.queue_free()
 
 	var items_var: Variant = _summary.get("items", [])
 	var items_arr: Array = items_var as Array if items_var is Array else []
-	items_header_label.text = "🎒 ไอเทมที่ได้ตอนหลับ (%d / %d ชิ้น):" % [
+	items_header_label.text = "ไอเทมที่ได้ตอนหลับ (%d / %d ชิ้น):"% [
 		items_arr.size(),
 		int(_summary.get("max_items_per_claim", 3)),
 	]
@@ -134,7 +134,7 @@ func refresh_from_summary(summary: Dictionary) -> void:
 
 	btn_claim_normal.text = "รับปกติ (Cash +%d | EXP +%d)" % [cash_val, exp_val]
 	btn_claim_double_share.visible = allow_share
-	btn_claim_double_gems.text = "💎 รับ x2 (%d Gems)" % gems_cost
+	btn_claim_double_gems.text = "รับ x2 (%d Gems)"% gems_cost
 	btn_claim_double_gems.disabled = cur_gems < gems_cost
 
 
@@ -168,7 +168,7 @@ func _add_facebook_share_button() -> void:
 	var btn_fb := Button.new()
 	btn_fb.name = "BtnClaimDoubleFacebook"
 	btn_fb.custom_minimum_size = Vector2(0, 38)
-	btn_fb.text = "📘 รับ x2 (แชร์ Facebook)"
+	btn_fb.text = "รับ x2 (แชร์ Facebook)"
 	_style_button(btn_fb, Color("#1877f2"), COLOR_GOLD, COLOR_CREAM)
 	btn_fb.pressed.connect(_on_double_share_facebook_pressed)
 	btn_parent.add_child(btn_fb)

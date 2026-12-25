@@ -51,7 +51,7 @@ theme_override_constants/separation = 2
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 17
-text = "💬 แชตซอย 100 คน • ประกาศสด Auto-Log"
+text = "แชตซอย 100 คน • ประกาศสด Auto-Log"
 
 [node name="HeaderSubLabel" type="Label" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow/TitleBox"]
 unique_name_in_owner = true
@@ -178,7 +178,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "💰 Top 3 ค่าหัวคนรวย (พกเงินสดยังไม่ฝากเซฟ)"
+text = "Top 3 ค่าหัวคนรวย (พกเงินสดยังไม่ฝากเซฟ)"
 
 [node name="RichBountyList" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RichBountyCard/RichMargin/RichVBox"]
 unique_name_in_owner = true
@@ -204,7 +204,7 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "⚔️ บัญชีแค้น (เอาคืนได้บัฟโจมตี +15%)"
+text = "บัญชีแค้น (เอาคืนได้บัฟโจมตี +15%)"
 
 [node name="RevengeList" type="VBoxContainer" parent="MainVBox/RevengeBountyPanel/RevengeVBox/RevengeCard/RevMargin/RevVBox"]
 unique_name_in_owner = true
@@ -242,7 +242,7 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 15
-text = "👑 เครดิตค่าตัวแพงสุดประจำซอย"
+text = "เครดิตค่าตัวแพงสุดประจำซอย"
 
 [node name="TopValueDetail" type="Label" parent="MainVBox/BiddingPanel/BiddingVBox/TopValueBanner/TopValMargin/TopValVBox"]
 unique_name_in_owner = true
@@ -255,7 +255,7 @@ autowrap_mode = 3
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "💰 ยื่นประมูลซื้อตัวข้ามซอยใหม่ (นับถอยหลัง 60 นาที)"
+text = "ยื่นประมูลซื้อตัวข้ามซอยใหม่ (นับถอยหลัง 60 นาที)"
 
 [node name="BiddingList" type="VBoxContainer" parent="MainVBox/BiddingPanel/BiddingVBox"]
 unique_name_in_owner = true
@@ -301,7 +301,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
-text = "💰 ยื่นบิดดิ้งซื้อตัวข้ามซอย"
+text = "ยื่นบิดดิ้งซื้อตัวข้ามซอย"
 
 [node name="BidTargetInfoLabel" type="Label" parent="BiddingOfferOverlay/BidCenter/BidModalPanel/BidMargin/BidVBox"]
 unique_name_in_owner = true
@@ -378,7 +378,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "✅ ยื่นประมูลซื้อตัวเลย!"
+text = "[OK] ยื่นประมูลซื้อตัวเลย!"
 
 [node name="ProfileOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -457,7 +457,7 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "🚩 Report รูปหน้า"
+text = "Report รูปหน้า"
 
 [node name="BtnAdminHideFace" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileModRow"]
 unique_name_in_owner = true
@@ -465,7 +465,7 @@ custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
-text = "🛡️ ซ่อนหน้าจริง"
+text = "ซ่อนหน้าจริง"
 
 [node name="ProfileBottomRow" type="HBoxContainer" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox"]
 layout_mode = 2
@@ -476,7 +476,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-text = "💰 ขอซื้อตัวเลย!"
+text = "ขอซื้อตัวเลย!"
 
 [node name="BtnCloseProfile" type="Button" parent="ProfileOverlay/ProfileCenter/ProfileModalPanel/ProfileMargin/ProfileVBox/ProfileBottomRow"]
 unique_name_in_owner = true
