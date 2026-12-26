@@ -231,11 +231,10 @@ func _on_share_telegram_pressed() -> void:
 
 
 func _claim_daily_share_bonus_if_ready() -> void:
-	if SaveManager.has_method("claim_daily_share_reward"):
-		var res: Dictionary = SaveManager.claim_daily_share_reward()
-		if bool(res.get("ok", false)):
-			chat_log_status_label.text = "แชร์อวดพระสำเร็จ! รับรางวัลแชร์รายวัน (+%d Gems)"% int(res.get("gems", 20))
-			return
+	var res: Dictionary = NetworkService.claim_daily_share_reward()
+	if bool(res.get("ok", false)):
+		chat_log_status_label.text = "แชร์อวดพระสำเร็จ! รับรางวัลแชร์รายวัน (+%d Gems)"% int(res.get("gems", 20))
+		return
 	chat_log_status_label.text = "แชร์อวดพระลงโซเชียลเรียบร้อยแล้ว!"
 
 

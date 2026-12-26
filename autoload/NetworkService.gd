@@ -307,6 +307,173 @@ func claim_activity_with_bonus(activity_id: String, bonus_won: bool, callback: C
 	return pending
 
 
+# --- Phase 4: Combat & Stage Routing ---
+
+func grant_combat_reward(cash: int = 0, exp_amt: int = 0, shards: Dictionary = {}, source: String = "combat", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		if cash > 0:
+			SaveManager.add_cash(cash)
+		if exp_amt > 0:
+			SaveManager.add_exp(exp_amt, false)
+		for shard_key in shards.keys():
+			var amt: int = int(shards[shard_key])
+			if amt > 0:
+				SaveManager.add_shards(str(shard_key), amt)
+		var res: Dictionary = {
+			"ok": true,
+			"cash": maxi(cash, 0),
+			"exp": maxi(exp_amt, 0),
+			"shards": shards.duplicate(true),
+			"source": source,
+		}
+		_finish("combat/reward", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "source": source}
+	_finish("combat/reward", false, pending, callback)
+	return pending
+
+
+func deduct_stolen_cash(amount: int, source: String = "cash_thief", callback: Callable = Callable()) -> Dictionary:
+	var clean_amt: int = maxi(amount, 0)
+	if USE_MOCK:
+		var cur_cash: int = int(SaveManager.state.get("cash", 0))
+		var deducted: int = mini(clean_amt, cur_cash)
+		if deducted > 0:
+			SaveManager.add_cash(-deducted)
+		var res: Dictionary = {"ok": true, "deducted": deducted, "source": source}
+		_finish("combat/deduct_cash", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "amount": clean_amt, "source": source}
+	_finish("combat/deduct_cash", false, pending, callback)
+	return pending
+
+
+func set_boss_farm_mode(enabled: bool, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		SaveManager.set_boss_farm_mode(enabled)
+		var res: Dictionary = {"ok": true, "boss_farm_mode": enabled}
+		_finish("combat/boss_farm_mode", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "boss_farm_mode": enabled}
+	_finish("combat/boss_farm_mode", false, pending, callback)
+	return pending
+
+
+func advance_stage(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var new_stage: int = SaveManager.advance_stage()
+		var res: Dictionary = {"ok": true, "stage": new_stage}
+		_finish("combat/advance_stage", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("combat/advance_stage", false, pending, callback)
+	return pending
+
+
+# --- Phase 4: Progression Routing ---
+
+func upgrade_combat_move(move_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.upgrade_combat_move(move_id)
+		_finish("progression/upgrade_move", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "move_id": move_id}
+	_finish("progression/upgrade_move", false, pending, callback)
+	return pending
+
+
+# --- Phase 4: Social Chat & Bounty Routing ---
+
+func execute_revenge_attack(entry_id: String, target_name: String = "", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.execute_revenge_attack(entry_id, target_name)
+		_finish("social/revenge_attack", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "entry_id": entry_id, "target_name": target_name}
+	_finish("social/revenge_attack", false, pending, callback)
+	return pending
+
+
+func execute_counter_catch(entry_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.execute_counter_catch(entry_id)
+		_finish("social/counter_catch", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "entry_id": entry_id}
+	_finish("social/counter_catch", false, pending, callback)
+	return pending
+
+
+func counter_bid_offer(auction_id: String, add_cash: int = 2000, add_gems: int = 10, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.counter_bid_offer(auction_id, add_cash, add_gems)
+		_finish("social/counter_bid", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "auction_id": auction_id}
+	_finish("social/counter_bid", false, pending, callback)
+	return pending
+
+
+func execute_gang_rally(target_name: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.execute_gang_rally(target_name)
+		_finish("social/gang_rally", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "target_name": target_name}
+	_finish("social/gang_rally", false, pending, callback)
+	return pending
+
+
+func create_bidding_offer(target_player: Dictionary, offer_cash: int, offer_gems: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.create_bidding_offer(target_player, offer_cash, offer_gems)
+		_finish("social/create_bid", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("social/create_bid", false, pending, callback)
+	return pending
+
+
+func post_player_chat_message(text: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.post_player_chat_message(text)
+		_finish("social/chat_post", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "text": text}
+	_finish("social/chat_post", false, pending, callback)
+	return pending
+
+
+func claim_daily_chat_checkin(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_daily_chat_checkin()
+		_finish("social/daily_checkin", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("social/daily_checkin", false, pending, callback)
+	return pending
+
+
+func help_repair_friend_shop(friend_name: String = "เพื่อนซอย 1", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.help_repair_friend_shop(friend_name)
+		_finish("social/help_repair", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "friend_name": friend_name}
+	_finish("social/help_repair", false, pending, callback)
+	return pending
+
+
+func claim_daily_share_reward(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_daily_share_reward()
+		_finish("social/daily_share", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("social/daily_share", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

@@ -1946,8 +1946,10 @@ func _enemy_perform_attack(ent: Dictionary, bypass_qte: bool = false) -> void:
 		var steal_max: int = int(edata.get("steal_cash_max", 15))
 		var steal_amt: int = mini(randi_range(steal_min, steal_max), int(SaveManager.state.get("cash", 0)))
 		if steal_amt > 0:
-			SaveManager.add_cash(-steal_amt)
-			_spawn_floating_text("-%d$ ลิงฉก!" % steal_amt, _player_base_pos + Vector2(-10.0, -78.0), Color("#fb923c"), 12)
+			var ded_res: Dictionary = NetworkService.deduct_stolen_cash(steal_amt, "cash_thief")
+			var actual_stolen: int = int(ded_res.get("deducted", steal_amt))
+			if actual_stolen > 0:
+				_spawn_floating_text("-%d$ ลิงฉก!" % actual_stolen, _player_base_pos + Vector2(-10.0, -78.0), Color("#fb923c"), 12)
 
 	# Animal trait: canal_monitor / runaway_buffalo knockback shake
 	var kb: float = float(edata.get("knockback", 0.0))
@@ -2370,14 +2372,19 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cha_bonus) * cash_passive_mult))
 	var exp_gain: int = int(round(float(ent.get("exp_reward", 18)) * (1.0 + lck * 0.008)))
 
-	SaveManager.add_cash(cash_gain)
-	SaveManager.add_exp(exp_gain, false)
-	NetworkService.grant_stat_exp("CHA", 5)
-
+	var reward_shards: Dictionary = {}
 	# Fortune Teller Crew passive: chance for bonus S Shard on kills/clears
 	var crew_shard_ch: float = float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0))
-	if crew_shard_ch > 0.0 and randf() < crew_shard_ch:
-		SaveManager.add_shards("S", 1)
+	var got_crew_shard: bool = crew_shard_ch > 0.0 and randf() < crew_shard_ch
+	if got_crew_shard:
+		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
+	if is_boss:
+		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
+
+	NetworkService.grant_combat_reward(cash_gain, exp_gain, reward_shards, "boss" if is_boss else ("wave9" if is_rival else "wave"))
+	NetworkService.grant_stat_exp("CHA", 5)
+
+	if got_crew_shard:
 		_spawn_floating_text("+1 S Shard (หมอดู!)", Vector2(220.0, 210.0), Color("#c084fc"), 13)
 
 	if is_rival:
@@ -2398,7 +2405,6 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		_spawn_wave(10)
 		return
 	elif is_boss:
-		SaveManager.add_shards("S", 1)
 		var bonus_note: String = ""
 		if randf() < 0.35:
 			var drop: Dictionary = ConfigManager.generate_random_equipment_item()
@@ -2417,13 +2423,14 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 						"amulet_chain_item": drop.duplicate(true) if is_rare_am else {},
 					})
 		_boss_farm_mode = false
-		SaveManager.set_boss_farm_mode(false)
+		NetworkService.set_boss_farm_mode(false)
 		_refresh_boss_farm_ui()
 		_wave9_is_boss_retry = false
 		_wave1_ko_streak = 0
 		if bool(passives.get("stage_clear_vespa", false)):
 			_spawn_vespa_stage_clear_flex()
-		var new_st: int = SaveManager.advance_stage()
+		var adv_res: Dictionary = NetworkService.advance_stage()
+		var new_st: int = int(adv_res.get("stage", SaveManager.get_current_stage()))
 		if _combat_log_lbl != null:
 			_combat_log_lbl.text = "ปราบบอส! ขึ้น Stage %d (+%d$ +%d EXP +1 S Shard%s)" % [new_st, cash_gain, exp_gain, bonus_note]
 		_spawn_wave(1)
@@ -2774,7 +2781,7 @@ func trigger_perfect_counter_window_for_test() -> bool:
 func enter_boss_farm_mode(reason_msg: String = "") -> void:
 	_boss_farm_mode = true
 	_wave9_is_boss_retry = true
-	SaveManager.set_boss_farm_mode(true)
+	NetworkService.set_boss_farm_mode(true)
 	if _combat_log_lbl != null and not reason_msg.is_empty():
 		_combat_log_lbl.text = reason_msg
 	_refresh_boss_farm_ui()
@@ -2783,7 +2790,7 @@ func enter_boss_farm_mode(reason_msg: String = "") -> void:
 
 func challenge_stage_boss() -> void:
 	_boss_farm_mode = false
-	SaveManager.set_boss_farm_mode(false)
+	NetworkService.set_boss_farm_mode(false)
 	_refresh_boss_farm_ui()
 	_spawn_wave(10)
 

@@ -409,21 +409,21 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> void:
 	match action_type:
 		"revenge":
-			var res: Dictionary = SaveManager.execute_revenge_attack(
+			var res: Dictionary = NetworkService.execute_revenge_attack(
 				str(target_data.get("entry_id", "")),
 				str(target_data.get("player_name", "คู่อริ"))
 			)
 			_show_toast("เอาคืนสำเร็จ (+15%% บัฟ)! ยึดคืน %d Cash"% int(res.get("loot_cash", 0)))
 		"counter_catch":
 			var eid: String = str(target_data.get("entry_id", ""))
-			var res: Dictionary = SaveManager.execute_counter_catch(eid)
+			var res: Dictionary = NetworkService.execute_counter_catch(eid)
 			ApiClient.counter_steal(eid)
 			_show_toast("จับได้คาหนังคาเขา! ยึดเงินคืนพร้อมค่าปรับ %d Cash"% int(res.get("recovered_cash", 0)))
 		"counter_bid":
 			_select_sub_tab("bidding")
 			var aid: String = str(target_data.get("auction_id", ""))
 			if not aid.is_empty():
-				var res: Dictionary = SaveManager.counter_bid_offer(aid, 2000, 10)
+				var res: Dictionary = NetworkService.counter_bid_offer(aid, 2000, 10)
 				if bool(res.get("ok", false)):
 					ApiClient.submit_bidding_offer({"auction_id": aid, "counter": true, "add_cash": 2000, "add_gems": 10})
 					_show_toast("สู้ราคาแล้ว! (+2,000 Cash +10 Gems)")
@@ -433,7 +433,7 @@ func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> vo
 				open_bidding_offer_for_target(target_data)
 		"rally":
 			var tname: String = str(target_data.get("player_name", target_data.get("soi_id", "ซอยคู่แข่ง")))
-			var res: Dictionary = SaveManager.execute_gang_rally(tname)
+			var res: Dictionary = NetworkService.execute_gang_rally(tname)
 			_show_toast("ช่วยกันรุม %s สำเร็จ! รับ +%d Cash"% [tname, int(res.get("bonus_cash", 0))])
 		"hunt_wanted":
 			EventBus.open_tab_requested.emit("soi_patrol")
@@ -449,7 +449,7 @@ func _on_chat_text_submitted(new_text: String) -> void:
 
 
 func _submit_player_chat(text: String) -> void:
-	var res: Dictionary = SaveManager.post_player_chat_message(text)
+	var res: Dictionary = NetworkService.post_player_chat_message(text)
 	if not bool(res.get("ok", false)):
 		return
 	ApiClient.post_chat_message(text)
@@ -614,7 +614,7 @@ func _build_revenge_card(rec: Dictionary) -> PanelContainer:
 
 
 func _on_bounty_attack_pressed(target: Dictionary) -> void:
-	var res: Dictionary = SaveManager.execute_revenge_attack("", str(target.get("player_name", "")))
+	var res: Dictionary = NetworkService.execute_revenge_attack("", str(target.get("player_name", "")))
 	ApiClient.attempt_steal(str(target.get("player_id", "")), {"bounty": true})
 	_show_toast("ล่าค่าหัว %s สำเร็จ! ยึดเงิน %d Cash"% [str(target.get("player_name", "")), int(res.get("loot_cash", 0))])
 
@@ -784,7 +784,7 @@ func _on_cancel_bid_pressed() -> void:
 func _on_confirm_bid_pressed() -> void:
 	var c: int = int(spin_offer_cash.value)
 	var g: int = int(spin_offer_gems.value)
-	var res: Dictionary = SaveManager.create_bidding_offer(_current_bid_target, c, g)
+	var res: Dictionary = NetworkService.create_bidding_offer(_current_bid_target, c, g)
 	if not bool(res.get("ok", false)):
 		var reason: String = str(res.get("reason", "unknown"))
 		if reason == "insufficient_cash":
@@ -810,7 +810,7 @@ func _on_confirm_bid_pressed() -> void:
 
 
 func _on_counter_bid_pressed(auction_id: String) -> void:
-	var res: Dictionary = SaveManager.counter_bid_offer(auction_id, 2000, 10)
+	var res: Dictionary = NetworkService.counter_bid_offer(auction_id, 2000, 10)
 	if not bool(res.get("ok", false)):
 		_show_toast("เงินหรือเพชรไม่พอสู้ราคา (+2,000 Cash / +10 Gems)", true)
 		return
@@ -899,7 +899,7 @@ func _setup_patch_b_chat_actions() -> void:
 	btn_checkin.text = "เช็กชื่อแชต (+10% EXP 1 ชม.)"
 	_style_button(btn_checkin, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
 	btn_checkin.pressed.connect(func() -> void:
-		var res: Dictionary = SaveManager.claim_daily_chat_checkin()
+		var res: Dictionary = NetworkService.claim_daily_chat_checkin()
 		if bool(res.get("ok", false)):
 			_show_toast("เช็กชื่อแชตสำเร็จ! EXP +10% นาน 1 ชม.")
 		else:
@@ -922,7 +922,7 @@ func _setup_patch_b_chat_actions() -> void:
 	btn_help.text = "[ช่วยซ่อมร้าน]"
 	_style_button(btn_help, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	btn_help.pressed.connect(func() -> void:
-		var res: Dictionary = SaveManager.help_repair_friend_shop("เพื่อนซอย 1")
+		var res: Dictionary = NetworkService.help_repair_friend_shop("เพื่อนซอย 1")
 		_show_toast("ช่วยซ่อมร้านสำเร็จ! +%d Cash" % int(res.get("reward_cash", 0)))
 	)
 	row.add_child(btn_help)
@@ -934,7 +934,7 @@ func _setup_patch_b_chat_actions() -> void:
 	btn_share.text = "แชร์ TG (+20G +โอเลี้ยง)"
 	_style_button(btn_share, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
 	btn_share.pressed.connect(func() -> void:
-		var res: Dictionary = SaveManager.claim_daily_share_reward()
+		var res: Dictionary = NetworkService.claim_daily_share_reward()
 		if bool(res.get("ok", false)):
 			_show_toast("แชร์สำเร็จ! +%d Gems + %d โอเลี้ยง" % [int(res.get("gems", 0)), int(res.get("oliang_refill", 0))])
 		else:

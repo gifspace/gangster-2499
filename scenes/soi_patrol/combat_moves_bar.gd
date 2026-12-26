@@ -175,7 +175,7 @@ func _refresh_upgrade_list() -> void:
 		btn_up.text = "อัป (%d$)" % cost
 		_style_btn(btn_up, COLOR_GOLD, COLOR_CRIMSON)
 		btn_up.pressed.connect(func() -> void:
-			SaveManager.upgrade_combat_move(mid)
+			NetworkService.upgrade_combat_move(mid)
 			_refresh_upgrade_list()
 		)
 		row.add_child(btn_up)
