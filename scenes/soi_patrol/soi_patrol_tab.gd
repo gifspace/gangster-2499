@@ -2060,7 +2060,7 @@ func _trigger_knockout() -> void:
 	EventBus.player_knocked_out.emit(KNOCKOUT_DURATION_SEC, will_drop, next_stage)
 
 
-func _complete_respawn() -> void:
+func _reset_knockout_visuals() -> void:
 	_is_knocked_out = false
 	_knockout_timer = 0.0
 	if player_avatar != null:
@@ -2070,6 +2070,10 @@ func _complete_respawn() -> void:
 		_dizzy_label.visible = false
 	if _ko_overlay != null:
 		_ko_overlay.visible = false
+
+
+func _complete_respawn() -> void:
+	_reset_knockout_visuals()
 
 	var cur_stage: int = SaveManager.get_current_stage()
 	if _wave1_ko_streak >= 2:
@@ -2090,7 +2094,7 @@ func _complete_respawn() -> void:
 
 func debug_jump_to_boss_and_hit(mode: String = "cheat_death") -> Dictionary:
 	_boss_farm_mode = false
-	_is_knocked_out = false
+	_reset_knockout_visuals()
 	_spawn_wave(10)
 	_cheat_death_used_this_match = false
 	_player_hp = 50.0

@@ -180,6 +180,27 @@ func _run_tests() -> void:
 		)
 	else:
 		_assert(false, "Task 1.1: Expected 3 spawned enemies for snapshot iteration test")
+
+	# Task 2.3 regression: KO -> debug_jump_to_boss_and_hit() must hide KO visuals & reset avatar rotation
+	var am_item: Dictionary = cfg.call("create_equipment_instance", "am_benjapakee_soiluek") as Dictionary
+	if not am_item.is_empty():
+		save.call("add_item_to_inventory", am_item)
+		save.call("equip_item", str(am_item.get("uid", "")))
+	patrol_inst.call("apply_incoming_damage", 99999.0, false, false)
+	patrol_inst.call("apply_incoming_damage", 99999.0, false, false)
+	var p_av_ko: Node2D = patrol_inst.get_node_or_null("%PlayerAvatar") as Node2D
+	if p_av_ko != null:
+		p_av_ko.rotation_degrees = -82.0
+	patrol_inst.call("debug_jump_to_boss_and_hit", "cheat_death")
+	var ko_ov: Control = patrol_inst.get("_ko_overlay") as Control
+	var dizzy_l: Label = patrol_inst.get("_dizzy_label") as Label
+	_assert(
+		not bool(patrol_inst.call("is_knocked_out"))
+		and (ko_ov == null or not ko_ov.visible)
+		and (dizzy_l == null or not dizzy_l.visible)
+		and (p_av_ko == null or is_equal_approx(p_av_ko.rotation_degrees, 0.0)),
+		"Task 2.3: debug_jump_to_boss_and_hit() resets KO overlay, dizzy label & avatar rotation"
+	)
 	patrol_inst.queue_free()
 
 	# Task 1.5 regression: add_stat_exp() auto-level persists across load_game() reload

@@ -94,6 +94,17 @@ func _run_tests() -> void:
 	_assert(str(steal_modal.call("evaluate_needle", 0.50, low_dex_layout)) == "gold", "Center sweet spot (pos=0.50) lands in Gold (x1.5 drop)")
 	var mid_green_pos: float = float(low_dex_layout["green_start"]) + 0.02
 	_assert(str(steal_modal.call("evaluate_needle", mid_green_pos, low_dex_layout)) == "green", "Outer green band lands in Green (Success)")
+
+	# Task 2.1: Verify timing needle bounces back at sweep_duration and times out to Red at 2x sweep_duration
+	var open_l: Dictionary = steal_modal.call("open_for_target", {"id": "npc_b", "name": "เทสเข็ม", "tier": 1}) as Dictionary
+	var sw_dur: float = float(open_l.get("sweep_duration_sec", 1.8))
+	steal_modal.call("_process", sw_dur * 0.6)
+	steal_modal.call("_process", sw_dur * 0.6)
+	_assert(bool(steal_modal.get("_is_active")) and float(steal_modal.get("_needle_dir")) < 0.0, "Task 2.1: StealTimingModal bounces needle back cleanly instead of aborting at 1.0")
+	var timeout_zones: Array[String] = []
+	steal_modal.connect("timing_completed", func(z: String, _t: Dictionary, _p: float) -> void: timeout_zones.append(z))
+	steal_modal.call("_process", sw_dur * 1.1)
+	_assert(not bool(steal_modal.get("_is_active")) and timeout_zones.size() == 1 and timeout_zones[0] == "red", "Task 2.1: Full round-trip timeout emits Red zone cleanly")
 	steal_modal.queue_free()
 
 	# --- 3. All 5 Gang Crew Members & Lv.10 / 25 / 50 x2 Milestones ---
@@ -201,10 +212,12 @@ func _run_tests() -> void:
 	_assert(not bool(tok_share_dup.get("ok", true)) and str(tok_share_dup.get("reason", "")) == "share_bonus_already_claimed", "Task 1.2: Duplicate share x2 claim rejected")
 	patrol_inst.queue_free()
 
-	# Test Optional 3s Activity Bonus (+30%)
+	# Test Optional 3s Activity Bonus (+30%) & Task 2.2 bonus_mult upper clamp (99.0 -> 1.3)
 	save.call("reset_all_activity_cooldowns")
 	var act_res: Dictionary = net.call("claim_activity_with_bonus", "rob_shop", true) as Dictionary
 	_assert(bool(act_res.get("ok", false)) and is_equal_approx(float(act_res.get("bonus_mult", 1.0)), 1.3), "Optional 3s Activity Bonus applies +30% multiplier via NetworkService")
+	var clamp_res: Dictionary = save.call("execute_activity", "sell_herbs", true, 99.0) as Dictionary
+	_assert(bool(clamp_res.get("ok", false)) and is_equal_approx(float(clamp_res.get("bonus_mult", 99.0)), 1.3) and int(clamp_res.get("cash_delta", 999999)) <= 600, "Task 2.2: execute_activity('sell_herbs', true, 99.0) clamps bonus_mult to 1.3x")
 
 	# --- 5. Wanted Poster Triggers on 3 Consecutive Steals + Self-Claim Block + Rival Bounty Claim ---
 	save.call("reset_save")
@@ -218,7 +231,7 @@ func _run_tests() -> void:
 	var s3: Dictionary = {}
 	for i in range(3):
 		(save.get("state") as Dictionary)["steal_cooldown_end_ts"] = 0.0
-		var st_res: Dictionary = net.call("attempt_steal_with_timing", mock_target, "green" if i < 2 else "gold") as Dictionary
+		var st_res: Dictionary = net.call("attempt_steal_with_timing", mock_target, "gold") as Dictionary
 		if i == 0:
 			s1 = st_res
 		elif i == 1:
@@ -261,6 +274,28 @@ func _run_tests() -> void:
 	var shards_after_bounty: int = int((save.call("get_shards") as Dictionary).get("S", 0))
 	_assert(bool(claim_res.get("ok", false)) and int(claim_res.get("cash_gained", 0)) > 0 and shards_after_bounty > shards_before_bounty, "Defeating external Wanted target claims Cash + S Shard bounty cleanly")
 	_assert((save.call("get_active_wanted_poster") as Dictionary).is_empty(), "Claimed external Wanted Poster is marked resolved")
+
+	# Task 2.1: Green zone respects success_chance + anti_steal (clampf(success_chance + 0.30, 0.35, 0.98))
+	(save.get("state") as Dictionary)["steal_cooldown_end_ts"] = 0.0
+	((save.get("state") as Dictionary)["stamina"] as Dictionary)["steal_current"] = 3
+	var shielded_target: Dictionary = {
+		"id": "npc_shield",
+		"name": "เสี่ยพระเบญจภาคี",
+		"type": "npc",
+		"tier": 4,
+		"role": "เจ้าพ่อ",
+		"equipment": {"amulet": {"id": "am_benjapakee_soiluek", "passive_type": "anti_steal", "passive_value": 0.50}},
+	}
+	var green_plain: Dictionary = net.call("attempt_steal_with_timing", mock_target, "green") as Dictionary
+	(save.get("state") as Dictionary)["steal_cooldown_end_ts"] = 0.0
+	((save.get("state") as Dictionary)["stamina"] as Dictionary)["steal_current"] = 3
+	var green_shielded: Dictionary = net.call("attempt_steal_with_timing", shielded_target, "green") as Dictionary
+	var plain_ch: float = float(green_plain.get("effective_green_chance", 0.0))
+	var shield_ch: float = float(green_shielded.get("effective_green_chance", 1.0))
+	_assert(
+		plain_ch > shield_ch and shield_ch >= 0.35 and plain_ch <= 0.98,
+		"Task 2.1: Green zone chance scales with target anti_steal & DEX (plain=%.2f > shielded=%.2f)" % [plain_ch, shield_ch]
+	)
 
 	# Verify Red timing zone triggers counter-slap & fails without dropping item
 	(save.get("state") as Dictionary)["steal_cooldown_end_ts"] = 0.0

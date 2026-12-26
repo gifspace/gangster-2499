@@ -37,10 +37,17 @@ const BASE_SWEEP_DURATION_SEC := 1.8
 var _target_data: Dictionary = {}
 var _layout: Dictionary = {}
 var _is_active: bool = false
+var _is_holding_result: bool = false
+var _pending_zone: String = ""
+var _pending_needle: float = 0.0
+var _result_hold_remaining: float = 0.0
 var _needle_norm: float = 0.0
 var _needle_dir: float = 1.0
 var _elapsed: float = 0.0
 var _sweep_duration: float = BASE_SWEEP_DURATION_SEC
+var _max_elapsed: float = BASE_SWEEP_DURATION_SEC * 2.0
+
+const RESULT_HOLD_SEC := 0.45
 
 
 func _ready() -> void:
@@ -50,21 +57,34 @@ func _ready() -> void:
 	btn_cancel.pressed.connect(_on_cancel_pressed)
 
 
+func _gui_input(event: InputEvent) -> void:
+	if not visible or not _is_holding_result:
+		return
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		_commit_and_close()
+
+
 func _process(delta: float) -> void:
+	if _is_holding_result:
+		_result_hold_remaining -= delta
+		if _result_hold_remaining <= 0.0:
+			_commit_and_close()
+		return
 	if not _is_active:
 		return
 	_elapsed += delta
 	var speed: float = 1.0 / maxf(_sweep_duration, 0.4)
 	_needle_norm += _needle_dir * speed * delta
 	if _needle_norm >= 1.0:
-		_needle_norm = 1.0
+		_needle_norm = 1.0 - (_needle_norm - 1.0)
 		_needle_dir = -1.0
 	elif _needle_norm <= 0.0:
-		_needle_norm = 0.0
+		_needle_norm = absf(_needle_norm)
 		_needle_dir = 1.0
+	_needle_norm = clampf(_needle_norm, 0.0, 1.0)
 	_update_needle_visual()
-	if _elapsed >= _sweep_duration:
-		# Timeout without tapping -> automatic Red (caught / missed timing)
+	if _elapsed >= _max_elapsed:
+		# Full out-and-back sweep timed out without tapping -> automatic Red
 		_finish_with_zone("red")
 
 
@@ -98,6 +118,7 @@ static func compute_zone_layout(dex: int, anti_steal_pct: float) -> Dictionary:
 		"gold_end": gold_end,
 		"speed_mult": speed_mult,
 		"sweep_duration_sec": sweep_sec,
+		"max_elapsed_sec": sweep_sec * 2.0,
 	}
 
 
@@ -120,16 +141,20 @@ func open_for_target(target_data: Dictionary) -> Dictionary:
 	var anti_steal_pct: float = NetworkService.get_target_anti_steal_pct(_target_data)
 	_layout = compute_zone_layout(player_dex, anti_steal_pct)
 	_sweep_duration = float(_layout["sweep_duration_sec"])
+	_max_elapsed = _sweep_duration * 2.0
 	_needle_norm = 0.0
 	_needle_dir = 1.0
 	_elapsed = 0.0
 	_is_active = true
+	_is_holding_result = false
+	_pending_zone = ""
+	_result_hold_remaining = 0.0
 	visible = true
 
 	var tname: String = str(_target_data.get("name", "เป้าหมายในซอย"))
 	var ttier: int = int(_target_data.get("tier", 1))
 	target_info_label.text = "เป้าหมาย: %s (T%d)" % [tname, ttier]
-	var anti_txt: String = " | พระกันล้วง %.0f%% (เข็มไว x%.2f!)" % [anti_steal_pct * 100.0, float(_layout["speed_mult"])] if anti_steal_pct > 0.0 else " | ความไวเข็ม %.2fs" % _sweep_duration
+	var anti_txt: String = " | พระกันล้วง %.0f%% (เข็มไว x%.2f!)" % [anti_steal_pct * 100.0, float(_layout["speed_mult"])] if anti_steal_pct > 0.0 else " | ความไวเข็ม %.2fs (ไป-กลับ)" % _sweep_duration
 	stats_hint_label.text = "DEX %d (โซนเขียว %.0f%% • ทอง %.0f%%)%s" % [
 		player_dex,
 		float(_layout["green_width"]) * 100.0,
@@ -146,6 +171,10 @@ func open_for_target(target_data: Dictionary) -> Dictionary:
 
 
 func trigger_stop() -> String:
+	if _is_holding_result:
+		var z: String = _pending_zone
+		_commit_and_close()
+		return z
 	if not _is_active:
 		return ""
 	var zone: String = evaluate_needle(_needle_norm, _layout)
@@ -155,7 +184,6 @@ func trigger_stop() -> String:
 
 func _finish_with_zone(zone: String) -> void:
 	_is_active = false
-	btn_strike.disabled = true
 	var am: Node = get_node_or_null("/root/AudioManager")
 	match zone:
 		"gold":
@@ -164,7 +192,7 @@ func _finish_with_zone(zone: String) -> void:
 			if am != null and am.has_method("play_sfx"):
 				am.call("play_sfx", "gacha_ssr")
 		"green":
-			result_label.text = "มือเบาเนียนกริ๊บ! ล้วงสำเร็จ!"
+			result_label.text = "เข้าโซนเขียว! กำลังลุ้นมือเบากับดวง..."
 			result_label.add_theme_color_override("font_color", COLOR_GREEN)
 			if am != null and am.has_method("play_sfx"):
 				am.call("play_sfx", "coin")
@@ -174,12 +202,33 @@ func _finish_with_zone(zone: String) -> void:
 			if am != null and am.has_method("play_sfx"):
 				am.call("play_sfx", "punch")
 
+	_pending_zone = zone
+	_pending_needle = _needle_norm
+	if DisplayServer.get_name() == "headless":
+		_commit_and_close()
+	else:
+		_is_holding_result = true
+		_result_hold_remaining = RESULT_HOLD_SEC
+		btn_strike.disabled = false
+
+
+func _commit_and_close() -> void:
+	var zone_out: String = _pending_zone
+	var needle_out: float = _pending_needle
+	_is_holding_result = false
+	_pending_zone = ""
+	_result_hold_remaining = 0.0
+	btn_strike.disabled = true
 	visible = false
-	timing_completed.emit(zone, _target_data.duplicate(true), _needle_norm)
+	timing_completed.emit(zone_out, _target_data.duplicate(true), needle_out)
 
 
 func _on_cancel_pressed() -> void:
+	if _is_holding_result:
+		_commit_and_close()
+		return
 	_is_active = false
+	_is_holding_result = false
 	visible = false
 	timing_cancelled.emit()
 

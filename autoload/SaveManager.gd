@@ -1693,14 +1693,18 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"cooldown_sec": eff_cd,
 	}
 
-	# Stage 1: Check steal success (100% guaranteed on first-steal FTUE; Timing Bar zones override blind RNG)
+	# Stage 1: Check steal success (100% guaranteed on first-steal FTUE; Timing Bar zones balance skill + DEX/anti_steal)
+	var effective_green_chance: float = clampf(success_chance + 0.30, 0.35, 0.98)
+	result["effective_green_chance"] = effective_green_chance
 	var did_succeed: bool = false
 	if is_first_steal_ftue:
 		did_succeed = true
 	elif clean_zone == "red":
 		did_succeed = false
-	elif clean_zone == "green" or clean_zone == "gold":
+	elif clean_zone == "gold":
 		did_succeed = true
+	elif clean_zone == "green":
+		did_succeed = randf() < effective_green_chance
 	else:
 		did_succeed = randf() < success_chance
 
@@ -2101,7 +2105,7 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false, bonus_
 	var stat_key: String = str(act_data.get("stat_key", ""))
 	var tier_num: int = maxi(int(state.get("tier", 1)), 1)
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
-	var clamped_bonus: float = maxf(bonus_mult, 1.0)
+	var clamped_bonus: float = clampf(bonus_mult, 1.0, 1.3)
 	var reward_mult: float = (1.25 if str(state.get("occupation_id", "")) == "golden_herbalist" else 1.0) * clamped_bonus
 
 	var outcome_success: bool = true
@@ -2280,6 +2284,7 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false, bonus_
 		"activity_id": activity_id,
 		"activity_name": act_name,
 		"success": outcome_success,
+		"bonus_mult": clamped_bonus,
 		"cash_delta": cash_delta,
 		"gems_delta": gems_delta,
 		"exp_delta": exp_delta,
