@@ -114,8 +114,8 @@ func refresh_slots() -> void:
 	for i in range(3):
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 44)
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.custom_minimum_size = Vector2(0, 54)
+		btn.add_theme_font_size_override("font_size", 14)
 		if i < unlocked:
 			var mid: String = equipped[i]
 			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
@@ -124,7 +124,7 @@ func refresh_slots() -> void:
 			if m_tex != null:
 				btn.icon = m_tex
 				btn.expand_icon = true
-				btn.add_theme_constant_override("icon_max_width", 26)
+				btn.add_theme_constant_override("icon_max_width", 28)
 			_style_btn(btn, COLOR_CRIMSON, COLOR_GOLD)
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
@@ -148,14 +148,14 @@ func _refresh_upgrade_list() -> void:
 		var lv: int = SaveManager.get_combat_move_level(mid)
 		var cost: int = SaveManager.get_combat_move_upgrade_cost(mid)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 8)
 		upgrade_list.add_child(row)
 
 		var m_tex: Texture2D = _load_move_icon(m)
 		if m_tex != null:
 			var icon_rect := TextureRect.new()
 			icon_rect.texture = m_tex
-			icon_rect.custom_minimum_size = Vector2(36, 36)
+			icon_rect.custom_minimum_size = Vector2(40, 40)
 			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -163,13 +163,15 @@ func _refresh_upgrade_list() -> void:
 
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 11)
+		lbl.add_theme_font_size_override("font_size", 13)
 		lbl.add_theme_color_override("font_color", COLOR_DARK)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.text = "%s Lv.%d — %s" % [str(m.get("name", mid)), lv, str(m.get("desc", ""))]
 		row.add_child(lbl)
 
 		var btn_up := Button.new()
+		btn_up.custom_minimum_size = Vector2(118, 48)
+		btn_up.add_theme_font_size_override("font_size", 15)
 		btn_up.text = "อัป (%d$)" % cost
 		_style_btn(btn_up, COLOR_GOLD, COLOR_CRIMSON)
 		btn_up.pressed.connect(func() -> void:
@@ -199,12 +201,16 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	box.border_color = border
 	box.set_corner_radius_all(radius)
 	box.set_border_width_all(border_w)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	return box
 
 
 func _style_btn(btn: Button, bg: Color, border: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("disabled", _make_box(COLOR_MUTED, COLOR_DARK, 6, 1))
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
+	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("disabled", _make_box(COLOR_MUTED, COLOR_DARK, 8, 1))
 	btn.add_theme_color_override("font_color", COLOR_CREAM)

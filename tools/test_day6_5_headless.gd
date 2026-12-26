@@ -82,9 +82,9 @@ func _run_tests() -> void:
 	if creator == null:
 		errors.append("Case 2 FAIL: onboarding overlay is null")
 	else:
-		var slot_tabs: Dictionary = creator.get("_slot_tab_buttons") as Dictionary
-		if slot_tabs.size() != 5 or slot_tabs.has("tattoo"):
-			errors.append("Case 2 FAIL: Character Creator must have exactly 5 slot tabs and NO tattoo tab")
+		var creator_starter_slots: Array = creator.get("_starter_slots") as Array
+		if creator_starter_slots.size() != 5 or creator_starter_slots.has("tattoo"):
+			errors.append("Case 2 FAIL: Character Creator must manage exactly 5 starter slots and NO tattoo slot")
 
 		# Click Female
 		creator.call("_on_gender_button_pressed", "female")

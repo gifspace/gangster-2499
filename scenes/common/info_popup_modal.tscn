@@ -1,0 +1,66 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/common/info_popup_modal.gd" id="1_info"]
+
+[node name="InfoPopupModal" type="ColorRect"]
+visible = false
+z_index = 90
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.03, 0.82)
+script = ExtResource("1_info")
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalPanel" type="PanelContainer" parent="Center"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(476, 0)
+layout_mode = 2
+
+[node name="ModalMargin" type="MarginContainer" parent="Center/ModalPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="ModalVBox" type="VBoxContainer" parent="Center/ModalPanel/ModalMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="Center/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "คู่มือการเล่น 2499"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="Center/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "สรุประบบแบบเข้าใจง่าย"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BulletsBox" type="VBoxContainer" parent="Center/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnClose" type="Button" parent="Center/ModalPanel/ModalMargin/ModalVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 17
+text = "เข้าใจแล้ว ลุยต่อ!"

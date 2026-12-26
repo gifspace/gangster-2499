@@ -60,7 +60,23 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_patch_b_daily_quests()
 	_setup_patch_f_bonus_modal()
+	_setup_help_button()
 	refresh_all()
+
+
+func _setup_help_button() -> void:
+	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
+	if envelope_title_label != null and envelope_title_label.get_parent() != null:
+		var row: Node = envelope_title_label.get_parent()
+		if row.get_node_or_null("BtnHelpActivities") == null:
+			var btn := Button.new()
+			btn.name = "BtnHelpActivities"
+			btn.text = "?"
+			btn.custom_minimum_size = Vector2(36, 36)
+			btn.add_theme_font_size_override("font_size", 16)
+			_style_button(btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			btn.pressed.connect(func() -> void: info_script.call("show_topic", self, "activities"))
+			row.add_child(btn)
 
 
 func _process(delta: float) -> void:
@@ -94,6 +110,10 @@ func _apply_theme() -> void:
 	_style_button(btn_reroll_occ, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_fortune_slip, COLOR_SECRET, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_reset_cd, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+
+	for cta in [btn_claim_envelope, btn_roll_call, btn_reroll_occ, btn_fortune_slip]:
+		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 128.0), 48.0)
+		cta.add_theme_font_size_override("font_size", 16)
 
 
 func _connect_signals() -> void:

@@ -1,0 +1,170 @@
+extends ColorRect
+
+## Reusable Contextual [?] Help Popup Modal (Retro 2499 theme).
+## Displays crisp, scannable Thai bullet points with icons for key game panels.
+
+const COLOR_CRIMSON := Color("#8b1e24")
+const COLOR_GOLD := Color("#b45309")
+const COLOR_GOLD_BRIGHT := Color("#f59e0b")
+const COLOR_CREAM := Color("#faf6ef")
+const COLOR_CREAM_CARD := Color("#f3ead8")
+const COLOR_DARK := Color("#1f2937")
+
+const INFO_POPUP_SCENE_PATH := "res://scenes/common/info_popup_modal.tscn"
+
+const HELP_TOPICS: Dictionary = {
+	"patrol": {
+		"title": "คู่มือ: เดินซอย 2499",
+		"subtitle": "2 เลนส์ลุยซอย — ล้วงกระเป๋า + ออโต้ตี 10 เวฟ",
+		"bullets": [
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "เลนหลัง (ฟุตบาท): มีขาโจ๋เดินผ่าน กด [ล้วง/ขโมย!] เพื่อฉก Cash และลุ้นดรอปอุปกรณ์สวมใส่ (1%–10%)"},
+			{"icon": "res://assets/parts/arm_icon.webp", "text": "เลนหน้า (ถนนหลัก): ตัวละครจะออโต้ลุยเวฟ 1–8, ดวลคู่ปรับเวฟ 9 และปราบบอสเวฟ 10 เพื่อขึ้น Stage ใหม่"},
+			{"icon": "res://assets/ui/move_rapid_fist.webp", "text": "ท่าไม้ตาย & เกจ AURA: กดปล่อยท่าไม้ตายหรืออัปเลเวลท่าไม้ตายเพื่อเคลียร์ฝูงศัตรูไวขึ้น"},
+			{"icon": "res://assets/ui/icon_cash.webp", "text": "Flash Hot-Time: เหตุการณ์พิเศษ 15 นาที (ไฟดับ / สายตรวจพัก / รถคว่ำ) ช่วยบัฟล้วงและคูณเงิน"},
+		],
+	},
+	"stats": {
+		"title": "คู่มือ: ตัวละคร & ค่าพลัง 6 อย่าง",
+		"subtitle": "สเตตัสเลขจำนวนเต็ม (+1 ตรงไปตรงมา) + ฝึกสเตตัสอัตโนมัติ",
+		"bullets": [
+			{"icon": "res://assets/parts/arm_icon.webp", "text": "PWR (แขน): เพิ่มดาเมจหมัด (+3/แต้ม) และเพิ่ม Max HP (+6/แต้ม) | AGI (ขา): ตีไวขึ้น หลบหลีก และลดคูลดาวน์ล้วง"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "DEX (มือ): เพิ่มความแม่นยำ โอกาสล้วงสำเร็จ และดันเรตดรอปไอเทม (สูงสุด 10%)"},
+			{"icon": "res://assets/parts/face_icon.webp", "text": "CHA (หน้า): เพิ่มเงินที่ได้รับ & ค่าตัวบิดดิ้ง | LCK (ผม): เพิ่มโอกาสคริติคอล & คูณ EXP"},
+			{"icon": "res://assets/parts/tattoo_icon.webp", "text": "AURA (รอยสัก — ปลดขั้น 2): ชาร์จเกจท่าไม้ตายไว บัฟทีมยกพวกตี 5v5 และเพิ่ม Max HP (+4/แต้ม)"},
+		],
+	},
+	"equipment": {
+		"title": "คู่มือ: อุปกรณ์ 4 หมวด & หิ้งพระ",
+		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่อง (หมวดละไม่เกิน 1 ชิ้น)",
+		"bullets": [
+			{"icon": "res://assets/items/weapon/wp_iron_pipe.webp", "text": "4 หมวดอุปกรณ์: อาวุธ (PWR/DEX), พระเครื่อง (AURA/LCK), แต่งกาย (AGI/CHA), ของขิง (CHA/AURA)"},
+			{"icon": "res://assets/items/amulet/am_silver_naga_2499.webp", "text": "หิ้งพระ 2499: พระเครื่องระดับ S+ มีพุทธคุณพิเศษ (เหนียว! กันดาเมจ / แคล้วคลาด! รอดตาย) + สะสมครบชุดได้บัฟถาวร +1%/องค์"},
+			{"icon": "res://assets/ui/shard_s.webp", "text": "ย่อยของซ้ำ & หลอมเศษ (Shards): ย่อยไอเทมเกรด A/S/LEGEND ที่ซ้ำเป็นเศษเพื่อหลอมไอเทมระดับ S / LEGEND / MYTHIC"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "หาของจากไหน?: กด [ล้วง/ขโมย!] ในซอย ปราบบอสเวฟ 10 หรือสะสมเศษมาหลอมในหน้านี้"},
+		],
+	},
+	"activities": {
+		"title": "คู่มือ: กิจกรรม & อาชีพซอย",
+		"subtitle": "รับซองฟรี เช็กชื่อ และปั้นอาชีพสายลับ 2499",
+		"bullets": [
+			{"icon": "res://assets/ui/icon_gem.webp", "text": "ซองขาวฟรีทุก 4 ชม. & เช็กชื่อหน้าซอย: กดรับ Cash + Gems ฟรี และสะสมเควสต์ประจำวัน"},
+			{"icon": "res://assets/ui/icon_cash.webp", "text": "10 กิจกรรมคูลดาวน์ (Wave 1–3): กดทำกิจกรรมเพื่อรับ Cash, EXP และค่า Stat Mastery EXP"},
+			{"icon": "res://assets/parts/face_icon.webp", "text": "สุ่มอาชีพ & เซียมซีลับ: อาชีพประจำตัวพัฒนาตามขั้น Tier และมีอาชีพลับประจำเพศให้ปลดล็อก!"},
+		],
+	},
+	"brawl": {
+		"title": "คู่มือ: ยกพวกตี 5v5 & ชิงหัวโจก",
+		"subtitle": "Auto-Battle 10–15 วิ + ซูมขิงอาวุธแรร์ S+",
+		"bullets": [
+			{"icon": "res://assets/parts/arm_icon.webp", "text": "ยกพวกตี 5v5: ใช้แต้มตีจัดทีมปะทะซอยคู่แข่ง คำนวณจาก PWR, AURA, สกิล, คอมโบ และอุปกรณ์"},
+			{"icon": "res://assets/items/weapon/wp_gold_guitar.webp", "text": "ช็อตซูมขิง 1 วินาที: เมื่อมีไอเทมระดับ S / LEGEND / MYTHIC จะซูมโชว์กลางจอพร้อมคำคม 2499"},
+			{"icon": "res://assets/ui/icon_cash.webp", "text": "รีแอ็กชัน & บิดดิ้ง: กด [ขอซื้อตัวเลย!] เพื่อเปิดประมูลดึงตัวเก่งเข้าซอย หรือท้าชิงหัวโจกซอย"},
+		],
+	},
+}
+
+@onready var modal_panel: PanelContainer = %ModalPanel
+@onready var title_label: Label = %TitleLabel
+@onready var subtitle_label: Label = %SubtitleLabel
+@onready var bullets_box: VBoxContainer = %BulletsBox
+@onready var btn_close: Button = %BtnClose
+
+
+func _ready() -> void:
+	_apply_theme()
+	btn_close.pressed.connect(_on_close_pressed)
+
+
+func _apply_theme() -> void:
+	modal_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD_BRIGHT, 14, 3))
+	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	subtitle_label.add_theme_color_override("font_color", COLOR_GOLD)
+	_style_button(btn_close, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+
+
+func open_topic(topic_id: String) -> void:
+	var data: Dictionary = HELP_TOPICS.get(topic_id, HELP_TOPICS["patrol"]) as Dictionary
+	title_label.text = str(data.get("title", "คู่มือการเล่น 2499"))
+	subtitle_label.text = str(data.get("subtitle", ""))
+
+	for ch in bullets_box.get_children():
+		ch.queue_free()
+
+	var bullets: Array = data.get("bullets", []) as Array
+	for b_var in bullets:
+		if not (b_var is Dictionary):
+			continue
+		var b: Dictionary = b_var
+		var row_card := PanelContainer.new()
+		row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 8, 1))
+		bullets_box.add_child(row_card)
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		row_card.add_child(row)
+
+		var icon_path: String = str(b.get("icon", ""))
+		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+			var tex: Texture2D = load(icon_path) as Texture2D
+			if tex != null:
+				var rect := TextureRect.new()
+				rect.texture = tex
+				rect.custom_minimum_size = Vector2(36, 36)
+				rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				row.add_child(rect)
+
+		var lbl := Label.new()
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.add_theme_font_size_override("font_size", 14)
+		lbl.add_theme_color_override("font_color", COLOR_DARK)
+		lbl.text = str(b.get("text", ""))
+		row.add_child(lbl)
+
+	visible = true
+
+
+func _on_close_pressed() -> void:
+	visible = false
+
+
+static func show_topic(host: Node, topic_id: String) -> Control:
+	if host == null:
+		return null
+	var root_canvas: Node = host.get_tree().current_scene if host.get_tree() != null and host.get_tree().current_scene != null else host
+	var existing: Control = root_canvas.get_node_or_null("InfoPopupModal") as Control
+	if existing == null or not is_instance_valid(existing):
+		var packed: PackedScene = load(INFO_POPUP_SCENE_PATH) as PackedScene
+		if packed == null:
+			return null
+		existing = packed.instantiate() as Control
+		existing.name = "InfoPopupModal"
+		root_canvas.add_child(existing)
+	root_canvas.move_child(existing, root_canvas.get_child_count() - 1)
+	if existing.has_method("open_topic"):
+		existing.call("open_topic", topic_id)
+	return existing
+
+
+func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.set_corner_radius_all(radius)
+	box.set_border_width_all(border_w)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 8
+	box.content_margin_bottom = 8
+	return box
+
+
+func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 10, 2))
+	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 10, 2))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 10, 2))
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_hover_color", text_col)
+	btn.add_theme_color_override("font_pressed_color", text_col)

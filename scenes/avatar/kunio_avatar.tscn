@@ -11,6 +11,15 @@ unique_name_in_owner = true
 [node name="flex_aura_bodyguard" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 
+[node name="ShadowSprite" type="Sprite2D" parent="Rig/flex_aura_bodyguard"]
+unique_name_in_owner = true
+position = Vector2(0, 56)
+
+[node name="BossAuraGlow" type="Sprite2D" parent="Rig/flex_aura_bodyguard"]
+unique_name_in_owner = true
+visible = false
+position = Vector2(0, -10)
+
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/flex_aura_bodyguard"]
 
 [node name="leg" type="Node2D" parent="Rig"]
@@ -21,10 +30,21 @@ unique_name_in_owner = true
 [node name="body_base" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 
+[node name="BodySprite" type="Sprite2D" parent="Rig/body_base"]
+unique_name_in_owner = true
+position = Vector2(0, 18)
+scale = Vector2(0.68, 0.68)
+
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/body_base"]
 
 [node name="tattoo" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
+visible = false
+
+[node name="TattooSprite" type="Sprite2D" parent="Rig/tattoo"]
+unique_name_in_owner = true
+position = Vector2(0, 2)
+scale = Vector2(0.3, 0.3)
 
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/tattoo"]
 
@@ -41,6 +61,11 @@ unique_name_in_owner = true
 [node name="head_face" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 
+[node name="FaceSprite" type="Sprite2D" parent="Rig/head_face"]
+unique_name_in_owner = true
+position = Vector2(0, -54)
+scale = Vector2(0.76, 0.76)
+
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/head_face"]
 
 [node name="custom_face_mask" type="Node2D" parent="Rig"]
@@ -52,16 +77,41 @@ visible = false
 [node name="hair" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 
+[node name="HairSprite" type="Sprite2D" parent="Rig/hair"]
+unique_name_in_owner = true
+position = Vector2(0, -54)
+scale = Vector2(0.76, 0.76)
+
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/hair"]
 
 [node name="charm" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 visible = false
 
+[node name="AmuletGlow" type="Sprite2D" parent="Rig/charm"]
+unique_name_in_owner = true
+position = Vector2(0, -9)
+
+[node name="AmuletSprite" type="Sprite2D" parent="Rig/charm"]
+unique_name_in_owner = true
+position = Vector2(0, -9)
+scale = Vector2(0.22, 0.22)
+
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/charm"]
 
 [node name="weapon" type="Node2D" parent="Rig"]
 unique_name_in_owner = true
 visible = false
+
+[node name="WeaponGlow" type="Sprite2D" parent="Rig/weapon"]
+unique_name_in_owner = true
+visible = false
+position = Vector2(30, -8)
+
+[node name="WeaponSprite" type="Sprite2D" parent="Rig/weapon"]
+unique_name_in_owner = true
+position = Vector2(30, -8)
+rotation = 0.28
+scale = Vector2(0.46, 0.46)
 
 [node name="SpriteSlot" type="Sprite2D" parent="Rig/weapon"]

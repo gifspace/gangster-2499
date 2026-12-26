@@ -121,6 +121,7 @@ func _create_default_state() -> Dictionary:
 		"has_boss_card": false,
 		"has_battle_pass": false,
 		"tutorial_guarantee_claimed": false,
+		"tutorial_first_steal_done": false,
 		"tier_guarantees_claimed": [],
 		"shards": {"S": 0, "LEGEND": 0, "MYTHIC": 0},
 		"last_claim_ts": now_ts,
@@ -1590,28 +1591,65 @@ func buy_oliang_energy_drink() -> Dictionary:
 	return {"ok": true, "cost": OLIANG_DRINK_GEM_COST, "steal_current": steal_max}
 
 
+func is_tutorial_first_steal_done() -> bool:
+	return bool(state.get("tutorial_first_steal_done", false))
+
+
+func mark_tutorial_first_steal_done() -> void:
+	state["tutorial_first_steal_done"] = true
+	save_game()
+
+
+func create_first_steal_tutorial_weapon() -> Dictionary:
+	var uid: String = "eq_weapon_ftue_%d_%d" % [Time.get_ticks_usec(), randi_range(100, 999)]
+	var stats_dict: Dictionary = {"PWR": 8, "DEX": 3}
+	return {
+		"uid": uid,
+		"id": "wp_taped_bat_2499",
+		"catalog_id": "wp_taped_bat_2499",
+		"category": "weapon",
+		"slot_id": "weapon",
+		"name": "ไม้เบสบอลพันเทป 2499",
+		"name_th": "ไม้เบสบอลพันเทป 2499",
+		"rarity": "B",
+		"frame_style": "bronze_trim",
+		"stats": stats_dict.duplicate(true),
+		"mod": stats_dict,
+		"passive_type": "none",
+		"passive_value": 0.0,
+		"passive_desc_th": "อาวุธเกรด B ตีหนักสะใจ +8 PWR",
+		"extra_passives": {},
+		"vfx_tag": "hit_wood",
+		"icon_path": "res://assets/items/weapon/wp_barbed_bat.webp",
+	}
+
+
 func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Dictionary:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	_refill_stamina(now_ts)
 
+	var is_first_steal_ftue: bool = not bool(state.get("tutorial_first_steal_done", false))
+
 	var cd_rem: float = get_steal_cooldown_remaining()
-	if cd_rem > 0.0:
+	if not is_first_steal_ftue and cd_rem > 0.0:
 		return {"ok": false, "reason": "on_cooldown", "cooldown_remaining": cd_rem}
 
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	var steal_cur: int = int(stamina_dict.get("steal_current", 0))
-	if steal_cur <= 0:
+	if not is_first_steal_ftue and steal_cur <= 0:
 		return {"ok": false, "reason": "no_stamina", "refill_remaining": get_steal_stamina_refill_remaining()}
 
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
 	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
 	if steal_cur >= steal_max:
 		stamina_dict["steal_last_ts"] = now_ts
-	stamina_dict["steal_current"] = maxi(steal_cur - 1, 0)
+	if not is_first_steal_ftue:
+		stamina_dict["steal_current"] = maxi(steal_cur - 1, 0)
 	state["stamina"] = stamina_dict
 
 	var eff_cd: float = get_effective_steal_cooldown_sec()
-	state["steal_cooldown_end_ts"] = Time.get_unix_time_from_system() + eff_cd
+	if not is_first_steal_ftue:
+		state["steal_cooldown_end_ts"] = Time.get_unix_time_from_system() + eff_cd
 
 	var target_name: String = str(target_data.get("name", "ขาจรในซอย"))
 	var target_type: String = str(target_data.get("type", "npc"))
@@ -1619,12 +1657,12 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 	var target_role: String = str(target_data.get("role", ""))
 	var base_success_chance: float = get_steal_success_chance(target_tier)
 	var anti_steal_info: Dictionary = NetworkService.calculate_steal_chance(base_success_chance, target_data)
-	var success_chance: float = float(anti_steal_info.get("effective_chance", base_success_chance))
+	var success_chance: float = 1.0 if is_first_steal_ftue else float(anti_steal_info.get("effective_chance", base_success_chance))
 	var target_anti_steal_pct: float = float(anti_steal_info.get("anti_steal_pct", 0.0))
 	var base_drop_rate: float = get_steal_item_drop_rate()
 	var clean_zone: String = timing_zone.strip_edges().to_lower()
 	var drop_mult: float = 1.5 if clean_zone == "gold" else 1.0
-	var drop_rate: float = clampf(base_drop_rate * drop_mult, 0.01, 0.15)
+	var drop_rate: float = 1.0 if is_first_steal_ftue else clampf(base_drop_rate * drop_mult, 0.01, 0.15)
 	var stats_dict: Dictionary = state.get("user_activity_stats", {})
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
 
@@ -1634,6 +1672,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"timing_zone": clean_zone,
 		"counter_slapped": false,
 		"gold_bonus_applied": clean_zone == "gold",
+		"is_first_steal_tutorial": is_first_steal_ftue,
 		"target_name": target_name,
 		"target_type": target_type,
 		"target_tier": target_tier,
@@ -1652,9 +1691,11 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"cooldown_sec": eff_cd,
 	}
 
-	# Stage 1: Check steal success (Timing Bar zones override blind RNG cleanly)
+	# Stage 1: Check steal success (100% guaranteed on first-steal FTUE; Timing Bar zones override blind RNG)
 	var did_succeed: bool = false
-	if clean_zone == "red":
+	if is_first_steal_ftue:
+		did_succeed = true
+	elif clean_zone == "red":
 		did_succeed = false
 	elif clean_zone == "green" or clean_zone == "gold":
 		did_succeed = true
@@ -1694,9 +1735,23 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 				result["wanted_triggered"] = true
 				result["wanted_poster"] = wanted_res.get("poster", {})
 
-		# Stage 2: Steal-Only Item Drop roll (Gold Sweet Spot gives x1.5 drop & rare amulet chance)
+		# Stage 2: Steal-Only Item Drop roll (guaranteed Grade B weapon on first steal; Gold Sweet Spot gives x1.5 drop)
 		var dropped_item: Dictionary = {}
-		if randf() < drop_rate:
+		if is_first_steal_ftue:
+			state["tutorial_first_steal_done"] = true
+			dropped_item = create_first_steal_tutorial_weapon()
+			add_item_to_inventory(dropped_item)
+			result["dropped_item"] = dropped_item
+			EventBus.post_auto_log(
+				"ล้วงครั้งแรกปังมาก! %s ฉก [%s] %s (+8 PWR) จาก %s!" % [
+					player_name,
+					str(dropped_item.get("rarity", "B")),
+					str(dropped_item.get("name", "")),
+					target_name,
+				],
+				"steal"
+			)
+		elif randf() < drop_rate:
 			var pref_slot: String = "amulet" if (clean_zone == "gold" and randf() < 0.45) else ""
 			dropped_item = ConfigManager.generate_random_equipment_item(pref_slot)
 			if not dropped_item.is_empty():

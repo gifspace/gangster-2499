@@ -22,58 +22,66 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.980392, 0.964706, 0.937255, 1)
 
-[node name="MainMargin" type="MarginContainer" parent="."]
+[node name="MainScroll" type="ScrollContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+horizontal_scroll_mode = 0
+
+[node name="MainMargin" type="MarginContainer" parent="MainScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/margin_left = 14
 theme_override_constants/margin_top = 14
 theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_bottom = 24
 
-[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+[node name="RootVBox" type="VBoxContainer" parent="MainScroll/MainMargin"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 10
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
 
-[node name="HeaderPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+[node name="HeaderPanel" type="PanelContainer" parent="MainScroll/MainMargin/RootVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="HeaderMargin" type="MarginContainer" parent="MainMargin/RootVBox/HeaderPanel"]
+[node name="HeaderMargin" type="MarginContainer" parent="MainScroll/MainMargin/RootVBox/HeaderPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 10
 
-[node name="HeaderVBox" type="VBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin"]
+[node name="HeaderVBox" type="VBoxContainer" parent="MainScroll/MainMargin/RootVBox/HeaderPanel/HeaderMargin"]
 layout_mode = 2
 theme_override_constants/separation = 2
 
-[node name="TitleLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+[node name="TitleLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 21
 text = "สร้างตัวละคร 2499 — เข้าซอยวันแรก"
 horizontal_alignment = 1
 
-[node name="SubtitleLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+[node name="SubtitleLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "เลือกเพศ ชื่อ จังหวัด และชิ้นส่วนเกรด C ทั้ง 5 ส่วน (กดจบไวใน 15 วิ)"
+theme_override_font_sizes/font_size = 13
+text = "เลือกเพศ ชื่อ จังหวัด หน้า-ผม แล้วสุ่มดวงเกิดการันตีเกรด A!"
 horizontal_alignment = 1
 
-[node name="PreviewPanel" type="Panel" parent="MainMargin/RootVBox"]
+[node name="PreviewPanel" type="Panel" parent="MainScroll/MainMargin/RootVBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 226)
+custom_minimum_size = Vector2(0, 236)
 layout_mode = 2
 clip_contents = true
 
-[node name="AvatarAnchor" type="Control" parent="MainMargin/RootVBox/PreviewPanel"]
+[node name="AvatarAnchor" type="Control" parent="MainScroll/MainMargin/RootVBox/PreviewPanel"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 8
@@ -86,11 +94,11 @@ offset_bottom = 6.0
 grow_horizontal = 2
 grow_vertical = 2
 
-[node name="KunioAvatar" parent="MainMargin/RootVBox/PreviewPanel/AvatarAnchor" instance=ExtResource("2_kunio")]
+[node name="KunioAvatar" parent="MainScroll/MainMargin/RootVBox/PreviewPanel/AvatarAnchor" instance=ExtResource("2_kunio")]
 unique_name_in_owner = true
 scale = Vector2(1.15, 1.15)
 
-[node name="PreviewBadgeLabel" type="Label" parent="MainMargin/RootVBox/PreviewPanel"]
+[node name="PreviewBadgeLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/PreviewPanel"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 12
@@ -98,212 +106,150 @@ anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 10.0
-offset_top = -26.0
+offset_top = -28.0
 offset_right = -10.0
-offset_bottom = -4.0
+offset_bottom = -6.0
 grow_horizontal = 2
 grow_vertical = 0
-theme_override_font_sizes/font_size = 12
-text = "เพศ: ชาย • ชุดตั้งต้น: เสื้อกล้ามเชิ้ต 2499"
+theme_override_font_sizes/font_size = 13
+text = "เพศ: ชาย • ชุดตั้งต้น: เสื้อกั๊กเดนิม 2499"
 horizontal_alignment = 1
 
-[node name="IdentityPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+[node name="IdentityPanel" type="PanelContainer" parent="MainScroll/MainMargin/RootVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="IdentityMargin" type="MarginContainer" parent="MainMargin/RootVBox/IdentityPanel"]
+[node name="IdentityMargin" type="MarginContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 12
 
-[node name="IdentityVBox" type="VBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin"]
+[node name="IdentityVBox" type="VBoxContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="GenderRow" type="HBoxContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="GenderRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="GenderLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+[node name="GenderLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 0)
+custom_minimum_size = Vector2(62, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 text = "เพศ:"
 vertical_alignment = 1
 
-[node name="GenderGrid" type="GridContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
+[node name="GenderGrid" type="GridContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 columns = 2
 
-[node name="BtnGenderMale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+[node name="BtnGenderMale" type="Button" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "ชาย"
 
-[node name="BtnGenderFemale" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+[node name="BtnGenderFemale" type="Button" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "หญิง"
 
-[node name="BtnGenderQueen" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+[node name="BtnGenderQueen" type="Button" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "เกย์/กะเทย"
 
-[node name="BtnGenderTomdee" type="Button" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
+[node name="BtnGenderTomdee" type="Button" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/GenderRow/GenderGrid"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 16
 text = "ทอม/ดี้"
 
-[node name="NameRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
+[node name="NameRow" type="HBoxContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="NameLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
+[node name="NameLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 0)
+custom_minimum_size = Vector2(62, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 text = "ชื่อ:"
 vertical_alignment = 1
 
-[node name="NameLineEdit" type="LineEdit" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
+[node name="NameLineEdit" type="LineEdit" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/NameRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 placeholder_text = "กรอกชื่อตัวละคร..."
 max_length = 24
 
-[node name="ProvinceRow" type="HBoxContainer" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
+[node name="ProvinceRow" type="HBoxContainer" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ProvinceLabel" type="Label" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
+[node name="ProvinceLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(56, 0)
+custom_minimum_size = Vector2(62, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 text = "จังหวัด:"
 vertical_alignment = 1
 
-[node name="ProvinceOption" type="OptionButton" parent="MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
+[node name="ProvinceOption" type="OptionButton" parent="MainScroll/MainMargin/RootVBox/IdentityPanel/IdentityMargin/IdentityVBox/ProvinceRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 36)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 
-[node name="PartsPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+[node name="AppearancePanel" type="PanelContainer" parent="MainScroll/MainMargin/RootVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
 
-[node name="PartsMargin" type="MarginContainer" parent="MainMargin/RootVBox/PartsPanel"]
+[node name="AppearanceMargin" type="MarginContainer" parent="MainScroll/MainMargin/RootVBox/AppearancePanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
+theme_override_constants/margin_top = 12
 theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_bottom = 12
 
-[node name="PartsVBox" type="VBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin"]
+[node name="AppearanceVBox" type="VBoxContainer" parent="MainScroll/MainMargin/RootVBox/AppearancePanel/AppearanceMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="AppearanceTitleLabel" type="Label" parent="MainScroll/MainMargin/RootVBox/AppearancePanel/AppearanceMargin/AppearanceVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "เลือกโครงหน้า (10 แบบ) & ทรงผม (20 แบบ)"
+
+[node name="AppearanceRow" type="HBoxContainer" parent="MainScroll/MainMargin/RootVBox/AppearancePanel/AppearanceMargin/AppearanceVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="PartsHeaderRow" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="PartsTitleLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/PartsHeaderRow"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 14
-text = "ชิ้นส่วนเกรด C (5 ส่วนเริ่มต้น)"
-vertical_alignment = 1
-
-[node name="BtnRandomize" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/PartsHeaderRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(118, 32)
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "สุ่มให้เลย"
-
-[node name="SlotTabsHBox" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="SelectorRow" type="HBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="BtnPrevPart" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(54, 56)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "<"
-
-[node name="PartInfoVBox" type="VBoxContainer" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
-layout_mode = 2
-size_flags_horizontal = 3
-alignment = 1
-theme_override_constants/separation = 3
-
-[node name="PartNameLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow/PartInfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "ปอมปาดัวร์ 2499 (1/3)"
-horizontal_alignment = 1
-
-[node name="PartBonusLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow/PartInfoVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "[เกรด C] โบนัส LCK +3%"
-horizontal_alignment = 1
-
-[node name="BtnNextPart" type="Button" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox/SelectorRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(54, 56)
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = ">"
-
-[node name="BonusSummaryLabel" type="Label" parent="MainMargin/RootVBox/PartsPanel/PartsMargin/PartsVBox"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_font_sizes/font_size = 12
-text = "โบนัสรวมเกรด C: PWR +3% | DEX +3% | AGI +3% | CHA +3% | LCK +3%\n* รอยสัก (AURA) จะปลดล็อกและสุ่มได้ทีหลังตอนเลื่อนขั้น"
-horizontal_alignment = 1
-vertical_alignment = 1
-autowrap_mode = 3
-
-[node name="BtnConfirmStart" type="Button" parent="MainMargin/RootVBox"]
+[node name="BtnGachaStart" type="Button" parent="MainScroll/MainMargin/RootVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
-theme_override_font_sizes/font_size = 20
-text = "เข้าซอยลุยเลย!"
+theme_override_font_sizes/font_size = 18
+text = "สุ่มดวงเกิดนักเลง! (การันตี 1 เกรด A)"

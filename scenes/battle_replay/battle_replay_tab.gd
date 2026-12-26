@@ -144,7 +144,32 @@ func _ready() -> void:
 	_build_reaction_buttons()
 	_connect_signals()
 	_setup_patch_b_arena_and_war()
+	_setup_help_button()
 	refresh_all()
+
+
+func _setup_help_button() -> void:
+	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
+	if title_label != null and title_label.get_parent() != null:
+		var p: Node = title_label.get_parent()
+		if p.get_node_or_null("BrawlTitleRow") == null:
+			var idx: int = title_label.get_index()
+			var row := HBoxContainer.new()
+			row.name = "BrawlTitleRow"
+			row.add_theme_constant_override("separation", 8)
+			p.add_child(row)
+			p.move_child(row, idx)
+			p.remove_child(title_label)
+			title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(title_label)
+			var btn := Button.new()
+			btn.name = "BtnHelpBrawl"
+			btn.text = "?"
+			btn.custom_minimum_size = Vector2(36, 36)
+			btn.add_theme_font_size_override("font_size", 16)
+			_style_button(btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			btn.pressed.connect(func() -> void: info_script.call("show_topic", self, "brawl"))
+			row.add_child(btn)
 
 
 func _process(delta: float) -> void:
@@ -198,6 +223,13 @@ func _apply_theme() -> void:
 	summary_body_label.add_theme_color_override("font_color", COLOR_DARK)
 	share_feedback_label.add_theme_color_override("font_color", COLOR_OK)
 	spotlight_rarity_label.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+
+	btn_start_brawl.custom_minimum_size = Vector2(0, 54)
+	btn_start_brawl.add_theme_font_size_override("font_size", 17)
+	btn_watch_last_replay.custom_minimum_size = Vector2(156, 54)
+	btn_watch_last_replay.add_theme_font_size_override("font_size", 16)
+	btn_challenge_boss.custom_minimum_size = Vector2(0, 52)
+	btn_challenge_boss.add_theme_font_size_override("font_size", 16)
 	spotlight_item_label.add_theme_color_override("font_color", COLOR_CREAM)
 	spotlight_quote_label.add_theme_color_override("font_color", Color("#fde68a"))
 

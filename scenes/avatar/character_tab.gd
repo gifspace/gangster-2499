@@ -101,7 +101,46 @@ func _ready() -> void:
 	_setup_patch_f_gang_crew_drawer()
 	_setup_patch_b_cash_sinks_and_codex()
 	_setup_swap_picker_modal()
+	_setup_help_buttons()
 	refresh_all()
+
+
+func _setup_help_buttons() -> void:
+	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
+	# [?] Help button for ตัวละคร / ค่าพลัง 6 อย่าง
+	if avatar_title_label != null and avatar_title_label.get_parent() != null:
+		var hdr: Node = avatar_title_label.get_parent()
+		if hdr.get_node_or_null("BtnHelpStats") == null:
+			var btn_s := Button.new()
+			btn_s.name = "BtnHelpStats"
+			btn_s.text = "?"
+			btn_s.custom_minimum_size = Vector2(36, 36)
+			btn_s.add_theme_font_size_override("font_size", 16)
+			_style_button(btn_s, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			btn_s.pressed.connect(func() -> void: info_script.call("show_topic", self, "stats"))
+			hdr.add_child(btn_s)
+
+	# [?] Help button for อุปกรณ์ / หิ้งพระ
+	if equip_title_label != null and equip_title_label.get_parent() != null:
+		var ep: Node = equip_title_label.get_parent()
+		if ep.get_node_or_null("EquipHeaderRow") == null:
+			var idx: int = equip_title_label.get_index()
+			var row := HBoxContainer.new()
+			row.name = "EquipHeaderRow"
+			row.add_theme_constant_override("separation", 8)
+			ep.add_child(row)
+			ep.move_child(row, idx)
+			ep.remove_child(equip_title_label)
+			equip_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(equip_title_label)
+			var btn_e := Button.new()
+			btn_e.name = "BtnHelpEquip"
+			btn_e.text = "?"
+			btn_e.custom_minimum_size = Vector2(36, 36)
+			btn_e.add_theme_font_size_override("font_size", 16)
+			_style_button(btn_e, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			btn_e.pressed.connect(func() -> void: info_script.call("show_topic", self, "equipment"))
+			row.add_child(btn_e)
 
 
 func _setup_forge_slot_options() -> void:
@@ -162,6 +201,14 @@ func _apply_theme() -> void:
 	for g_btn in [btn_pick_male, btn_pick_female, btn_pick_queen, btn_pick_tomdee]:
 		_style_button(g_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 
+	# Thumb-friendly mobile sizing for main CTAs
+	for big_btn in [btn_evolve, btn_open_skill_draft, btn_roll_parts]:
+		big_btn.custom_minimum_size = Vector2(0, 52)
+		big_btn.add_theme_font_size_override("font_size", 17)
+	for med_btn in [btn_salvage_all_dupes, btn_forge_s, btn_forge_legend, btn_forge_mythic]:
+		med_btn.custom_minimum_size = Vector2(0, 48)
+		med_btn.add_theme_font_size_override("font_size", 15)
+
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
@@ -169,14 +216,18 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	box.border_color = border
 	box.set_corner_radius_all(radius)
 	box.set_border_width_all(border_w)
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	return box
 
 
 func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("disabled", _make_box(COLOR_MUTED, COLOR_DARK, 6, 1))
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
+	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("disabled", _make_box(COLOR_MUTED, COLOR_DARK, 8, 1))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", text_col)
 	btn.add_theme_color_override("font_pressed_color", text_col)
@@ -730,8 +781,8 @@ func _refresh_equipment_and_inventory() -> void:
 		hbox.add_child(info_lbl)
 
 		var equip_btn := Button.new()
-		equip_btn.custom_minimum_size = Vector2(68, 34)
-		equip_btn.add_theme_font_size_override("font_size", 11)
+		equip_btn.custom_minimum_size = Vector2(96, 48)
+		equip_btn.add_theme_font_size_override("font_size", 16)
 		if is_equipped:
 			equip_btn.text = "ใส่อยู่"
 			equip_btn.disabled = true
@@ -744,8 +795,8 @@ func _refresh_equipment_and_inventory() -> void:
 
 		if not is_equipped and not ConfigManager.get_duplicate_salvage_reward(rarity).is_empty():
 			var salvage_btn := Button.new()
-			salvage_btn.custom_minimum_size = Vector2(56, 34)
-			salvage_btn.add_theme_font_size_override("font_size", 11)
+			salvage_btn.custom_minimum_size = Vector2(72, 48)
+			salvage_btn.add_theme_font_size_override("font_size", 15)
 			salvage_btn.text = "ย่อย"
 			_style_button(salvage_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 			salvage_btn.pressed.connect(_on_salvage_item_pressed.bind(uid))

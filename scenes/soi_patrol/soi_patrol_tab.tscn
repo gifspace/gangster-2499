@@ -65,15 +65,23 @@ text_overrun_behavior = 3
 
 [node name="BtnDebugHotTime" type="Button" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
 unique_name_in_owner = true
+visible = false
 custom_minimum_size = Vector2(78, 24)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Hot-Time"
 
+[node name="BtnHelpPatrol" type="Button" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "?"
+
 [node name="PatrolStagePanel" type="Panel" parent="MainScroll/ContentVBox"]
 unique_name_in_owner = true
 clip_contents = true
-custom_minimum_size = Vector2(0, 400)
+custom_minimum_size = Vector2(0, 410)
 layout_mode = 2
 
 [node name="StreetWorld" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel"]
@@ -104,12 +112,13 @@ unique_name_in_owner = true
 
 [node name="PasserbyRoot" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer"]
 unique_name_in_owner = true
+z_index = 1
 
 [node name="PlayerAvatar" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer" instance=ExtResource("2_kunio")]
 unique_name_in_owner = true
 z_index = 4
-position = Vector2(125, 318)
-scale = Vector2(0.82, 0.82)
+position = Vector2(148, 326)
+scale = Vector2(0.86, 0.86)
 
 [node name="StageOverlay" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel"]
 unique_name_in_owner = true
@@ -164,15 +173,15 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 0
 offset_left = 260.0
-offset_top = 132.0
-offset_right = 430.0
-offset_bottom = 166.0
+offset_top = 98.0
+offset_right = 410.0
+offset_bottom = 122.0
 mouse_filter = 2
 
 [node name="PasserbyInfoLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/PasserbyInfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 10
+theme_override_font_sizes/font_size = 11
 text = "กุ๊ยท้ายซอย"
 horizontal_alignment = 1
 vertical_alignment = 1
@@ -180,25 +189,25 @@ vertical_alignment = 1
 [node name="StealPopupButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(108, 30)
+custom_minimum_size = Vector2(148, 48)
 layout_mode = 0
-offset_left = 280.0
-offset_top = 98.0
-offset_right = 388.0
-offset_bottom = 128.0
-theme_override_font_sizes/font_size = 11
-text = "[ล้วง/ขโมย!]"
+offset_left = 260.0
+offset_top = 42.0
+offset_right = 408.0
+offset_bottom = 90.0
+theme_override_font_sizes/font_size = 16
+text = "ล้วง/ขโมย!"
 
 [node name="ActiveEventButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
-custom_minimum_size = Vector2(210, 34)
+custom_minimum_size = Vector2(220, 48)
 layout_mode = 0
 offset_left = 148.0
 offset_top = 34.0
-offset_right = 358.0
-offset_bottom = 68.0
-theme_override_font_sizes/font_size = 12
+offset_right = 368.0
+offset_bottom = 82.0
+theme_override_font_sizes/font_size = 15
 text = "รถโอเลี้ยงตกหล่น! กดเก็บด่วน!"
 
 [node name="CounterAlertBanner" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]

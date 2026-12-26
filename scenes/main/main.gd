@@ -215,7 +215,7 @@ func _build_bottom_nav() -> void:
 		btn.text = str(tab_def["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 56)
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.add_theme_font_size_override("font_size", 16)
 		btn.pressed.connect(_select_tab.bind(tab_id))
 		nav_bar.add_child(btn)
 		_nav_buttons[tab_id] = btn
@@ -573,6 +573,18 @@ func _build_patch_d_debug_row() -> void:
 	_style_action_button(btn_cheat, COLOR_CRIMSON, Color("#fde047"), COLOR_CREAM)
 	btn_cheat.pressed.connect(_on_debug_boss_miracle.bind("cheat_death"))
 	row.add_child(btn_cheat)
+
+	var btn_hot := Button.new()
+	btn_hot.name = "BtnDebugHotTimeToggle"
+	btn_hot.text = "สลับ Hot-Time"
+	btn_hot.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_hot.custom_minimum_size = Vector2(0, 26)
+	btn_hot.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_hot, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
+	btn_hot.pressed.connect(func() -> void:
+		SaveManager.cycle_debug_hot_time()
+	)
+	row.add_child(btn_hot)
 
 
 func _on_debug_grant_4cat_kit() -> void:

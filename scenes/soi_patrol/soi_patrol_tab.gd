@@ -124,6 +124,7 @@ func _ready() -> void:
 	_schedule_next_cash_popup()
 	_setup_patch_c_idle_combat()
 	_setup_patch_f_systems()
+	_setup_ftue_first_steal_ui()
 	refresh_all()
 	if player_avatar.has_method("play_walk"):
 		player_avatar.call("play_walk")
@@ -156,7 +157,7 @@ func _apply_theme() -> void:
 	active_badge_label.add_theme_color_override("font_color", COLOR_CREAM)
 	soi_count_badge.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 6, 1))
 	soi_count_label.add_theme_color_override("font_color", COLOR_CREAM)
-	passerby_info_panel.add_theme_stylebox_override("panel", _make_box(Color(0.12, 0.16, 0.22, 0.88), COLOR_GOLD, 6, 1))
+	passerby_info_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.11, 0.16, 0.62), Color(0.96, 0.62, 0.04, 0.65), 6, 1))
 	passerby_info_label.add_theme_color_override("font_color", COLOR_CREAM)
 	counter_alert_banner.add_theme_stylebox_override("panel", _make_box(COLOR_WARN, COLOR_GOLD_BRIGHT, 6, 2))
 	counter_alert_label.add_theme_color_override("font_color", COLOR_CREAM)
@@ -177,12 +178,24 @@ func _apply_theme() -> void:
 	cooldown_bar.add_theme_stylebox_override("fill", _make_box(COLOR_GOLD_BRIGHT, COLOR_CREAM, 4, 0))
 
 	_style_button(btn_debug_hot_time, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	btn_debug_hot_time.visible = false
 	_style_button(steal_popup_button, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	steal_popup_button.custom_minimum_size = Vector2(152, 48)
+	steal_popup_button.add_theme_font_size_override("font_size", 16)
 	_style_button(active_event_button, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
+	active_event_button.custom_minimum_size = Vector2(220, 48)
+	active_event_button.add_theme_font_size_override("font_size", 15)
 	_style_button(btn_oliang, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	btn_oliang.custom_minimum_size = Vector2(0, 48)
+	btn_oliang.add_theme_font_size_override("font_size", 15)
 	_style_button(btn_test_popup, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_sim_counter_alert, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_close_celebration, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	btn_close_celebration.custom_minimum_size = Vector2(0, 52)
+	btn_close_celebration.add_theme_font_size_override("font_size", 17)
+	var btn_help: Button = get_node_or_null("%BtnHelpPatrol") as Button
+	if btn_help != null:
+		_style_button(btn_help, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -191,14 +204,18 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	box.border_color = border
 	box.set_corner_radius_all(radius)
 	box.set_border_width_all(border_w)
+	box.content_margin_left = 10
+	box.content_margin_right = 10
+	box.content_margin_top = 6
+	box.content_margin_bottom = 6
 	return box
 
 
 func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 2))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 2))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 2))
-	btn.add_theme_stylebox_override("disabled", _make_box(Color("#9ca3af"), Color("#6b7280"), 6, 1))
+	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
+	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
+	btn.add_theme_stylebox_override("disabled", _make_box(Color("#9ca3af"), Color("#6b7280"), 8, 1))
 	btn.add_theme_color_override("font_color", text_col)
 	btn.add_theme_color_override("font_hover_color", text_col)
 	btn.add_theme_color_override("font_pressed_color", text_col)
@@ -213,6 +230,10 @@ func _connect_signals() -> void:
 	btn_test_popup.pressed.connect(_on_test_popup_pressed)
 	btn_sim_counter_alert.pressed.connect(_on_sim_counter_alert_pressed)
 	btn_close_celebration.pressed.connect(_on_close_celebration_pressed)
+	var btn_help: Button = get_node_or_null("%BtnHelpPatrol") as Button
+	if btn_help != null:
+		var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
+		btn_help.pressed.connect(func() -> void: info_script.call("show_topic", self, "patrol"))
 
 	EventBus.stats_recalculated.connect(_on_state_updated)
 	EventBus.tier_upgraded.connect(_on_tier_upgraded)
@@ -246,10 +267,17 @@ func refresh_all() -> void:
 	_refresh_pending_counters()
 
 
+var _bg_tile_sprites: Array[Sprite2D] = []
+var _is_bg_scrolling: bool = true
+var _player_anim_mode: String = "walk"
+
+
 func _build_parallax_street() -> void:
 	_parallax_strips.clear()
+	_bg_tile_sprites.clear()
 
-	# Prefer real illustrated 1956 Bangkok alley background (soi_1956_bg.webp)
+	# Seamless illustrated 1956 Bangkok alley background (soi_1956_bg.webp)
+	# Alternating flip_h = false and flip_h = true eliminates any vertical tile seam!
 	var bg_path: String = "res://assets/bg/soi_1956_bg.webp"
 	if ResourceLoader.exists(bg_path):
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
@@ -261,30 +289,34 @@ func _build_parallax_street() -> void:
 			var scale_x: float = STAGE_SCROLL_WIDTH / tex_w
 			var crop_y: float = maxf(tex_h * 0.28, 0.0)
 			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
-			var scale_y: float = 400.0 / maxf(crop_h, 1.0)
+			var scale_y: float = 410.0 / maxf(crop_h, 1.0)
 			for spr in [tile_a, tile_b]:
 				spr.texture = bg_tex
 				spr.centered = false
 				spr.region_enabled = true
 				spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 				spr.scale = Vector2(scale_x, scale_y)
+			tile_a.flip_h = false
+			tile_b.flip_h = true
 			tile_a.position = Vector2(0.0, 0.0)
 			tile_b.position = Vector2(STAGE_SCROLL_WIDTH, 0.0)
 			layer_sky.add_child(tile_a)
 			layer_sky.add_child(tile_b)
+			_bg_tile_sprites.append(tile_a)
+			_bg_tile_sprites.append(tile_b)
 			_parallax_strips.append({
 				"tile_a": tile_a,
 				"tile_b": tile_b,
-				"speed_mult": 0.42,
+				"speed_mult": 0.48,
 			})
-			# Add subtle road divider line separating Back Lane (Sidewalk) and Front Lane (Main Street)
-			var curb := _make_rect_poly(Rect2(0.0, 240.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.45))
+			# Subtle sidewalk curb divider between Back Lane (sidewalk) & Front Lane (main road)
+			var curb := _make_rect_poly(Rect2(0.0, 246.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.42))
 			layer_road.add_child(curb)
-			var lane_shade := _make_rect_poly(Rect2(0.0, 244.0, STAGE_SCROLL_WIDTH, 156.0), Color(0.12, 0.09, 0.07, 0.22))
+			var lane_shade := _make_rect_poly(Rect2(0.0, 250.0, STAGE_SCROLL_WIDTH, 160.0), Color(0.10, 0.08, 0.06, 0.20))
 			layer_road.add_child(lane_shade)
 			return
 
-	# Layer 1: Sky (Retro 2499 warm sepia sunset)
+	# Fallback procedural layers if background asset is unavailable
 	var sky_bg := _make_poly([
 		Vector2(0, 0), Vector2(STAGE_SCROLL_WIDTH, 0),
 		Vector2(STAGE_SCROLL_WIDTH, 165), Vector2(0, 165),
@@ -293,14 +325,8 @@ func _build_parallax_street() -> void:
 	var sun := _make_poly(_circle_points(Vector2(430, 56), 28.0, 16), Color("#f6d58e"))
 	layer_sky.add_child(sun)
 	_add_parallax_layer_tiles(layer_sky, 0.14, _build_skyline_tile)
-
-	# Layer 2: Wooden Shophouses (ตึกแถวไม้ 2499)
 	_add_parallax_layer_tiles(layer_shophouses, 0.36, _build_shophouse_tile)
-
-	# Layer 3: Vintage Coffee Shop (ร้านกาแฟโบราณ 2499)
 	_add_parallax_layer_tiles(layer_coffee_shop, 0.64, _build_coffee_shop_tile)
-
-	# Layer 4: Street Road (พื้นถนนซอย)
 	_add_parallax_layer_tiles(layer_road, 1.0, _build_road_tile)
 
 
@@ -345,34 +371,27 @@ func _build_shophouse_tile() -> Node2D:
 		var x0: float = float(i) * 135.0
 		var wall := _make_rect_poly(Rect2(x0 + 4.0, 96.0, 127.0, 104.0), wall_colors[i % wall_colors.size()])
 		root.add_child(wall)
-		# Slanted zinc roof
 		var roof := _make_poly([
 			Vector2(x0, 96.0), Vector2(x0 + 134.0, 96.0),
 			Vector2(x0 + 126.0, 78.0), Vector2(x0 + 8.0, 78.0),
 		], Color("#6b3f2b"))
 		root.add_child(roof)
-		# Wooden shutter windows
 		for w in range(2):
 			var wx: float = x0 + 22.0 + float(w) * 56.0
 			root.add_child(_make_rect_poly(Rect2(wx, 112.0, 34.0, 32.0), Color("#3f2718")))
 			root.add_child(_make_rect_poly(Rect2(wx + 4.0, 116.0, 26.0, 24.0), Color("#d4a359")))
-		# Vintage shopfront doorway
 		root.add_child(_make_rect_poly(Rect2(x0 + 36.0, 154.0, 58.0, 46.0), Color("#2c1d13")))
-		# Retro Thai signboard
 		root.add_child(_make_rect_poly(Rect2(x0 + 18.0, 100.0, 98.0, 10.0), Color("#8b1e24")))
 	return root
 
 
 func _build_coffee_shop_tile() -> Node2D:
 	var root := Node2D.new()
-	# Vintage coffee shop "สภากาแฟ ๒๔๙๙"
 	var shop_x: float = 54.0
 	root.add_child(_make_rect_poly(Rect2(shop_x, 128.0, 186.0, 78.0), Color("#6f4428")))
-	# Striped crimson/cream awning
 	for s in range(6):
 		var col: Color = COLOR_CRIMSON if (s % 2 == 0) else COLOR_CREAM
 		root.add_child(_make_rect_poly(Rect2(shop_x - 4.0 + float(s) * 32.0, 124.0, 32.0, 18.0), col))
-	# Coffee shop signboard
 	root.add_child(_make_rect_poly(Rect2(shop_x + 18.0, 104.0, 150.0, 20.0), Color("#1f2937")))
 	var sign_lbl := Label.new()
 	sign_lbl.text = "สภากาแฟ ๒๔๙๙"
@@ -380,12 +399,10 @@ func _build_coffee_shop_tile() -> Node2D:
 	sign_lbl.add_theme_font_size_override("font_size", 12)
 	sign_lbl.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
 	root.add_child(sign_lbl)
-	# Red lantern + coffee table
 	root.add_child(_make_poly(_circle_points(Vector2(shop_x + 14.0, 152.0), 8.0, 10), COLOR_CRIMSON))
 	root.add_child(_make_rect_poly(Rect2(shop_x + 28.0, 178.0, 44.0, 26.0), Color("#b45309")))
 	root.add_child(_make_rect_poly(Rect2(shop_x + 112.0, 178.0, 44.0, 26.0), Color("#b45309")))
 
-	# Secondary wooden noodle cart / lamp post on right side of tile
 	var cart_x: float = 350.0
 	root.add_child(_make_rect_poly(Rect2(cart_x, 154.0, 96.0, 48.0), Color("#8b5a2b")))
 	root.add_child(_make_rect_poly(Rect2(cart_x + 8.0, 140.0, 80.0, 16.0), Color("#b45309")))
@@ -396,15 +413,11 @@ func _build_coffee_shop_tile() -> Node2D:
 
 func _build_road_tile() -> Node2D:
 	var root := Node2D.new()
-	# Sidewalk & curb
 	root.add_child(_make_rect_poly(Rect2(0.0, 200.0, STAGE_SCROLL_WIDTH, 18.0), Color("#c2ab86")))
 	root.add_child(_make_rect_poly(Rect2(0.0, 216.0, STAGE_SCROLL_WIDTH, 5.0), Color("#594737")))
-	# Asphalt road
 	root.add_child(_make_rect_poly(Rect2(0.0, 221.0, STAGE_SCROLL_WIDTH, 74.0), Color("#463f3a")))
-	# Dashed road lane markings
 	for i in range(6):
 		root.add_child(_make_rect_poly(Rect2(20.0 + float(i) * 90.0, 254.0, 46.0, 6.0), Color("#e5c17d")))
-	# Wooden utility pole
 	root.add_child(_make_rect_poly(Rect2(262.0, 114.0, 8.0, 94.0), Color("#3b281c")))
 	root.add_child(_make_rect_poly(Rect2(246.0, 122.0, 40.0, 5.0), Color("#3b281c")))
 	return root
@@ -434,7 +447,47 @@ func _circle_points(center: Vector2, radius: float, segments: int) -> Array[Vect
 	return pts
 
 
+func _is_actively_brawling() -> bool:
+	if _is_knocked_out:
+		return true
+	for ent in _active_enemies:
+		if bool(ent.get("dying", false)):
+			continue
+		var ex: float = float(ent.get("x", SWARM_SPAWN_X))
+		var stop_x: float = float(ent.get("stop_x", SWARM_STOP_BASE_X))
+		if ex <= stop_x + 14.0:
+			return true
+	return false
+
+
+func is_background_scrolling() -> bool:
+	return _is_bg_scrolling
+
+
+func get_bg_tiles_flip_state() -> Array[bool]:
+	var out: Array[bool] = []
+	for spr in _bg_tile_sprites:
+		if is_instance_valid(spr):
+			out.append(spr.flip_h)
+	return out
+
+
 func _update_parallax(delta: float) -> void:
+	var brawling: bool = _is_actively_brawling()
+	_is_bg_scrolling = not brawling
+
+	if player_avatar != null and not _is_knocked_out:
+		var desired_anim: String = "idle" if brawling else "walk"
+		if _player_anim_mode != desired_anim:
+			_player_anim_mode = desired_anim
+			if desired_anim == "walk" and player_avatar.has_method("play_walk"):
+				player_avatar.call("play_walk")
+			elif desired_anim == "idle" and player_avatar.has_method("play_idle"):
+				player_avatar.call("play_idle")
+
+	if brawling:
+		return
+
 	for strip in _parallax_strips:
 		var tile_a: Node2D = strip["tile_a"]
 		var tile_b: Node2D = strip["tile_b"]
@@ -456,26 +509,21 @@ func _generate_async_soi_pool() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 249903
 	var rarities: Array[String] = ["C", "B", "A", "S", "LEGEND"]
-
-	var male_hairs: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts("hair", "male")
-	var female_hairs: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts("hair", "female")
-	var male_faces: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts("face", "male")
-	var female_faces: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts("face", "female")
+	var all_genders: Array[String] = ["male", "female", "queen", "tomdee"]
 
 	for i in range(max_members):
 		var is_player_snapshot: bool = (i % 20) < 11  # 55 real player snapshots, 45 NPCs
+		var f_id: String = "face_base_%02d" % (1 + (rng.randi() % 10))
+		var h_id: String = "hair_base_%02d" % (1 + (rng.randi() % 20))
 		if is_player_snapshot:
-			var p_gender: String = "female" if (rng.randi() % 2 == 1) else "male"
-			var pref_pool: Array[String] = ASYNC_PLAYER_PREFIXES_FEMALE if p_gender == "female" else ASYNC_PLAYER_PREFIXES_MALE
+			var p_gender: String = all_genders[rng.randi() % all_genders.size()]
+			var is_fem: bool = (p_gender == "female" or p_gender == "queen")
+			var pref_pool: Array[String] = ASYNC_PLAYER_PREFIXES_FEMALE if is_fem else ASYNC_PLAYER_PREFIXES_MALE
 			var pref: String = pref_pool[rng.randi() % pref_pool.size()]
 			var suff: String = ASYNC_PLAYER_SUFFIXES[rng.randi() % ASYNC_PLAYER_SUFFIXES.size()]
 			var p_tier: int = 1 + (rng.randi() % 4)
 			var w_rarity: String = rarities[mini(p_tier - 1 + (rng.randi() % 2), rarities.size() - 1)]
 			var weapon_name: String = ConfigManager.get_equipment_sample_name("weapon", w_rarity)
-			var hair_pool: Array[Dictionary] = female_hairs if p_gender == "female" else male_hairs
-			var face_pool: Array[Dictionary] = female_faces if p_gender == "female" else male_faces
-			var hair_style: String = str(hair_pool[rng.randi() % hair_pool.size()].get("style", "")) if not hair_pool.is_empty() else ""
-			var face_style: String = str(face_pool[rng.randi() % face_pool.size()].get("style", "")) if not face_pool.is_empty() else ""
 			_soi_pool.append({
 				"id": "async_player_%03d" % (i + 1),
 				"type": "player",
@@ -486,8 +534,8 @@ func _generate_async_soi_pool() -> void:
 				"weapon_name": weapon_name,
 				"weapon_rarity": w_rarity,
 				"hair_rarity": rarities[rng.randi() % rarities.size()],
-				"hair_style": hair_style,
-				"face_style": face_style,
+				"base_face_id": f_id,
+				"base_hair_id": h_id,
 			})
 			_soi_pool_player_count += 1
 		else:
@@ -498,10 +546,6 @@ func _generate_async_soi_pool() -> void:
 			var n_tier: int = int(arch.get("tier", 1))
 			var w_rarity: String = "C" if n_tier == 1 else "B"
 			var weapon_name: String = ConfigManager.get_equipment_sample_name("weapon", w_rarity)
-			var hair_pool: Array[Dictionary] = female_hairs if n_gender == "female" else male_hairs
-			var face_pool: Array[Dictionary] = female_faces if n_gender == "female" else male_faces
-			var hair_style: String = str(hair_pool[rng.randi() % hair_pool.size()].get("style", "")) if not hair_pool.is_empty() else ""
-			var face_style: String = str(face_pool[rng.randi() % face_pool.size()].get("style", "")) if not face_pool.is_empty() else ""
 			_soi_pool.append({
 				"id": "soi_npc_%03d" % (i + 1),
 				"type": "npc",
@@ -512,14 +556,18 @@ func _generate_async_soi_pool() -> void:
 				"weapon_name": weapon_name,
 				"weapon_rarity": w_rarity,
 				"hair_rarity": w_rarity,
-				"hair_style": hair_style,
-				"face_style": face_style,
+				"base_face_id": f_id,
+				"base_hair_id": h_id,
 			})
 			_soi_pool_npc_count += 1
 
 
 func get_soi_pool_size() -> int:
 	return _soi_pool.size()
+
+
+const BACK_LANE_Y := 194.0
+const BACK_LANE_SCALE := 0.78
 
 
 func _spawn_next_passerby() -> void:
@@ -534,20 +582,23 @@ func _spawn_next_passerby() -> void:
 	_passerby_x = maxf(patrol_stage_panel.size.x, 516.0) + 46.0
 	_passerby_stolen_this_pass = false
 
+	# Back Lane (Sidewalk): higher Y, scale 0.78, lower z_index = 1 — never overlaps front lane!
 	var avatar_inst: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 	avatar_inst.z_index = 1
-	avatar_inst.position = Vector2(_passerby_x, 205.0)
-	avatar_inst.scale = Vector2(-0.56, 0.56)
+	avatar_inst.position = Vector2(_passerby_x, BACK_LANE_Y)
+	avatar_inst.scale = Vector2(-BACK_LANE_SCALE, BACK_LANE_SCALE)
 	passerby_root.add_child(avatar_inst)
 	_current_passerby_avatar = avatar_inst
 
 	var mock_state: Dictionary = {
 		"gender": str(_current_passerby_data.get("gender", "male")),
 		"tier": int(_current_passerby_data.get("tier", 1)),
+		"base_face_id": str(_current_passerby_data.get("base_face_id", "face_base_01")),
+		"base_hair_id": str(_current_passerby_data.get("base_hair_id", "hair_base_01")),
 		"body_parts": {
 			"arm": {"rarity": str(_current_passerby_data.get("weapon_rarity", "C"))},
-			"face": {"rarity": "C", "style": str(_current_passerby_data.get("face_style", ""))},
-			"hair": {"rarity": str(_current_passerby_data.get("hair_rarity", "C")), "style": str(_current_passerby_data.get("hair_style", ""))},
+			"face": {"rarity": "C"},
+			"hair": {"rarity": str(_current_passerby_data.get("hair_rarity", "C"))},
 			"tattoo": null,
 		},
 		"equipment": {
@@ -564,12 +615,11 @@ func _spawn_next_passerby() -> void:
 		avatar_inst.call("play_walk")
 
 	var is_player: bool = str(_current_passerby_data.get("type", "npc")) == "player"
-	var tag: String = "[ผู้เล่น T%d]" % int(_current_passerby_data.get("tier", 1)) if is_player else "[NPC]"
-	passerby_info_label.text = "%s %s\nอาวุธ: %s" % [
-		tag,
-		str(_current_passerby_data.get("name", "")),
-		str(_current_passerby_data.get("weapon_name", "-")),
-	]
+	var tag: String = "[T%d]" % int(_current_passerby_data.get("tier", 1)) if is_player else "[NPC]"
+	var short_name: String = str(_current_passerby_data.get("name", ""))
+	if short_name.length() > 18:
+		short_name = short_name.substr(0, 17) + "…"
+	passerby_info_label.text = "%s %s" % [tag, short_name]
 	passerby_info_panel.visible = true
 
 
@@ -581,35 +631,42 @@ func _update_passerby(delta: float) -> void:
 		return
 
 	_passerby_x -= PASSERBY_SPEED * delta
-	_current_passerby_avatar.position.x = _passerby_x
+	_current_passerby_avatar.position = Vector2(_passerby_x, BACK_LANE_Y)
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
-	var info_x: float = clampf(_passerby_x - 86.0, 6.0, stage_w - 180.0)
-	passerby_info_panel.position = Vector2(info_x, 118.0)
+	var badge_w: float = maxf(passerby_info_panel.size.x, 148.0)
+	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
+	passerby_info_panel.position = Vector2(info_x, 94.0)
 
-	var in_encounter_zone: bool = _passerby_x >= 90.0 and _passerby_x <= (stage_w - 30.0)
+	var in_encounter_zone: bool = _passerby_x >= 72.0 and _passerby_x <= (stage_w - 24.0)
 	var show_steal_btn: bool = in_encounter_zone and not _passerby_stolen_this_pass
 	steal_popup_button.visible = show_steal_btn
 	if show_steal_btn:
-		var btn_x: float = clampf(_passerby_x - 54.0, 8.0, stage_w - 116.0)
-		steal_popup_button.position = Vector2(btn_x, 82.0)
+		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 152.0)
+		var btn_x: float = clampf(_passerby_x - btn_w * 0.5, 8.0, stage_w - btn_w - 8.0)
+		steal_popup_button.position = Vector2(btn_x, 38.0)
 		var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 		var stam: Dictionary = SaveManager.get_stamina_snapshot()
-		var can_steal: bool = cd_rem <= 0.0 and int(stam["steal_current"]) > 0
+		var is_ftue_steal: bool = not SaveManager.is_tutorial_first_steal_done()
+		var can_steal: bool = is_ftue_steal or (cd_rem <= 0.0 and int(stam["steal_current"]) > 0)
 		steal_popup_button.disabled = not can_steal
-		if cd_rem > 0.0:
+		if not is_ftue_steal and cd_rem > 0.0:
 			steal_popup_button.text = "รอ %.0fs" % ceilf(cd_rem)
-		elif int(stam["steal_current"]) <= 0:
+		elif not is_ftue_steal and int(stam["steal_current"]) <= 0:
 			steal_popup_button.text = "แต้มหมด!"
 		else:
-			steal_popup_button.text = "[ล้วง/ขโมย!]"
+			steal_popup_button.text = "ล้วง/ขโมย!"
+		_update_ftue_steal_pointer(Vector2(btn_x, 38.0), btn_w)
+	else:
+		_hide_ftue_steal_pointer()
 
 	if _passerby_x < -64.0:
 		_current_passerby_avatar.queue_free()
 		_current_passerby_avatar = null
 		passerby_info_panel.visible = false
 		steal_popup_button.visible = false
-		_passerby_respawn_timer = randf_range(0.6, 1.4)
+		_hide_ftue_steal_pointer()
+		_passerby_respawn_timer = randf_range(0.5, 1.1)
 
 
 func _update_passive_patrol_cash(delta: float) -> void:
@@ -817,6 +874,9 @@ func _on_steal_popup_pressed() -> void:
 	if int(stam.get("steal_current", 0)) <= 0:
 		_spawn_floating_text("แต้มล้วงหมด! กดโอเลี้ยงชูกำลัง", Vector2(140.0, 120.0), COLOR_WARN)
 		return
+	if not SaveManager.is_tutorial_first_steal_done():
+		_resolve_timed_steal("green", _current_passerby_data)
+		return
 	if _steal_timing_modal != null and _steal_timing_modal.has_method("open_for_target"):
 		_steal_timing_modal.call("open_for_target", _current_passerby_data)
 		return
@@ -839,6 +899,7 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 
 	_passerby_stolen_this_pass = true
 	steal_popup_button.visible = false
+	_hide_ftue_steal_pointer()
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 
 	if bool(res.get("success", false)):
@@ -861,7 +922,9 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 				Vector2(140.0, 92.0),
 				ConfigManager.get_rarity_color(rar)
 			)
-			if rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
+			if bool(res.get("is_first_steal_tutorial", false)):
+				_play_ftue_reveal_and_open_equip_modal(dropped)
+			elif rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
 				var is_rare_am: bool = (str(dropped.get("category", "")) == "amulet" and rar in ["S", "LEGEND", "MYTHIC"])
 				vfx.call("open_reveal_cutscene", {
 					"source": "steal_drop",
@@ -987,11 +1050,12 @@ func _on_auto_log_posted(message: String, category: String) -> void:
 # ==============================================================================
 
 const COMBAT_MOVES_BAR_SCENE: PackedScene = preload("res://scenes/soi_patrol/combat_moves_bar.tscn")
-const FRONT_LANE_Y := 318.0
-const PLAYER_BASE_X := 125.0
+const FRONT_LANE_Y := 326.0
+const PLAYER_BASE_X := 148.0
 const SWARM_STOP_BASE_X := 228.0
-const SWARM_SLOT_SPACING_X := 64.0
-const SWARM_SPAWN_X := 580.0
+const RIVAL_BOSS_STOP_X := 234.0
+const SWARM_SLOT_SPACING_X := 48.0
+const SWARM_SPAWN_X := 570.0
 const KNOCKOUT_DURATION_SEC := 3.0
 
 var _combat_card: PanelContainer = null
@@ -1083,7 +1147,7 @@ func _setup_patch_c_idle_combat() -> void:
 	if player_avatar != null:
 		_player_base_pos = Vector2(PLAYER_BASE_X, FRONT_LANE_Y)
 		player_avatar.position = _player_base_pos
-		player_avatar.scale = Vector2(0.82, 0.82)
+		player_avatar.scale = Vector2(0.86, 0.86)
 		player_avatar.z_index = 4
 
 	var chars_layer: Node2D = player_avatar.get_parent() as Node2D if player_avatar != null else passerby_root
@@ -1109,47 +1173,50 @@ func _setup_patch_c_idle_combat() -> void:
 	_combat_card.add_child(margin)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 6)
 	margin.add_child(vbox)
 
 	var hdr_row := HBoxContainer.new()
 	vbox.add_child(hdr_row)
 	_combat_header_lbl = Label.new()
 	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_combat_header_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_header_lbl.add_theme_font_size_override("font_size", 14)
 	_combat_header_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
 	hdr_row.add_child(_combat_header_lbl)
 
 	_combat_boss_timer_lbl = Label.new()
-	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 14)
 	_combat_boss_timer_lbl.add_theme_color_override("font_color", COLOR_WARN)
 	hdr_row.add_child(_combat_boss_timer_lbl)
 
 	_combat_enemy_name_lbl = Label.new()
-	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 11)
+	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 13)
 	_combat_enemy_name_lbl.add_theme_color_override("font_color", COLOR_DARK)
 	_combat_enemy_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_enemy_name_lbl)
 
 	_combat_enemy_hp_bar = ProgressBar.new()
-	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 10)
+	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 12)
 	_combat_enemy_hp_bar.show_percentage = false
 	_combat_enemy_hp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
 	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#dc2626"), COLOR_CREAM, 4, 0))
 	vbox.add_child(_combat_enemy_hp_bar)
 
 	_combat_log_lbl = Label.new()
-	_combat_log_lbl.add_theme_font_size_override("font_size", 10)
+	_combat_log_lbl.add_theme_font_size_override("font_size", 12)
 	_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_combat_log_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_log_lbl)
 
 	_combat_actions_row = HBoxContainer.new()
-	_combat_actions_row.add_theme_constant_override("separation", 4)
+	_combat_actions_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(_combat_actions_row)
 
 	_btn_reroll_rival = Button.new()
 	_btn_reroll_rival.text = "เปลี่ยนคู่ปรับ"
+	_btn_reroll_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_reroll_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_reroll_rival.add_theme_font_size_override("font_size", 16)
 	_btn_reroll_rival.visible = false
 	_style_button(_btn_reroll_rival, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_btn_reroll_rival.pressed.connect(_on_reroll_rival_pressed)
@@ -1157,6 +1224,9 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_steal_rival = Button.new()
 	_btn_steal_rival.text = "ล้วง/ขโมย!"
+	_btn_steal_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_steal_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_steal_rival.add_theme_font_size_override("font_size", 16)
 	_btn_steal_rival.visible = false
 	_style_button(_btn_steal_rival, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	_btn_steal_rival.pressed.connect(_on_steal_popup_pressed)
@@ -1164,6 +1234,9 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_bid_rival = Button.new()
 	_btn_bid_rival.text = "ขอซื้อตัวเลย!"
+	_btn_bid_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_bid_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_bid_rival.add_theme_font_size_override("font_size", 16)
 	_btn_bid_rival.visible = false
 	_style_button(_btn_bid_rival, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	_btn_bid_rival.pressed.connect(func() -> void:
@@ -1178,6 +1251,9 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_retry_boss = Button.new()
 	_btn_retry_boss.text = "ท้าบอสอีกครั้ง"
+	_btn_retry_boss.custom_minimum_size = Vector2(0, 48)
+	_btn_retry_boss.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_retry_boss.add_theme_font_size_override("font_size", 16)
 	_btn_retry_boss.visible = false
 	_style_button(_btn_retry_boss, COLOR_WARN, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	_btn_retry_boss.pressed.connect(func() -> void:
@@ -1188,6 +1264,8 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_wave9_share_fb = Button.new()
 	_btn_wave9_share_fb.text = "แชร์ FB"
+	_btn_wave9_share_fb.custom_minimum_size = Vector2(0, 48)
+	_btn_wave9_share_fb.add_theme_font_size_override("font_size", 15)
 	_btn_wave9_share_fb.visible = false
 	_style_button(_btn_wave9_share_fb, Color("#1877f2"), COLOR_GOLD, COLOR_CREAM)
 	_btn_wave9_share_fb.pressed.connect(func() -> void:
@@ -1199,6 +1277,8 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_wave9_share_tg = Button.new()
 	_btn_wave9_share_tg.text = "แชร์ TG"
+	_btn_wave9_share_tg.custom_minimum_size = Vector2(0, 48)
+	_btn_wave9_share_tg.add_theme_font_size_override("font_size", 15)
 	_btn_wave9_share_tg.visible = false
 	_style_button(_btn_wave9_share_tg, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
 	_btn_wave9_share_tg.pressed.connect(func() -> void:
@@ -1225,7 +1305,7 @@ func _build_player_overhead_ui() -> void:
 		return
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 224.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 234.0)
 	_player_overhead_root.size = Vector2(96.0, 32.0)
 	overlay.add_child(_player_overhead_root)
 
@@ -1294,10 +1374,7 @@ func _build_knockout_overlay() -> void:
 
 func _refresh_player_max_hp(fill_full: bool = false) -> void:
 	var new_max: float = float(SaveManager.get_player_max_hp())
-	if _player_max_hp <= 0.0:
-		_player_max_hp = new_max
-	else:
-		_player_max_hp = new_max
+	_player_max_hp = new_max
 	if fill_full or _player_hp > _player_max_hp:
 		_player_hp = _player_max_hp
 	_update_player_hp_ui()
@@ -1321,8 +1398,8 @@ func _sync_sidekick_visual() -> void:
 				_sidekick_node = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 				_sidekick_node.name = "SidekickGunner"
 				_sidekick_node.z_index = 4
-				_sidekick_node.scale = Vector2(0.55, 0.55)
-				_sidekick_node.position = _player_base_pos + Vector2(-46.0, 12.0)
+				_sidekick_node.scale = Vector2(0.58, 0.58)
+				_sidekick_node.position = _player_base_pos + Vector2(-50.0, 10.0)
 				player_avatar.get_parent().add_child(_sidekick_node)
 				if _sidekick_node.has_method("play_walk"):
 					_sidekick_node.call("play_walk")
@@ -1352,52 +1429,75 @@ func _clear_active_enemies() -> void:
 
 func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -> Dictionary:
 	var root_n := Node2D.new()
-	var sprite_path: String = str(data.get("sprite_path", ""))
-	var tex: Texture2D = _load_enemy_texture(sprite_path)
 	var visual_node: Node2D = null
 
-	if tex != null:
-		var spr := Sprite2D.new()
-		spr.texture = tex
-		spr.centered = true
-		var s: float = 0.92 if is_boss else (0.72 if is_rival else (0.76 if bool(data.get("is_miniboss", false)) else 0.58))
-		spr.scale = Vector2(s, s)
-		visual_node = spr
-		root_n.add_child(spr)
+	if is_rival and KUNIO_AVATAR_SCENE != null:
+		# Wave 9 Rival renders using KunioAvatar with their actual gender/face/hair/weapon!
+		var rival_av: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
+		rival_av.name = "RivalKunioAvatar"
+		rival_av.scale = Vector2(-0.84, 0.84)
+		root_n.add_child(rival_av)
+		var rival_state: Dictionary = {
+			"gender": str(data.get("gender", "male")),
+			"tier": int(data.get("tier", 1)),
+			"base_face_id": str(data.get("base_face_id", "face_base_01")),
+			"base_hair_id": str(data.get("base_hair_id", "hair_base_01")),
+			"body_parts": {"tattoo": null},
+			"equipment": {
+				"weapon": {
+					"name": str(data.get("weapon_name", "")),
+					"rarity": str(data.get("weapon_rarity", "C")),
+				},
+			},
+			"custom_face_enabled": false,
+		}
+		if rival_av.has_method("apply_from_state"):
+			rival_av.call("apply_from_state", rival_state)
+		if rival_av.has_method("play_walk"):
+			rival_av.call("play_walk")
+		visual_node = rival_av
 	else:
-		# Crisp retro Kunio-style fallback badge sprite for the 6 new Thai street animals
-		var badge_root := Node2D.new()
-		var radius: float = 34.0 if bool(data.get("is_miniboss", false)) else (30.0 if str(data.get("id", "")) == "canal_monitor" else 22.0)
-		var fill_col: Color = Color(str(data.get("tint", "#64748b")))
-		var outline := _make_poly(_circle_points(Vector2.ZERO, radius + 3.0, 14), Color("#111827"))
-		badge_root.add_child(outline)
-		var body := _make_poly(_circle_points(Vector2.ZERO, radius, 14), fill_col)
-		badge_root.add_child(body)
-		# Expressive Kunio eyes
-		badge_root.add_child(_make_poly(_circle_points(Vector2(-8.0, -5.0), 3.2, 8), COLOR_CREAM))
-		badge_root.add_child(_make_poly(_circle_points(Vector2(2.0, -5.0), 3.2, 8), COLOR_CREAM))
-		badge_root.add_child(_make_poly(_circle_points(Vector2(-9.0, -5.0), 1.6, 6), Color("#111827")))
-		badge_root.add_child(_make_poly(_circle_points(Vector2(1.0, -5.0), 1.6, 6), Color("#111827")))
-		# Short Thai animal tag on chest
-		var tag_lbl := Label.new()
-		var short_tag: String = _get_animal_short_tag(str(data.get("id", "")))
-		tag_lbl.text = short_tag
-		tag_lbl.position = Vector2(-28.0, 2.0)
-		tag_lbl.size = Vector2(56.0, 18.0)
-		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag_lbl.add_theme_font_size_override("font_size", 10)
-		tag_lbl.add_theme_color_override("font_color", COLOR_CREAM)
-		tag_lbl.add_theme_color_override("font_outline_color", Color("#111827"))
-		tag_lbl.add_theme_constant_override("outline_size", 3)
-		badge_root.add_child(tag_lbl)
-		visual_node = badge_root
-		root_n.add_child(badge_root)
+		var sprite_path: String = str(data.get("sprite_path", ""))
+		var tex: Texture2D = _load_enemy_texture(sprite_path)
+		if tex != null:
+			var spr := Sprite2D.new()
+			spr.texture = tex
+			spr.centered = true
+			var s: float = 0.92 if is_boss else (0.76 if bool(data.get("is_miniboss", false)) else 0.62)
+			spr.scale = Vector2(s, s)
+			visual_node = spr
+			root_n.add_child(spr)
+		else:
+			# Crisp retro Kunio-style fallback badge sprite for street animals without custom webp
+			var badge_root := Node2D.new()
+			var radius: float = 34.0 if bool(data.get("is_miniboss", false)) else (30.0 if str(data.get("id", "")) == "canal_monitor" else 22.0)
+			var fill_col: Color = Color(str(data.get("tint", "#64748b")))
+			var outline := _make_poly(_circle_points(Vector2.ZERO, radius + 3.0, 14), Color("#111827"))
+			badge_root.add_child(outline)
+			var body := _make_poly(_circle_points(Vector2.ZERO, radius, 14), fill_col)
+			badge_root.add_child(body)
+			badge_root.add_child(_make_poly(_circle_points(Vector2(-8.0, -5.0), 3.2, 8), COLOR_CREAM))
+			badge_root.add_child(_make_poly(_circle_points(Vector2(2.0, -5.0), 3.2, 8), COLOR_CREAM))
+			badge_root.add_child(_make_poly(_circle_points(Vector2(-9.0, -5.0), 1.6, 6), Color("#111827")))
+			badge_root.add_child(_make_poly(_circle_points(Vector2(1.0, -5.0), 1.6, 6), Color("#111827")))
+			var tag_lbl := Label.new()
+			tag_lbl.text = _get_animal_short_tag(str(data.get("id", "")))
+			tag_lbl.position = Vector2(-28.0, 2.0)
+			tag_lbl.size = Vector2(56.0, 18.0)
+			tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tag_lbl.add_theme_font_size_override("font_size", 10)
+			tag_lbl.add_theme_color_override("font_color", COLOR_CREAM)
+			tag_lbl.add_theme_color_override("font_outline_color", Color("#111827"))
+			tag_lbl.add_theme_constant_override("outline_size", 3)
+			badge_root.add_child(tag_lbl)
+			visual_node = badge_root
+			root_n.add_child(badge_root)
 
 	# Overhead name + HP bar directly above enemy head
-	var top_y: float = -78.0 if is_boss else (-64.0 if is_rival else -52.0)
+	var top_y: float = -82.0 if is_boss else (-80.0 if is_rival else -56.0)
 	var name_lbl := Label.new()
-	name_lbl.position = Vector2(-62.0, top_y - 16.0)
-	name_lbl.size = Vector2(124.0, 16.0)
+	name_lbl.position = Vector2(-68.0, top_y - 16.0)
+	name_lbl.size = Vector2(136.0, 16.0)
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_lbl.add_theme_font_size_override("font_size", 10 if (is_boss or is_rival) else 9)
@@ -1406,7 +1506,7 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 	name_lbl.add_theme_constant_override("outline_size", 3)
 	root_n.add_child(name_lbl)
 
-	var bar_w: float = 96.0 if is_boss else (82.0 if is_rival else 58.0)
+	var bar_w: float = 96.0 if is_boss else (84.0 if is_rival else 60.0)
 	var hp_bar := ProgressBar.new()
 	hp_bar.position = Vector2(-bar_w * 0.5, top_y)
 	hp_bar.size = Vector2(bar_w, 8.0 if is_boss else 6.0)
@@ -1449,9 +1549,9 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	var stage_num: int = SaveManager.get_current_stage()
 	var stage_scale: float = 1.0 + float(stage_num - 1) * 0.45
 	var slot_idx: int = _active_enemies.size()
-	var stop_x: float = 340.0 if (is_boss or is_rival) else (SWARM_STOP_BASE_X + float(slot_idx) * SWARM_SLOT_SPACING_X)
-	stop_x = minf(stop_x, 456.0)
-	var lane_y: float = FRONT_LANE_Y - (10.0 if is_boss else 0.0) + float((slot_idx % 2) * 8 - 4)
+	var stop_x: float = RIVAL_BOSS_STOP_X if (is_boss or is_rival) else (SWARM_STOP_BASE_X + float(slot_idx) * SWARM_SLOT_SPACING_X)
+	stop_x = minf(stop_x, 420.0)
+	var lane_y: float = FRONT_LANE_Y - (6.0 if is_boss else 0.0) + float((slot_idx % 2) * 8 - 4)
 
 	var max_hp: float = 100.0
 	var atk_dmg: float = 14.0
@@ -1504,7 +1604,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		"x": SWARM_SPAWN_X,
 		"stop_x": stop_x,
 		"y": lane_y,
-		"speed": 210.0 if bool(enemy_data.get("fast", false)) else (130.0 if is_boss else 160.0),
+		"speed": 260.0 if bool(enemy_data.get("fast", false)) else (175.0 if is_boss else 220.0),
 		"atk_dmg": maxf(atk_dmg, 2.0),
 		"atk_interval": atk_interval,
 		"atk_accum": randf_range(0.0, 0.4),
@@ -1550,9 +1650,9 @@ func _recompute_enemy_stop_positions() -> void:
 		if bool(ent.get("dying", false)):
 			continue
 		if bool(ent.get("is_boss", false)) or bool(ent.get("is_rival", false)):
-			ent["stop_x"] = 340.0
+			ent["stop_x"] = RIVAL_BOSS_STOP_X
 		else:
-			ent["stop_x"] = minf(SWARM_STOP_BASE_X + float(slot) * SWARM_SLOT_SPACING_X, 456.0)
+			ent["stop_x"] = minf(SWARM_STOP_BASE_X + float(slot) * SWARM_SLOT_SPACING_X, 420.0)
 			slot += 1
 
 
@@ -1562,7 +1662,7 @@ func _play_player_lunge() -> void:
 	if _player_lunge_tween != null and _player_lunge_tween.is_valid():
 		_player_lunge_tween.kill()
 	_player_lunge_tween = create_tween()
-	_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x + 28.0, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x + 32.0, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -1575,8 +1675,8 @@ func _play_enemy_entity_hit_feedback(ent: Dictionary, is_heavy: bool = false) ->
 	var visual: Node2D = ent.get("visual", null) as Node2D
 	if visual == null or not is_instance_valid(visual):
 		return
-	var kb: float = 20.0 if is_heavy else 10.0
-	ent["x"] = minf(float(ent.get("x", 240.0)) + kb, 490.0)
+	var kb: float = 22.0 if is_heavy else 12.0
+	ent["x"] = minf(float(ent.get("x", SWARM_STOP_BASE_X)) + kb, 470.0)
 	visual.modulate = Color(2.4, 0.8, 0.8, 1.0) if is_heavy else Color(2.0, 2.0, 2.0, 1.0)
 	var tw: Tween = create_tween()
 	tw.tween_property(visual, "modulate", Color.WHITE, 0.14)
@@ -1584,7 +1684,7 @@ func _play_enemy_entity_hit_feedback(ent: Dictionary, is_heavy: bool = false) ->
 
 func _spawn_death_flyoff_and_orbs(ent: Dictionary) -> void:
 	var node: Node2D = ent.get("node", null) as Node2D
-	var death_pos: Vector2 = node.position if (node != null and is_instance_valid(node)) else Vector2(280.0, FRONT_LANE_Y)
+	var death_pos: Vector2 = node.position if (node != null and is_instance_valid(node)) else Vector2(240.0, FRONT_LANE_Y)
 	if node != null and is_instance_valid(node):
 		var tw: Tween = create_tween()
 		tw.tween_property(node, "position", death_pos + Vector2(220.0, -56.0), 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -1650,7 +1750,6 @@ func _spawn_wave(wave_num: int) -> void:
 	elif _current_wave == 9:
 		_wave_quota = 1
 		_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
-		_wave9_rival_data["sprite_path"] = "res://assets/enemies/poser_biker.webp"
 		_spawn_swarm_enemy_entity(_wave9_rival_data, false, true)
 		_wave_spawned_count = 1
 		_combat_header_lbl.text = "Stage %d-9 — คู่ปรับขวางซอย!" % stage_num
@@ -1795,8 +1894,10 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 	if bool(passives.get("double_sandal_max_spd", false)):
 		atk_interval = 0.25
 
+	var front_e: Dictionary = _get_front_enemy()
+	var front_in_melee: bool = not front_e.is_empty() and float(front_e.get("x", SWARM_SPAWN_X)) <= float(front_e.get("stop_x", SWARM_STOP_BASE_X)) + 36.0
 	_attack_accum += delta
-	if _attack_accum >= atk_interval and not _get_front_enemy().is_empty():
+	if _attack_accum >= atk_interval and front_in_melee:
 		_attack_accum = 0.0
 		_perform_idle_attack()
 		if _combat_moves_bar != null and _combat_moves_bar.has_method("tick_auto_cast"):
@@ -2173,20 +2274,24 @@ func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is
 		hp_bar.value = new_hp
 
 	if show_dmg_num and dmg >= 1.0:
-		var ex_pos: float = float(ent.get("x", 260.0))
+		var ftue_glow: bool = _ftue_glow_hits_remaining > 0
+		if ftue_glow:
+			_ftue_glow_hits_remaining -= 1
+		var ex_pos: float = float(ent.get("x", 228.0))
 		var ey_pos: float = float(ent.get("y", FRONT_LANE_Y))
-		var tx: float = ex_pos + randf_range(-12.0, 12.0) - 18.0
+		var tx: float = ex_pos + randf_range(-10.0, 10.0) - 18.0
 		var ty: float = ey_pos - 76.0
-		var col: Color = Color("#fde047") if is_crit_or_heavy else Color("#ffffff")
-		var fsz: int = 22 if is_crit_or_heavy else 14
+		var is_big: bool = is_crit_or_heavy or ftue_glow
+		var col: Color = Color("#fde047") if is_big else Color("#ffffff")
+		var fsz: int = 24 if ftue_glow else (22 if is_crit_or_heavy else 15)
 		var vfx: Node = get_node_or_null("/root/VfxManager")
 		if vfx != null and vfx.has_method("spawn_punchy_damage_text"):
-			vfx.call("spawn_punchy_damage_text", floating_text_layer, "%.0f" % dmg, Vector2(tx, ty), col, fsz, is_crit_or_heavy, 0.92)
+			vfx.call("spawn_punchy_damage_text", floating_text_layer, "%.0f" % dmg, Vector2(tx, ty), col, fsz, is_big, 1.05 if ftue_glow else 0.92)
 		else:
-			_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 0.9)
+			_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 1.05 if ftue_glow else 0.9)
 		if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
-			vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_crit_or_heavy)
-		_play_enemy_entity_hit_feedback(ent, is_crit_or_heavy)
+			vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_big)
+		_play_enemy_entity_hit_feedback(ent, is_big)
 
 	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
 		_combat_log_lbl.text = label_text
@@ -2351,7 +2456,6 @@ func _on_reroll_rival_pressed() -> void:
 	_wave9_reroll_cd = float(cfg.get("reroll_cd_sec", 30.0))
 	_clear_active_enemies()
 	_wave9_rival_data = SaveManager.pick_wave9_rival_snapshot(-1, _wave9_is_boss_retry)
-	_wave9_rival_data["sprite_path"] = "res://assets/enemies/poser_biker.webp"
 	_spawn_swarm_enemy_entity(_wave9_rival_data, false, true)
 	_refresh_combat_ui()
 
@@ -2866,6 +2970,245 @@ func _apply_passing_cart_effects(res: Dictionary) -> void:
 	if ff > 0.0:
 		_fire_fist_sec += ff
 	_spawn_floating_text(str(res.get("summary", "รับของหลุด!")), Vector2(140.0, 118.0), Color("#fde047"), 15, 1.5)
+
+
+
+# ==============================================================================
+# FIRST-STEAL GUARANTEED GRADE-B WEAPON & INTERACTIVE EQUIP TUTORIAL (FTUE)
+# ==============================================================================
+
+var _ftue_pointer_panel: PanelContainer = null
+var _ftue_pointer_lbl: Label = null
+var _ftue_equip_overlay: ColorRect = null
+var _ftue_equip_modal: PanelContainer = null
+var _ftue_weapon_icon_rect: TextureRect = null
+var _ftue_weapon_name_lbl: Label = null
+var _ftue_compare_lbl: Label = null
+var _ftue_equip_btn: Button = null
+var _ftue_toast_panel: PanelContainer = null
+var _ftue_toast_lbl: Label = null
+var _ftue_pending_weapon: Dictionary = {}
+var _ftue_glow_hits_remaining: int = 0
+
+
+func _setup_ftue_first_steal_ui() -> void:
+	var overlay: Control = get_node_or_null("%StageOverlay") as Control
+	if overlay != null:
+		# 1. Friendly FTUE pointer highlighting [ล้วง/ขโมย!]
+		_ftue_pointer_panel = PanelContainer.new()
+		_ftue_pointer_panel.name = "FtueStealPointer"
+		_ftue_pointer_panel.visible = false
+		_ftue_pointer_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ftue_pointer_panel.add_theme_stylebox_override("panel", _make_box(Color(0.55, 0.12, 0.14, 0.94), Color("#fde047"), 10, 2))
+		overlay.add_child(_ftue_pointer_panel)
+
+		_ftue_pointer_lbl = Label.new()
+		_ftue_pointer_lbl.text = "▲ ลองล้วงกระเป๋าขาโจ๋ในซอยดูสิ!\nครั้งแรกการันตีของเกรด B สุดเท่!"
+		_ftue_pointer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_ftue_pointer_lbl.add_theme_font_size_override("font_size", 13)
+		_ftue_pointer_lbl.add_theme_color_override("font_color", Color("#fef08a"))
+		_ftue_pointer_panel.add_child(_ftue_pointer_lbl)
+
+		# 4. Congratulatory toast after equipping FTUE weapon
+		_ftue_toast_panel = PanelContainer.new()
+		_ftue_toast_panel.name = "FtueCongratsToast"
+		_ftue_toast_panel.visible = false
+		_ftue_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ftue_toast_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.32, 0.18, 0.94), Color("#fde047"), 10, 2))
+		_ftue_toast_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		_ftue_toast_panel.offset_left = -230.0
+		_ftue_toast_panel.offset_top = 34.0
+		_ftue_toast_panel.offset_right = 230.0
+		_ftue_toast_panel.offset_bottom = 94.0
+		overlay.add_child(_ftue_toast_panel)
+
+		_ftue_toast_lbl = Label.new()
+		_ftue_toast_lbl.text = "แรงขึ้นทันตา! ต่อไปลองล่าของเกรด S และพระเครื่องกรอบทองกันเลย!"
+		_ftue_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_ftue_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_ftue_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_ftue_toast_lbl.add_theme_font_size_override("font_size", 13)
+		_ftue_toast_lbl.add_theme_color_override("font_color", Color("#fef9c3"))
+		_ftue_toast_panel.add_child(_ftue_toast_lbl)
+
+	# 3. Interactive Before/After Equip Tutorial Modal
+	_ftue_equip_overlay = ColorRect.new()
+	_ftue_equip_overlay.name = "FtueEquipOverlay"
+	_ftue_equip_overlay.visible = false
+	_ftue_equip_overlay.z_index = 80
+	_ftue_equip_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ftue_equip_overlay.color = Color(0.05, 0.04, 0.03, 0.84)
+	add_child(_ftue_equip_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_ftue_equip_overlay.add_child(center)
+
+	_ftue_equip_modal = PanelContainer.new()
+	_ftue_equip_modal.custom_minimum_size = Vector2(468, 0)
+	_ftue_equip_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, Color("#22c55e"), 14, 3))
+	center.add_child(_ftue_equip_modal)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 18)
+	margin.add_theme_constant_override("margin_top", 18)
+	margin.add_theme_constant_override("margin_right", 18)
+	margin.add_theme_constant_override("margin_bottom", 18)
+	_ftue_equip_modal.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	margin.add_child(vbox)
+
+	var hdr := Label.new()
+	hdr.text = "ล้วงครั้งแรกสำเร็จ! ได้ของเด็ดเกรด B!"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 20)
+	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vbox.add_child(hdr)
+
+	var icon_center := CenterContainer.new()
+	vbox.add_child(icon_center)
+	var icon_frame := PanelContainer.new()
+	icon_frame.custom_minimum_size = Vector2(96, 96)
+	icon_frame.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, Color("#22c55e"), 12, 3))
+	icon_center.add_child(icon_frame)
+
+	_ftue_weapon_icon_rect = TextureRect.new()
+	_ftue_weapon_icon_rect.custom_minimum_size = Vector2(80, 80)
+	_ftue_weapon_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_ftue_weapon_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_frame.add_child(_ftue_weapon_icon_rect)
+
+	_ftue_weapon_name_lbl = Label.new()
+	_ftue_weapon_name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ftue_weapon_name_lbl.add_theme_font_size_override("font_size", 17)
+	_ftue_weapon_name_lbl.add_theme_color_override("font_color", Color("#15803d"))
+	vbox.add_child(_ftue_weapon_name_lbl)
+
+	var compare_card := PanelContainer.new()
+	compare_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD_BRIGHT, 10, 2))
+	vbox.add_child(compare_card)
+
+	_ftue_compare_lbl = Label.new()
+	_ftue_compare_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ftue_compare_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ftue_compare_lbl.add_theme_font_size_override("font_size", 15)
+	_ftue_compare_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	compare_card.add_child(_ftue_compare_lbl)
+
+	_ftue_equip_btn = Button.new()
+	_ftue_equip_btn.custom_minimum_size = Vector2(0, 56)
+	_ftue_equip_btn.add_theme_font_size_override("font_size", 17)
+	_ftue_equip_btn.text = "สวมใส่ทันที แล้วลองหวดเลย!"
+	_style_button(_ftue_equip_btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	_ftue_equip_btn.pressed.connect(_on_ftue_equip_now_pressed)
+	vbox.add_child(_ftue_equip_btn)
+
+
+func _update_ftue_steal_pointer(btn_pos: Vector2, btn_w: float) -> void:
+	if _ftue_pointer_panel == null:
+		return
+	if SaveManager.is_tutorial_first_steal_done():
+		_ftue_pointer_panel.visible = false
+		return
+	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
+	var pw: float = 290.0
+	var px: float = clampf(btn_pos.x + (btn_w - pw) * 0.5, 8.0, stage_w - pw - 8.0)
+	_ftue_pointer_panel.position = Vector2(px, btn_pos.y + 52.0)
+	_ftue_pointer_panel.size = Vector2(pw, 52.0)
+	_ftue_pointer_panel.visible = true
+
+
+func _hide_ftue_steal_pointer() -> void:
+	if _ftue_pointer_panel != null:
+		_ftue_pointer_panel.visible = false
+
+
+func _play_ftue_reveal_and_open_equip_modal(dropped_weapon: Dictionary) -> void:
+	_ftue_pending_weapon = dropped_weapon.duplicate(true)
+	_play_golden_flash()
+	_play_sfx("gacha_ssr")
+	_trigger_screen_shake(5.5, 0.18)
+
+	var icon_path: String = str(dropped_weapon.get("icon_path", "res://assets/items/weapon/wp_barbed_bat.webp"))
+	if _ftue_weapon_icon_rect != null and ResourceLoader.exists(icon_path):
+		_ftue_weapon_icon_rect.texture = load(icon_path) as Texture2D
+
+	var w_name: String = str(dropped_weapon.get("name_th", dropped_weapon.get("name", "ไม้เบสบอลพันเทป 2499")))
+	var w_rar: String = str(dropped_weapon.get("rarity", "B")).to_upper()
+	if _ftue_weapon_name_lbl != null:
+		_ftue_weapon_name_lbl.text = "อาวุธใหม่: %s [เกรด %s]" % [w_name, w_rar]
+
+	var pwr_before: int = maxi(int(SaveManager.computed_stats.get("PWR", 10)), 1)
+	var w_stats: Dictionary = dropped_weapon.get("stats", dropped_weapon.get("mod", {})) as Dictionary
+	var pwr_gain: int = maxi(int(w_stats.get("PWR", 8)), 1)
+	var pwr_after: int = pwr_before + pwr_gain
+	var dmg_before: int = maxi(int(SaveManager.computed_stats.get("base_dmg", 12 + pwr_before * 3)), 1)
+	var dmg_after: int = 12 + pwr_after * 3
+	var pct_jump: int = maxi(int(round((float(dmg_after - dmg_before) / float(dmg_before)) * 100.0)), 1)
+
+	if _ftue_compare_lbl != null:
+		_ftue_compare_lbl.text = "พลังโจมตี (PWR): %d → %d  (+%d)\nดาเมจต่อหมัด: %d → %d  (+%d%%!)" % [
+			pwr_before, pwr_after, pwr_gain, dmg_before, dmg_after, pct_jump,
+		]
+
+	if _ftue_equip_overlay != null:
+		_ftue_equip_overlay.visible = true
+		if _ftue_equip_modal != null:
+			_ftue_equip_modal.scale = Vector2(0.86, 0.86)
+			_ftue_equip_modal.pivot_offset = Vector2(234.0, 180.0)
+			var tw: Tween = create_tween()
+			tw.tween_property(_ftue_equip_modal, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _on_ftue_equip_now_pressed() -> void:
+	var uid: String = str(_ftue_pending_weapon.get("uid", ""))
+	if not uid.is_empty():
+		var eq_cats: Array[String] = SaveManager.get_equipped_categories()
+		var rep_cat: String = ""
+		if not eq_cats.has("weapon") and eq_cats.size() >= ConfigManager.get_max_equipped_slots():
+			rep_cat = eq_cats[eq_cats.size() - 1]
+		NetworkService.equip_item(uid, rep_cat)
+	SaveManager.mark_tutorial_first_steal_done()
+	_ftue_pending_weapon = {}
+	_ftue_glow_hits_remaining = 5
+
+	if _ftue_equip_overlay != null:
+		_ftue_equip_overlay.visible = false
+	_hide_ftue_steal_pointer()
+
+	if player_avatar != null:
+		if player_avatar.has_method("apply_from_state"):
+			player_avatar.call("apply_from_state", SaveManager.state)
+		if player_avatar.has_method("play_raise_weapon"):
+			player_avatar.call("play_raise_weapon")
+
+	_play_sfx("coin")
+	_play_golden_flash()
+	_show_ftue_congrats_toast()
+
+
+func _show_ftue_congrats_toast() -> void:
+	if _ftue_toast_panel == null:
+		return
+	_ftue_toast_panel.visible = true
+	_ftue_toast_panel.modulate = Color.WHITE
+	var tw: Tween = create_tween()
+	tw.tween_interval(3.8)
+	tw.tween_property(_ftue_toast_panel, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(func() -> void:
+		if _ftue_toast_panel != null:
+			_ftue_toast_panel.visible = false
+	)
+
+
+func is_ftue_equip_modal_visible() -> bool:
+	return _ftue_equip_overlay != null and _ftue_equip_overlay.visible
+
+
+func trigger_ftue_equip_now_for_test() -> void:
+	_on_ftue_equip_now_pressed()
 
 
 
