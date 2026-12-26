@@ -98,6 +98,7 @@ func _ready() -> void:
 	_setup_forge_slot_options()
 	_build_stat_grid()
 	_connect_signals()
+	_setup_patch_f_gang_crew_drawer()
 	_setup_patch_b_cash_sinks_and_codex()
 	_setup_swap_picker_modal()
 	refresh_all()
@@ -323,6 +324,7 @@ func _refresh_avatar_and_stats() -> void:
 		var slv: int = int(m.get("level", 1))
 		var sexp: int = int(m.get("exp", 0))
 		var sreq: int = maxi(int(m.get("exp_to_next", 60)), 1)
+		var smult: int = SaveManager.get_stat_milestone_multiplier(stat_key)
 		var total_int: int = int(stats.get(stat_key, slv))
 		if _stat_value_labels.has(stat_key):
 			var lbl: Label = _stat_value_labels[stat_key]
@@ -332,7 +334,9 @@ func _refresh_avatar_and_stats() -> void:
 			var title_lbl: Label = pair.get("title", null) as Label
 			var eff_lbl: Label = pair.get("effect", null) as Label
 			if title_lbl != null:
-				title_lbl.text = "Lv.%d (%d/%d)" % [slv, sexp, sreq]
+				var m_tag: String = " [x%d!]" % smult if smult > 1 else ""
+				title_lbl.text = "Lv.%d (%d/%d)%s" % [slv, sexp, sreq, m_tag]
+				title_lbl.add_theme_color_override("font_color", COLOR_GOLD if smult > 1 else COLOR_MUTED)
 			if eff_lbl != null:
 				eff_lbl.text = SaveManager.get_stat_effect_summary(stat_key)
 		if _stat_exp_bars.has(stat_key):
@@ -843,6 +847,25 @@ func _on_roll_parts_pressed() -> void:
 			kunio_avatar.call("play_raise_weapon")
 		elif kunio_avatar != null and kunio_avatar.has_method("play_shock"):
 			kunio_avatar.call("play_shock")
+
+		var rolled: Dictionary = res.get("rolled", {}) as Dictionary
+		var best_r: String = "C"
+		var rank_map: Dictionary = {"C": 0, "B": 1, "A": 2, "S": 3, "LEGEND": 4, "MYTHIC": 5}
+		var parts_summary: PackedStringArray = PackedStringArray()
+		for sid in rolled.keys():
+			var pd: Dictionary = rolled[sid] as Dictionary
+			var pr: String = str(pd.get("rarity", "C")).to_upper()
+			if int(rank_map.get(pr, 0)) > int(rank_map.get(best_r, 0)):
+				best_r = pr
+			parts_summary.append("[%s] %s +%.0f%%" % [pr, str(sid), float(pd.get("bonus_pct", 0.0))])
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("open_reveal_cutscene") and not rolled.is_empty():
+			vfx.call("open_reveal_cutscene", {
+				"source": "body_reroll",
+				"rarity": best_r,
+				"title": "สุ่มตรวจร่างกาย 2499!%s" % (" (Pity %s!)" % pity_hit if not pity_hit.is_empty() else ""),
+				"detail": " | ".join(parts_summary),
+			})
 		refresh_all()
 
 
@@ -1230,10 +1253,23 @@ func _on_forge_shard_pressed(target_rarity: String) -> void:
 	var res: Dictionary = NetworkService.craft_shard_item(target_rarity, slot_id)
 	if bool(res.get("ok", false)):
 		var crafted: Dictionary = res.get("item", {})
-		shards_feedback_label.text = "หลอมสำเร็จ! ได้รับ [%s] %s"% [str(crafted.get("rarity", target_rarity)), str(crafted.get("name", ""))]
+		var rar: String = str(crafted.get("rarity", target_rarity)).to_upper()
+		var cname: String = str(crafted.get("name_th", crafted.get("name", "")))
+		shards_feedback_label.text = "หลอมสำเร็จ! ได้รับ [%s] %s"% [rar, cname]
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
 		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
 			kunio_avatar.call("play_raise_weapon")
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("open_reveal_cutscene"):
+			var is_rare_am: bool = (str(crafted.get("category", "")) == "amulet" and rar in ["S", "LEGEND", "MYTHIC"])
+			vfx.call("open_reveal_cutscene", {
+				"source": "shard_craft",
+				"rarity": rar,
+				"title": "[%s] %s" % [rar, cname],
+				"detail": str(crafted.get("passive_desc_th", "หลอมจากเศษ Shard 2499 สำเร็จ!")),
+				"icon_path": str(crafted.get("icon_path", "")),
+				"amulet_chain_item": crafted.duplicate(true) if is_rare_am else {},
+			})
 		_refresh_equipment_and_inventory()
 	else:
 		shards_feedback_label.text = str(res.get("reason", "หลอมไม่สำเร็จ"))
@@ -1464,3 +1500,161 @@ func _refresh_patch_b_cash_sinks() -> void:
 		)
 		row.add_child(btn_up)
 
+
+# --- Patch F: 5-Member Gang Crew Drawer ("มินิแก๊งลูกน้อง 5 สาย") & Lv.10/25/50 x2 Milestones ---
+
+var _crew_drawer_card: PanelContainer = null
+var _crew_list_box: VBoxContainer = null
+var _crew_feedback_lbl: Label = null
+var _crew_drawer_expanded: bool = true
+var _btn_toggle_crew: Button = null
+
+
+func _setup_patch_f_gang_crew_drawer() -> void:
+	var parent_vbox: Node = avatar_card.get_parent()
+	if parent_vbox == null:
+		return
+
+	_crew_drawer_card = PanelContainer.new()
+	_crew_drawer_card.name = "GangCrewCard"
+	_crew_drawer_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_CRIMSON, 10, 2))
+	parent_vbox.add_child(_crew_drawer_card)
+	parent_vbox.move_child(_crew_drawer_card, avatar_card.get_index() + 1)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 10)
+	_crew_drawer_card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	margin.add_child(vbox)
+
+	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(hdr_row)
+
+	var hdr := Label.new()
+	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr.text = "มินิแก๊งลูกน้อง 5 สาย (Lv.10/25/50 = x2 ถาวร!)"
+	hdr.add_theme_font_size_override("font_size", 14)
+	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
+	hdr_row.add_child(hdr)
+
+	_btn_toggle_crew = Button.new()
+	_btn_toggle_crew.text = "ย่อ"
+	_btn_toggle_crew.custom_minimum_size = Vector2(54, 26)
+	_btn_toggle_crew.add_theme_font_size_override("font_size", 11)
+	_style_button(_btn_toggle_crew, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	_btn_toggle_crew.pressed.connect(func() -> void:
+		_crew_drawer_expanded = not _crew_drawer_expanded
+		_crew_list_box.visible = _crew_drawer_expanded
+		_btn_toggle_crew.text = "ย่อ" if _crew_drawer_expanded else "เปิด"
+	)
+	hdr_row.add_child(_btn_toggle_crew)
+
+	_crew_list_box = VBoxContainer.new()
+	_crew_list_box.add_theme_constant_override("separation", 5)
+	vbox.add_child(_crew_list_box)
+
+	_crew_feedback_lbl = Label.new()
+	_crew_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_crew_feedback_lbl.add_theme_font_size_override("font_size", 11)
+	_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
+	vbox.add_child(_crew_feedback_lbl)
+
+	EventBus.gang_crew_changed.connect(func(_c: Dictionary) -> void: _refresh_gang_crew_drawer())
+	EventBus.currency_changed.connect(func(_c: int, _g: int) -> void: _refresh_gang_crew_drawer())
+	_refresh_gang_crew_drawer()
+
+
+func _refresh_gang_crew_drawer() -> void:
+	if _crew_list_box == null:
+		return
+	for ch in _crew_list_box.get_children():
+		ch.queue_free()
+
+	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+	for info in SaveManager.get_all_crew_summary():
+		var cid: String = str(info.get("id", ""))
+		var cname: String = str(info.get("name", cid))
+		var lv: int = int(info.get("level", 0))
+		var mult: int = int(info.get("milestone_mult", 1))
+		var next_m: int = int(info.get("next_milestone", 10))
+		var cost: int = int(info.get("upgrade_cost", 300))
+		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
+
+		var row_card := PanelContainer.new()
+		row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, tint_col if lv > 0 else COLOR_MUTED, 6, 2 if mult > 1 else 1))
+		_crew_list_box.add_child(row_card)
+
+		var rm := MarginContainer.new()
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			rm.add_theme_constant_override(side, 6)
+		row_card.add_child(rm)
+
+		var hbox := HBoxContainer.new()
+		hbox.add_theme_constant_override("separation", 6)
+		rm.add_child(hbox)
+
+		var tag_box := PanelContainer.new()
+		tag_box.custom_minimum_size = Vector2(52, 38)
+		tag_box.add_theme_stylebox_override("panel", _make_box(tint_col if lv > 0 else COLOR_MUTED, COLOR_DARK, 6, 1))
+		var tag_lbl := Label.new()
+		tag_lbl.text = "%s\nLv.%d" % [str(info.get("short_tag", "แก๊ง")), lv]
+		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag_lbl.add_theme_font_size_override("font_size", 10)
+		tag_lbl.add_theme_color_override("font_color", COLOR_CREAM)
+		tag_box.add_child(tag_lbl)
+		hbox.add_child(tag_box)
+
+		var mult_tag: String = " [x%d!]" % mult if mult > 1 else ""
+		var next_tag: String = " (ขั้นทองถัดไป Lv.%d)" % next_m if next_m > 0 else " (MAX ขั้นทอง x8!)"
+		var info_lbl := Label.new()
+		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info_lbl.add_theme_font_size_override("font_size", 11)
+		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
+		info_lbl.text = "%s%s — %s\n%s" % [cname, mult_tag, _format_crew_effect_text(info), str(info.get("desc", "")) + next_tag]
+		hbox.add_child(info_lbl)
+
+		var btn_up := Button.new()
+		btn_up.custom_minimum_size = Vector2(86, 38)
+		btn_up.add_theme_font_size_override("font_size", 11)
+		btn_up.text = ("จ้าง\n%d$" % cost) if lv == 0 else ("+1 Lv\n%d$" % cost)
+		btn_up.disabled = cur_cash < cost
+		_style_button(btn_up, COLOR_CRIMSON if lv == 0 else COLOR_GOLD, COLOR_DARK, COLOR_CREAM)
+		btn_up.pressed.connect(func() -> void:
+			var res: Dictionary = NetworkService.upgrade_crew_member(cid)
+			if bool(res.get("ok", false)):
+				var m_hit: int = int(res.get("milestone_hit", 0))
+				if m_hit > 0:
+					_crew_feedback_lbl.text = "ปลดล็อกขั้นทอง! %s แตะ Lv.%d พลัง x%d!" % [cname, m_hit, int(res.get("milestone_mult", 2))]
+				else:
+					_crew_feedback_lbl.text = "อัป %s เป็น Lv.%d สำเร็จ! (-%d Cash)" % [cname, int(res.get("new_level", 1)), int(res.get("cost_paid", 0))]
+			else:
+				_crew_feedback_lbl.text = "Cash ไม่พออัป %s (ต้องใช้ %d$)" % [cname, int(res.get("cost", cost))]
+			_refresh_gang_crew_drawer()
+		)
+		hbox.add_child(btn_up)
+
+
+func _format_crew_effect_text(info: Dictionary) -> String:
+	if not bool(info.get("hired", false)):
+		return "ยังไม่จ้าง"
+	var role: String = str(info.get("role", ""))
+	var eff: float = float(info.get("effective_value", 0.0))
+	var sec: float = float(info.get("secondary_value", 0.0))
+	match role:
+		"heal_splash":
+			return "ฮีล +%.0f HP" % eff
+		"aoe_mortar":
+			return "AoE %.0f DMG" % eff
+		"armor_break":
+			return "เจาะเกราะ %.0f DMG (+%.0f%%)" % [eff, sec * 100.0]
+		"cash_collector":
+			return "Cash +%.0f%%" % (eff * 100.0)
+		"crit_shard_boost":
+			return "Crit +%.1f%% | Shard +%.1f%%" % [eff * 100.0, sec * 100.0]
+	return ""

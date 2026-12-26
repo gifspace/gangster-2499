@@ -25,6 +25,7 @@ NetworkService="*res://autoload/NetworkService.gd"
 TelegramBridge="*res://autoload/TelegramBridge.gd"
 ShareManager="*res://autoload/ShareManager.gd"
 AudioManager="*res://autoload/AudioManager.gd"
+VfxManager="*res://autoload/VfxManager.gd"
 MCPRuntime="*res://addons/godot_mcp/runtime/mcp_runtime.gd"
 
 [display]

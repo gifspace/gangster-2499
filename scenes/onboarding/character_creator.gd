@@ -579,5 +579,28 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 			_selected_base_hair_id,
 		]
 
+	# Patch F: Trigger Universal Reveal Theater for Gacha Birth roll
+	var best_rarity: String = "A"
+	var order_arr: Array = result.get("order", [])
+	var rank_map: Dictionary = {"C": 0, "B": 1, "A": 2, "S": 3, "LEGEND": 4, "MYTHIC": 5}
+	var detail_lines: PackedStringArray = PackedStringArray()
+	for entry_var in order_arr:
+		if entry_var is Dictionary:
+			var e_dict: Dictionary = entry_var as Dictionary
+			var sid: String = str(e_dict.get("slot_id", ""))
+			var p: Dictionary = e_dict.get("part", {}) as Dictionary
+			var pr: String = str(p.get("rarity", "C")).to_upper()
+			if int(rank_map.get(pr, 0)) > int(rank_map.get(best_rarity, 0)):
+				best_rarity = pr
+			detail_lines.append("[%s] %s (+%.0f%%)" % [pr, str(SLOT_LABELS.get(sid, sid)), float(p.get("bonus_pct", 0.0))])
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("open_reveal_cutscene"):
+		vfx.call("open_reveal_cutscene", {
+			"source": "gacha_birth",
+			"rarity": best_rarity,
+			"title": "ดวงเกิดนักเลง 2499!",
+			"detail": " | ".join(detail_lines),
+		})
+
 	return result
 

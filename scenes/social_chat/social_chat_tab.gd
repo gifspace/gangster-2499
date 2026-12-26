@@ -298,10 +298,13 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 	elif cat == "rare_drop" or cat == "tier_upgrade":
 		border = COLOR_CRIMSON
 		bg = Color("#fdf2f2")
+	elif cat == "wanted_poster":
+		border = COLOR_CRIMSON
+		bg = Color("#f5e6c8")
 
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _make_box(bg, border, 8, 2 if is_auto else 1))
+	card.add_theme_stylebox_override("panel", _make_box(bg, border, 8, 3 if cat == "wanted_poster" else (2 if is_auto else 1)))
 
 	var m := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
@@ -320,7 +323,7 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 	sender_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sender_lbl.add_theme_font_size_override("font_size", 12)
 	sender_lbl.add_theme_color_override("font_color", COLOR_CRIMSON if is_auto else COLOR_DARK)
-	var badge: String = "[AUTO-LOG • %s]"% cat.to_upper() if is_auto else ""
+	var badge: String = "[ใบประกาศจับ 2499!]" if cat == "wanted_poster" else ("[AUTO-LOG • %s]" % cat.to_upper() if is_auto else "")
 	sender_lbl.text = "%s %s" % [badge, str(msg.get("sender", "นักเลงซอย 1"))]
 	top_row.add_child(sender_lbl)
 
@@ -333,6 +336,41 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 		_style_button(prof_btn, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
 		prof_btn.pressed.connect(_open_profile_modal.bind(target_data))
 		top_row.add_child(prof_btn)
+
+	if cat == "wanted_poster" and not target_data.is_empty():
+		var poster_box := PanelContainer.new()
+		poster_box.add_theme_stylebox_override("panel", _make_box(Color("#ede0c4"), COLOR_DARK, 6, 2))
+		vbox.add_child(poster_box)
+		var pm := MarginContainer.new()
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			pm.add_theme_constant_override(side, 6)
+		poster_box.add_child(pm)
+		var p_row := HBoxContainer.new()
+		p_row.add_theme_constant_override("separation", 8)
+		pm.add_child(p_row)
+		var av_badge := PanelContainer.new()
+		av_badge.custom_minimum_size = Vector2(46, 46)
+		av_badge.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD, 6, 2))
+		var av_lbl := Label.new()
+		av_lbl.text = "WANTED\nT%d" % int(target_data.get("tier", 1))
+		av_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		av_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		av_lbl.add_theme_font_size_override("font_size", 10)
+		av_lbl.add_theme_color_override("font_color", Color("#fde047"))
+		av_badge.add_child(av_lbl)
+		p_row.add_child(av_badge)
+		var p_info := Label.new()
+		p_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		p_info.add_theme_font_size_override("font_size", 12)
+		p_info.add_theme_color_override("font_color", COLOR_CRIMSON)
+		p_info.text = "ประกาศจับ: %s (%s)\nรางวัลนำจับ: +%d Cash + %d S Shard" % [
+			str(target_data.get("player_name", "มือดีซอย 1")),
+			str(target_data.get("soi_id", "ซอย 1")),
+			int(target_data.get("bounty_cash", 600)),
+			int(target_data.get("bounty_shards", 2)),
+		]
+		p_row.add_child(p_info)
 
 	var body_lbl := Label.new()
 	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -359,6 +397,8 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 			btn_bg = COLOR_WARN
 		elif action_type == "rally":
 			btn_bg = COLOR_DARK
+		elif action_type == "hunt_wanted":
+			btn_bg = Color("#991b1b")
 		_style_button(act_btn, btn_bg, COLOR_GOLD, COLOR_CREAM)
 		act_btn.pressed.connect(_on_chat_action_pressed.bind(action_type, target_data))
 		action_row.add_child(act_btn)
@@ -395,6 +435,9 @@ func _on_chat_action_pressed(action_type: String, target_data: Dictionary) -> vo
 			var tname: String = str(target_data.get("player_name", target_data.get("soi_id", "ซอยคู่แข่ง")))
 			var res: Dictionary = SaveManager.execute_gang_rally(tname)
 			_show_toast("ช่วยกันรุม %s สำเร็จ! รับ +%d Cash"% [tname, int(res.get("bonus_cash", 0))])
+		"hunt_wanted":
+			EventBus.open_tab_requested.emit("soi_patrol")
+			_show_toast("กำลังออกล่าเป้าหมายค่าหัวในซอย (เวฟ 9 / บอสซอย)!")
 
 
 func _on_send_chat_pressed() -> void:

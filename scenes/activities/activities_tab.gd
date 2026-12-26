@@ -59,6 +59,7 @@ func _ready() -> void:
 	_apply_theme()
 	_connect_signals()
 	_setup_patch_b_daily_quests()
+	_setup_patch_f_bonus_modal()
 	refresh_all()
 
 
@@ -67,6 +68,7 @@ func _process(delta: float) -> void:
 	if _tick_acc >= 0.25:
 		_tick_acc = 0.0
 		_refresh_envelope_card()
+	_tick_bonus_minigame(delta)
 
 
 func _apply_theme() -> void:
@@ -124,8 +126,8 @@ func set_active_wave(wave: int) -> void:
 	_rebuild_activity_cards()
 
 
-func execute_activity(activity_id: String) -> Dictionary:
-	var result: Dictionary = SaveManager.execute_activity(activity_id)
+func execute_activity(activity_id: String, bonus_won: bool = false) -> Dictionary:
+	var result: Dictionary = NetworkService.claim_activity_with_bonus(activity_id, bonus_won)
 	if not bool(result.get("ok", false)):
 		var reason: String = str(result.get("reason", ""))
 		if reason == "on_cooldown":
@@ -136,6 +138,11 @@ func execute_activity(activity_id: String) -> Dictionary:
 		return result
 
 	var summary: String = str(result.get("summary", ""))
+	if bonus_won:
+		summary = "[โบนัส +30%% สำเร็จ!] %s" % summary
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("play_screen_flash"):
+			vfx.call("play_screen_flash", Color("#fde047"), 0.45, 0.30)
 	_show_result_banner(summary, bool(result.get("success", true)))
 
 	if _card_by_id.has(activity_id):
@@ -145,6 +152,13 @@ func execute_activity(activity_id: String) -> Dictionary:
 
 	_refresh_occupation_card()
 	return result
+
+
+func _on_activity_card_requested(activity_id: String) -> void:
+	if activity_id in BONUS_ACTIVITY_IDS and SaveManager.is_activity_ready(activity_id):
+		open_activity_bonus_choice(activity_id)
+		return
+	execute_activity(activity_id, false)
 
 
 func _rebuild_activity_cards() -> void:
@@ -169,7 +183,7 @@ func _rebuild_activity_cards() -> void:
 		if card.has_method("setup"):
 			card.call("setup", act_dict)
 		if card.has_signal("execute_requested"):
-			card.connect("execute_requested", Callable(self, "execute_activity"))
+			card.connect("execute_requested", Callable(self, "_on_activity_card_requested"))
 		if not act_id.is_empty():
 			_card_by_id[act_id] = card
 
@@ -373,4 +387,229 @@ func _setup_patch_b_daily_quests() -> void:
 	)
 	parent_vbox.add_child(btn_dq)
 	parent_vbox.move_child(btn_dq, 0)
+
+
+# --- Patch F: Optional 3s Activity Bonus (รับปกติ vs ลุ้นโบนัส +30% 3 วิ) ---
+
+const BONUS_ACTIVITY_IDS: Array[String] = ["hilo_market", "flirt_soi", "rob_shop"]
+const FLIRT_LINES_2499: Array[Dictionary] = [
+	{"good": "น้องจ๋า โอเลี้ยงไม่ใส่นมยังหวานน้อยกว่าตาพี่นะ", "bad": "ขอยืมตังค์ค่ารถเมล์หน่อยได้มั้ยจ๊ะ"},
+	{"good": "คืนนี้ซอยเปลี่ยว ให้พี่ขี่เวสป้าไปส่งถึงหน้าบ้านนะ", "bad": "หน้าตาน้องคุ้นๆ เหมือนเจ๊เก็บค่าเช่าแผงเลย"},
+	{"good": "งานวัดคืนนี้ชิงช้าสวรรค์ยังหมุนไม่เท่าใจพี่เลยนะ", "bad": "พี่มาทวงหนี้พ่อแกนะน้อง"},
+]
+
+var _bonus_overlay: ColorRect = null
+var _bonus_title_lbl: Label = null
+var _bonus_desc_lbl: Label = null
+var _bonus_timer_lbl: Label = null
+var _bonus_choice_box: VBoxContainer = null
+var _bonus_dial_panel: Panel = null
+var _bonus_dial_green: ColorRect = null
+var _bonus_dial_needle: ColorRect = null
+var _bonus_activity_id: String = ""
+var _bonus_minigame_active: bool = false
+var _bonus_time_left: float = 3.0
+var _bonus_dial_pos: float = 0.0
+var _bonus_dial_dir: float = 1.0
+
+
+func _setup_patch_f_bonus_modal() -> void:
+	_bonus_overlay = ColorRect.new()
+	_bonus_overlay.name = "ActivityBonusOverlay"
+	_bonus_overlay.visible = false
+	_bonus_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bonus_overlay.color = Color(0.06, 0.04, 0.03, 0.80)
+	add_child(_bonus_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_bonus_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(410, 0)
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	center.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 16)
+	card.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	_bonus_title_lbl = Label.new()
+	_bonus_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bonus_title_lbl.add_theme_font_size_override("font_size", 18)
+	_bonus_title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vb.add_child(_bonus_title_lbl)
+
+	_bonus_desc_lbl = Label.new()
+	_bonus_desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bonus_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bonus_desc_lbl.add_theme_font_size_override("font_size", 13)
+	_bonus_desc_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	vb.add_child(_bonus_desc_lbl)
+
+	_bonus_timer_lbl = Label.new()
+	_bonus_timer_lbl.visible = false
+	_bonus_timer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_bonus_timer_lbl.add_theme_font_size_override("font_size", 16)
+	_bonus_timer_lbl.add_theme_color_override("font_color", COLOR_WARN)
+	vb.add_child(_bonus_timer_lbl)
+
+	_bonus_dial_panel = Panel.new()
+	_bonus_dial_panel.visible = false
+	_bonus_dial_panel.clip_contents = true
+	_bonus_dial_panel.custom_minimum_size = Vector2(340, 32)
+	_bonus_dial_panel.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 6, 2))
+	vb.add_child(_bonus_dial_panel)
+
+	_bonus_dial_green = ColorRect.new()
+	_bonus_dial_green.color = Color("#16a34a")
+	_bonus_dial_green.position = Vector2(119.0, 2.0)
+	_bonus_dial_green.size = Vector2(102.0, 28.0)
+	_bonus_dial_panel.add_child(_bonus_dial_green)
+
+	_bonus_dial_needle = ColorRect.new()
+	_bonus_dial_needle.color = Color("#fde047")
+	_bonus_dial_needle.position = Vector2(0.0, 0.0)
+	_bonus_dial_needle.size = Vector2(8.0, 32.0)
+	_bonus_dial_panel.add_child(_bonus_dial_needle)
+
+	_bonus_choice_box = VBoxContainer.new()
+	_bonus_choice_box.add_theme_constant_override("separation", 8)
+	vb.add_child(_bonus_choice_box)
+
+
+func open_activity_bonus_choice(activity_id: String) -> void:
+	if _bonus_overlay == null:
+		execute_activity(activity_id, false)
+		return
+	_bonus_activity_id = activity_id
+	_bonus_minigame_active = false
+	_bonus_timer_lbl.visible = false
+	_bonus_dial_panel.visible = false
+	_bonus_overlay.visible = true
+
+	var act_data: Dictionary = ConfigManager.get_activity_data(activity_id)
+	_bonus_title_lbl.text = str(act_data.get("name", activity_id))
+	_bonus_desc_lbl.text = "เลือกรับรางวัลทันที หรือท้าทายโบนัสไว 3 วินาทีเพื่อรับรางวัล +30%!"
+
+	for ch in _bonus_choice_box.get_children():
+		ch.queue_free()
+
+	var btn_normal := Button.new()
+	btn_normal.custom_minimum_size = Vector2(0, 42)
+	btn_normal.text = "[รับปกติ]"
+	_style_button(btn_normal, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	btn_normal.pressed.connect(func() -> void:
+		_close_bonus_modal_and_claim(false)
+	)
+	_bonus_choice_box.add_child(btn_normal)
+
+	var btn_bonus := Button.new()
+	btn_bonus.custom_minimum_size = Vector2(0, 46)
+	btn_bonus.text = "[ลุ้นโบนัส +30% (3 วิ)]"
+	_style_button(btn_bonus, COLOR_CRIMSON, Color("#fde047"), COLOR_CREAM)
+	btn_bonus.pressed.connect(_start_3s_activity_minigame)
+	_bonus_choice_box.add_child(btn_bonus)
+
+
+func _start_3s_activity_minigame() -> void:
+	_bonus_minigame_active = true
+	_bonus_time_left = 3.0
+	_bonus_timer_lbl.visible = true
+	_bonus_timer_lbl.text = "เหลือเวลา: 3.0 วิ!"
+
+	for ch in _bonus_choice_box.get_children():
+		ch.queue_free()
+
+	match _bonus_activity_id:
+		"hilo_market":
+			_bonus_dial_panel.visible = false
+			_bonus_desc_lbl.text = "ปั่นแปะ / ไฮโลด่วน! ทายผลเต๋า สูง หรือ ต่ำ ภายใน 3 วิ!"
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			_bonus_choice_box.add_child(row)
+			for pick in [{"id": "high", "label": "แทงสูง (11–18)"}, {"id": "low", "label": "แทงต่ำ (3–10)"}]:
+				var b := Button.new()
+				b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				b.custom_minimum_size = Vector2(0, 48)
+				b.text = str(pick["label"])
+				_style_button(b, COLOR_CRIMSON if str(pick["id"]) == "high" else COLOR_GOLD, Color("#fde047"), COLOR_CREAM)
+				b.pressed.connect(func() -> void:
+					var roll_sum: int = randi_range(1, 6) + randi_range(1, 6) + randi_range(1, 6)
+					var won: bool = (roll_sum >= 11 and str(pick["id"]) == "high") or (roll_sum <= 10 and str(pick["id"]) == "low")
+					_close_bonus_modal_and_claim(won)
+				)
+				row.add_child(b)
+		"flirt_soi":
+			_bonus_dial_panel.visible = false
+			_bonus_desc_lbl.text = "หยอดมุก 2499 ให้โดนใจภายใน 3 วิ!"
+			var pair: Dictionary = FLIRT_LINES_2499[randi() % FLIRT_LINES_2499.size()]
+			var opts: Array[Dictionary] = [
+				{"text": str(pair["good"]), "win": true},
+				{"text": str(pair["bad"]), "win": false},
+			]
+			if randi() % 2 == 1:
+				opts.reverse()
+			for opt in opts:
+				var b := Button.new()
+				b.custom_minimum_size = Vector2(0, 44)
+				b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				b.text = str(opt["text"])
+				_style_button(b, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+				b.pressed.connect(func() -> void:
+					_close_bonus_modal_and_claim(bool(opt["win"]))
+				)
+				_bonus_choice_box.add_child(b)
+		"rob_shop":
+			_bonus_dial_panel.visible = true
+			_bonus_dial_pos = 0.0
+			_bonus_dial_dir = 1.0
+			_bonus_desc_lbl.text = "หมุนรหัสตู้เซฟเจ๊ใหญ่! กดหยุดให้ตรงแถบเขียวกลางภายใน 3 วิ!"
+			var btn_stop := Button.new()
+			btn_stop.custom_minimum_size = Vector2(0, 48)
+			btn_stop.text = "[หยุดรหัสเซฟเลย!]"
+			_style_button(btn_stop, COLOR_OK, Color("#fde047"), COLOR_CREAM)
+			btn_stop.pressed.connect(func() -> void:
+				var won: bool = (_bonus_dial_pos >= 0.35 and _bonus_dial_pos <= 0.65)
+				_close_bonus_modal_and_claim(won)
+			)
+			_bonus_choice_box.add_child(btn_stop)
+		_:
+			_close_bonus_modal_and_claim(false)
+
+
+func _tick_bonus_minigame(delta: float) -> void:
+	if not _bonus_minigame_active:
+		return
+	_bonus_time_left -= delta
+	if _bonus_timer_lbl != null:
+		_bonus_timer_lbl.text = "เหลือเวลา: %.1f วิ!" % maxf(_bonus_time_left, 0.0)
+	if _bonus_activity_id == "rob_shop" and _bonus_dial_panel != null and _bonus_dial_needle != null:
+		_bonus_dial_pos += _bonus_dial_dir * delta * 1.35
+		if _bonus_dial_pos >= 1.0:
+			_bonus_dial_pos = 1.0
+			_bonus_dial_dir = -1.0
+		elif _bonus_dial_pos <= 0.0:
+			_bonus_dial_pos = 0.0
+			_bonus_dial_dir = 1.0
+		var w: float = maxf(_bonus_dial_panel.size.x, 340.0)
+		_bonus_dial_needle.position.x = clampf(_bonus_dial_pos * w - 4.0, 0.0, w - 8.0)
+	if _bonus_time_left <= 0.0:
+		_close_bonus_modal_and_claim(false)
+
+
+func _close_bonus_modal_and_claim(bonus_won: bool) -> void:
+	_bonus_minigame_active = false
+	if _bonus_overlay != null:
+		_bonus_overlay.visible = false
+	var aid: String = _bonus_activity_id
+	_bonus_activity_id = ""
+	if not aid.is_empty():
+		execute_activity(aid, bonus_won)
+
 

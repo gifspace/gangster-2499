@@ -233,6 +233,73 @@ func sync_stage(stage_num: int, callback: Callable = Callable()) -> Dictionary:
 	return pending
 
 
+# --- 7. Patch F: Steal Timing Bar, Gang Crew, Wanted Posters, Passing Cart & Activity Bonus ---
+
+
+func attempt_steal_with_timing(target_data: Dictionary, timing_zone: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.attempt_steal(target_data, timing_zone)
+		_finish("steal/timing_attempt", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "target": target_data, "timing_zone": timing_zone}
+	_finish("steal/timing_attempt", false, pending, callback)
+	return pending
+
+
+func upgrade_crew_member(crew_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.upgrade_crew_member(crew_id)
+		_finish("crew/upgrade", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "crew_id": crew_id}
+	_finish("crew/upgrade", false, pending, callback)
+	return pending
+
+
+func post_wanted_poster(poster_data: Dictionary = {}, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var poster: Dictionary = SaveManager.create_wanted_poster(poster_data)
+		var res: Dictionary = {"ok": not poster.is_empty(), "poster": poster}
+		_finish("social/wanted_poster", bool(res["ok"]), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "poster_data": poster_data}
+	_finish("social/wanted_poster", false, pending, callback)
+	return pending
+
+
+func claim_wanted_bounty(poster_id: String = "", source: String = "wave9", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_wanted_bounty(poster_id, source)
+		_finish("social/wanted_claim", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "poster_id": poster_id, "source": source}
+	_finish("social/wanted_claim", false, pending, callback)
+	return pending
+
+
+func claim_passing_cart_reward(reward_type: String = "", doubled: bool = false, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_passing_cart_reward(reward_type, -1, doubled)
+		_finish("patrol/passing_cart", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "reward_type": reward_type, "doubled": doubled}
+	_finish("patrol/passing_cart", false, pending, callback)
+	return pending
+
+
+func claim_activity_with_bonus(activity_id: String, bonus_won: bool, callback: Callable = Callable()) -> Dictionary:
+	var mult: float = 1.3 if bonus_won else 1.0
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.execute_activity(activity_id, false, mult)
+		res["bonus_won"] = bonus_won
+		res["bonus_mult"] = mult
+		_finish("activity/claim_bonus", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "activity_id": activity_id, "bonus_won": bonus_won}
+	_finish("activity/claim_bonus", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

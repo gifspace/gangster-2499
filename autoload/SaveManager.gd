@@ -262,6 +262,10 @@ func _create_default_state() -> Dictionary:
 		"wave9_last_lost": false,
 		"wave9_reroll_ready_ts": 0,
 		"mock_level_snapshots": [],
+		"gang_crew": {},
+		"steal_consecutive_count": 0,
+		"wanted_posters": [],
+		"boss_farm_mode": false,
 		"last_save_ts": now_ts,
 	}
 
@@ -784,15 +788,29 @@ func recalculate_stats() -> Dictionary:
 
 	# 5f. Patch D: Amulet Altar permanent collection bonus (+1% per unique amulet, capped at +25%)
 	# plus equipment all_stats_pct passive (e.g. dr_white_silk_suit +15%)
+	# and Patch F: Lv.10 / 25 / 50 permanent x2 milestone multiplier per stat!
 	var altar_bonus_pct: float = get_amulet_altar_bonus_pct()
 	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
 	var total_all_stat_mult: float = 1.0 + altar_bonus_pct + equip_all_stats_pct
+	var stat_milestone_mults: Dictionary = {}
 	for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
 		var raw_val: float = maxf(float(stats[base_k]), 0.0)
 		if total_all_stat_mult > 1.0:
 			raw_val *= total_all_stat_mult
+		var stat_lv_m: int = get_stat_mastery_level(base_k)
+		var m_mult: int = ConfigManager.compute_milestone_multiplier(stat_lv_m)
+		stat_milestone_mults[base_k] = m_mult
+		raw_val *= float(m_mult)
 		# Patch E: All 6 stats are strictly flat integers
 		stats[base_k] = int(round(raw_val))
+	stats["stat_milestone_mults"] = stat_milestone_mults
+
+	# 5f-2. Patch F: Gang Crew passive contributions (Win Moto Cash mult, Fortune Teller Crit & Shard boost)
+	var win_power: Dictionary = get_crew_power("crew_win_moto")
+	var fortune_power: Dictionary = get_crew_power("crew_fortune_teller")
+	stats["crew_cash_mult"] = float(win_power.get("effective_value", 0.0))
+	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0))
+	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0))
 
 	# 5g. Patch E: Concrete combat conversions & Player Max HP
 	var player_lv: int = maxi(int(state.get("level", 1)), 1)
@@ -809,8 +827,8 @@ func recalculate_stats() -> Dictionary:
 	stats["base_dmg"] = 12 + (total_pwr * 3)
 	stats["atk_speed_bonus"] = float(total_agi) * 0.03
 	stats["accuracy_bonus"] = float(total_dex) * 0.005
-	stats["crit_chance_stat"] = float(total_lck) * 0.005
-	stats["cash_bonus_pct"] = float(total_cha) * 0.02
+	stats["crit_chance_stat"] = float(total_lck) * 0.005 + float(stats["crew_crit_bonus"])
+	stats["cash_bonus_pct"] = float(total_cha) * 0.02 + float(stats["crew_cash_mult"])
 	stats["move_gauge_bonus_pct"] = float(total_aura) * 0.015
 
 	# 6. Derive item_drop_rate (1 DEX = +0.1% drop) and enforce hard cap [0.01, 0.10]
@@ -1572,7 +1590,7 @@ func buy_oliang_energy_drink() -> Dictionary:
 	return {"ok": true, "cost": OLIANG_DRINK_GEM_COST, "steal_current": steal_max}
 
 
-func attempt_steal(target_data: Dictionary) -> Dictionary:
+func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Dictionary:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	_refill_stamina(now_ts)
 
@@ -1603,13 +1621,19 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 	var anti_steal_info: Dictionary = NetworkService.calculate_steal_chance(base_success_chance, target_data)
 	var success_chance: float = float(anti_steal_info.get("effective_chance", base_success_chance))
 	var target_anti_steal_pct: float = float(anti_steal_info.get("anti_steal_pct", 0.0))
-	var drop_rate: float = get_steal_item_drop_rate()
+	var base_drop_rate: float = get_steal_item_drop_rate()
+	var clean_zone: String = timing_zone.strip_edges().to_lower()
+	var drop_mult: float = 1.5 if clean_zone == "gold" else 1.0
+	var drop_rate: float = clampf(base_drop_rate * drop_mult, 0.01, 0.15)
 	var stats_dict: Dictionary = state.get("user_activity_stats", {})
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
 
 	var result: Dictionary = {
 		"ok": true,
 		"success": false,
+		"timing_zone": clean_zone,
+		"counter_slapped": false,
+		"gold_bonus_applied": clean_zone == "gold",
 		"target_name": target_name,
 		"target_type": target_type,
 		"target_tier": target_tier,
@@ -1622,26 +1646,59 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 		"is_rare_celebration": false,
 		"pending_counter": {},
 		"steal_caught_total": int(stats_dict.get("steal_caught", 0)),
+		"steal_consecutive": int(state.get("steal_consecutive_count", 0)),
+		"wanted_triggered": false,
+		"wanted_poster": {},
 		"cooldown_sec": eff_cd,
 	}
 
-	# Stage 1: Check steal success
-	if randf() < success_chance:
+	# Stage 1: Check steal success (Timing Bar zones override blind RNG cleanly)
+	var did_succeed: bool = false
+	if clean_zone == "red":
+		did_succeed = false
+	elif clean_zone == "green" or clean_zone == "gold":
+		did_succeed = true
+	else:
+		did_succeed = randf() < success_chance
+
+	if did_succeed:
 		result["success"] = true
 		var base_cash: int = randi_range(120, 260) * target_tier
 		var dex_cash_mult: float = 1.0 + clampf(float(computed_stats.get("DEX", 0.0)) * 0.005, 0.0, 0.35)
-		var cash_loot: int = int(round(float(base_cash) * dex_cash_mult))
+		var zone_cash_mult: float = 1.5 if clean_zone == "gold" else 1.0
+		var cash_loot: int = int(round(float(base_cash) * dex_cash_mult * zone_cash_mult))
 		add_cash(cash_loot)
 		result["cash_gained"] = cash_loot
-		add_stat_exp("DEX", 18)
+		add_stat_exp("DEX", 24 if clean_zone == "gold" else 18)
 		add_stat_exp("CHA", 6)
 		stats_dict["steal_success"] = int(stats_dict.get("steal_success", 0)) + 1
 		state["user_activity_stats"] = stats_dict
 
-		# Stage 2: Steal-Only Item Drop roll (locked 1%-10%)
+		# Track consecutive steals -> 3 in a row posts a Wanted Poster via NetworkService!
+		var streak: int = int(state.get("steal_consecutive_count", 0)) + 1
+		state["steal_consecutive_count"] = streak
+		result["steal_consecutive"] = streak
+		if streak >= 3:
+			state["steal_consecutive_count"] = 0
+			var poster_payload: Dictionary = {
+				"player_name": player_name,
+				"soi_id": str(state.get("soi_id", "ซอย 1")),
+				"tier": int(state.get("tier", 1)),
+				"level": int(state.get("level", 1)),
+				"gender": str(state.get("gender", "male")),
+				"victim_name": target_name,
+				"steal_streak": streak,
+			}
+			var wanted_res: Dictionary = NetworkService.post_wanted_poster(poster_payload)
+			if bool(wanted_res.get("ok", false)):
+				result["wanted_triggered"] = true
+				result["wanted_poster"] = wanted_res.get("poster", {})
+
+		# Stage 2: Steal-Only Item Drop roll (Gold Sweet Spot gives x1.5 drop & rare amulet chance)
 		var dropped_item: Dictionary = {}
 		if randf() < drop_rate:
-			dropped_item = ConfigManager.generate_random_equipment_item()
+			var pref_slot: String = "amulet" if (clean_zone == "gold" and randf() < 0.45) else ""
+			dropped_item = ConfigManager.generate_random_equipment_item(pref_slot)
 			if not dropped_item.is_empty():
 				add_item_to_inventory(dropped_item)
 				result["dropped_item"] = dropped_item
@@ -1707,12 +1764,16 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 		else:
 			if dropped_item.is_empty():
 				var role_suffix: String = " (%s)" % target_role if not target_role.is_empty() else ""
+				var gold_suffix: String = " [จังหวะทอง x1.5!]" if clean_zone == "gold" else ""
 				EventBus.post_auto_log(
-					"%s ล้วง %s%s สำเร็จทันที! รับ +%d Cash"% [player_name, target_name, role_suffix, cash_loot],
+					"%s ล้วง %s%s สำเร็จทันที! รับ +%d Cash%s"% [player_name, target_name, role_suffix, cash_loot, gold_suffix],
 					"steal"
 				)
 	else:
-		# Failed steal -> NEVER drops item, increments steal_caught, public shaming
+		# Failed steal -> NEVER drops item, resets consecutive streak, increments steal_caught, public shaming
+		state["steal_consecutive_count"] = 0
+		result["steal_consecutive"] = 0
+		result["counter_slapped"] = (clean_zone == "red")
 		var caught_count: int = int(stats_dict.get("steal_caught", 0)) + 1
 		stats_dict["steal_caught"] = caught_count
 		state["user_activity_stats"] = stats_dict
@@ -1728,10 +1789,12 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 			add_cash(-fine)
 		result["fine_paid"] = fine
 
+		var slap_txt: String = " โดนตบสวนหน้าหัน!" if clean_zone == "red" else ""
 		EventBus.post_auto_log(
-			"ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา! เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)"% [
+			"ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา!%s เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)"% [
 				player_name,
 				target_name,
+				slap_txt,
 				fine,
 				caught_count,
 			],
@@ -1959,7 +2022,7 @@ func reset_all_activity_cooldowns() -> void:
 	save_game()
 
 
-func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dictionary:
+func execute_activity(activity_id: String, ignore_cooldown: bool = false, bonus_mult: float = 1.0) -> Dictionary:
 	var act_data: Dictionary = ConfigManager.get_activity_data(activity_id)
 	if act_data.is_empty():
 		return {"ok": false, "reason": "unknown_activity", "activity_id": activity_id}
@@ -1979,7 +2042,8 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false) -> Dic
 	var stat_key: String = str(act_data.get("stat_key", ""))
 	var tier_num: int = maxi(int(state.get("tier", 1)), 1)
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
-	var reward_mult: float = 1.25 if str(state.get("occupation_id", "")) == "golden_herbalist" else 1.0
+	var clamped_bonus: float = maxf(bonus_mult, 1.0)
+	var reward_mult: float = (1.25 if str(state.get("occupation_id", "")) == "golden_herbalist" else 1.0) * clamped_bonus
 
 	var outcome_success: bool = true
 	var cash_delta: int = 0
@@ -4305,7 +4369,8 @@ func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
 	_ensure_stat_mastery_initialized()
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
-	var lv: int = maxi(int(entry.get("level", 1)), 1)
+	var prev_lv: int = maxi(int(entry.get("level", 1)), 1)
+	var lv: int = prev_lv
 	var exp_val: int = maxi(int(entry.get("exp", 0)), 0) + amount
 	var levels_up: int = 0
 	var req: int = get_stat_exp_to_next(lv)
@@ -4319,10 +4384,15 @@ func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
 	mastery[clean_key] = entry
 	state["stat_mastery"] = mastery
 
+	var milestone_hit: int = _detect_milestone_crossed(prev_lv, lv)
+	var milestone_mult: int = ConfigManager.compute_milestone_multiplier(lv)
 	if levels_up > 0:
 		recalculate_stats()
 		var total_val: int = int(computed_stats.get(clean_key, lv))
 		EventBus.stat_mastery_leveled_up.emit(clean_key, lv, total_val)
+		if milestone_hit > 0:
+			EventBus.milestone_x2_reached.emit("stat", clean_key, milestone_hit, milestone_mult)
+			EventBus.post_auto_log("ปลดล็อกขั้นทอง! %s แตะ Lv.%d พลังพุ่งถาวร x%d!" % [clean_key, milestone_hit, milestone_mult], "milestone")
 		EventBus.cash_sinks_updated.emit()
 
 	return {
@@ -4333,6 +4403,8 @@ func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
 		"level": lv,
 		"exp": exp_val,
 		"exp_to_next": req,
+		"milestone_hit": milestone_hit,
+		"milestone_mult": milestone_mult,
 		"total_value": int(computed_stats.get(clean_key, lv)),
 	}
 
@@ -4383,7 +4455,8 @@ func train_base_stat(stat_key: String) -> Dictionary:
 	_ensure_stat_mastery_initialized()
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
-	var new_stat_lv: int = maxi(int(entry.get("level", 1)), 1) + 1
+	var prev_lv: int = maxi(int(entry.get("level", 1)), 1)
+	var new_stat_lv: int = prev_lv + 1
 	entry["level"] = new_stat_lv
 	mastery[clean_key] = entry
 	state["stat_mastery"] = mastery
@@ -4391,15 +4464,22 @@ func train_base_stat(stat_key: String) -> Dictionary:
 	add_cash(-cost)
 	recalculate_stats()
 	var total_val: int = int(computed_stats.get(clean_key, new_stat_lv))
+	var milestone_hit: int = _detect_milestone_crossed(prev_lv, new_stat_lv)
+	var milestone_mult: int = ConfigManager.compute_milestone_multiplier(new_stat_lv)
 	progress_daily_quest("dq_spend", 1)
 	save_game()
 	EventBus.stat_mastery_leveled_up.emit(clean_key, new_stat_lv, total_val)
+	if milestone_hit > 0:
+		EventBus.milestone_x2_reached.emit("stat", clean_key, milestone_hit, milestone_mult)
+		EventBus.post_auto_log("ปลดล็อกขั้นทอง! %s แตะ Lv.%d พลังพุ่งถาวร x%d!" % [clean_key, milestone_hit, milestone_mult], "milestone")
 	EventBus.cash_sinks_updated.emit()
 	return {
 		"ok": true,
 		"stat_key": clean_key,
 		"new_level": new_train_lv,
 		"stat_level": new_stat_lv,
+		"milestone_hit": milestone_hit,
+		"milestone_mult": milestone_mult,
 		"total_value": total_val,
 		"cost_paid": cost,
 		"next_cost": get_stat_training_cost(clean_key),
@@ -5014,11 +5094,15 @@ func attack_soi_boss_raid(force_raid_window: bool = true) -> Dictionary:
 	raid["hits_today"] = int(raid.get("hits_today", 0)) + 1
 
 	var legend_shards_gained: int = 1
+	var wanted_bounty_res: Dictionary = {}
 	if new_hp == 0:
 		raid["defeated"] = true
 		raid["reward_claimed"] = true
 		legend_shards_gained = 5
 		EventBus.post_auto_log("บอสซอย 20:00 น. ล้มลงแล้ว! ทั้งซอย 100 คนรับ Legend Shard!", "boss")
+		var active_wanted: Dictionary = get_active_wanted_poster()
+		if not active_wanted.is_empty():
+			wanted_bounty_res = NetworkService.claim_wanted_bounty(str(active_wanted.get("id", "")), "raid")
 	add_shards("LEGEND", legend_shards_gained)
 	add_cash(1500)
 	raid.erase("raid_time_th")
@@ -5032,6 +5116,7 @@ func attack_soi_boss_raid(force_raid_window: bool = true) -> Dictionary:
 		"hp_left": new_hp,
 		"defeated": bool(raid.get("defeated", false)),
 		"legend_shards_gained": legend_shards_gained,
+		"wanted_bounty": wanted_bounty_res,
 	}
 
 
@@ -5519,3 +5604,368 @@ func compute_wave9_rival_stats(snapshot: Dictionary, is_retry: bool = false) -> 
 	return out
 
 
+# ==============================================================================
+# PATCH F: 5-Member Gang Crew, Lv.10/25/50 x2 Milestones, Wanted Poster,
+# Passing Bonus Cart & Boss Farm Mode
+# ==============================================================================
+
+func _detect_milestone_crossed(prev_lv: int, new_lv: int) -> int:
+	var hit: int = 0
+	for threshold in ConfigManager.get_milestone_levels():
+		if prev_lv < threshold and new_lv >= threshold:
+			hit = threshold
+	return hit
+
+
+func get_milestone_multiplier(level: int) -> int:
+	return ConfigManager.compute_milestone_multiplier(level)
+
+
+func get_stat_milestone_multiplier(stat_key: String) -> int:
+	var lv: int = get_stat_mastery_level(stat_key)
+	return ConfigManager.compute_milestone_multiplier(lv)
+
+
+func _ensure_gang_crew_initialized() -> void:
+	var raw_var: Variant = state.get("gang_crew", {})
+	var crew_dict: Dictionary = raw_var as Dictionary if raw_var is Dictionary else {}
+	var changed: bool = not (raw_var is Dictionary)
+	for member in ConfigManager.get_gang_crew_members():
+		var cid: String = str(member.get("id", ""))
+		if cid.is_empty():
+			continue
+		var entry_var: Variant = crew_dict.get(cid, null)
+		if not (entry_var is Dictionary):
+			crew_dict[cid] = {"level": 0}
+			changed = true
+		elif not (entry_var as Dictionary).has("level"):
+			(entry_var as Dictionary)["level"] = 0
+			crew_dict[cid] = entry_var
+			changed = true
+	if changed:
+		state["gang_crew"] = crew_dict
+
+
+func get_crew_level(crew_id: String) -> int:
+	_ensure_gang_crew_initialized()
+	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
+	var entry_var: Variant = crew_dict.get(crew_id, {})
+	if entry_var is Dictionary:
+		return maxi(int((entry_var as Dictionary).get("level", 0)), 0)
+	return 0
+
+
+func get_crew_upgrade_cost(crew_id: String) -> int:
+	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
+	if def.is_empty():
+		return 0
+	var base_cost: float = float(def.get("hire_cost", 300))
+	var cfg: Dictionary = ConfigManager.get_gang_crew_config()
+	var up_cfg: Dictionary = cfg.get("upgrade_formula", {}) as Dictionary
+	var cost_mult: float = float(up_cfg.get("cost_multiplier", 1.38))
+	var lv: int = get_crew_level(crew_id)
+	return maxi(int(round(base_cost * pow(cost_mult, float(lv)))), 1)
+
+
+func get_crew_power(crew_id: String) -> Dictionary:
+	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
+	if def.is_empty():
+		return {"ok": false, "hired": false, "level": 0, "milestone_mult": 1, "effective_value": 0.0, "secondary_value": 0.0}
+	var lv: int = get_crew_level(crew_id)
+	var m_mult: int = ConfigManager.compute_milestone_multiplier(lv)
+	var base_val: float = float(def.get("base_value", 0.0))
+	var per_lv: float = float(def.get("per_level", 0.0))
+	var eff_val: float = 0.0
+	var sec_val: float = 0.0
+	if lv > 0:
+		eff_val = (base_val + per_lv * float(lv - 1)) * float(m_mult)
+		if def.has("shard_base"):
+			sec_val = (float(def.get("shard_base", 0.0)) + float(def.get("shard_per_level", 0.0)) * float(lv - 1)) * float(m_mult)
+		elif def.has("armor_break_pct"):
+			sec_val = minf(float(def.get("armor_break_pct", 0.2)) * (1.0 + float(m_mult - 1) * 0.25), 0.65)
+	return {
+		"ok": true,
+		"id": crew_id,
+		"name": str(def.get("name", crew_id)),
+		"role": str(def.get("role", "")),
+		"desc": str(def.get("desc", "")),
+		"tint": str(def.get("tint", "#f59e0b")),
+		"short_tag": str(def.get("short_tag", "ลูกน้อง")),
+		"interval_sec": float(def.get("interval_sec", 5.0)),
+		"hired": lv > 0,
+		"level": lv,
+		"milestone_mult": m_mult,
+		"next_milestone": ConfigManager.get_next_milestone_level(lv),
+		"effective_value": eff_val,
+		"secondary_value": sec_val,
+		"upgrade_cost": get_crew_upgrade_cost(crew_id),
+	}
+
+
+func get_all_crew_summary() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for def in ConfigManager.get_gang_crew_members():
+		var cid: String = str(def.get("id", ""))
+		if not cid.is_empty():
+			result.append(get_crew_power(cid))
+	return result
+
+
+func get_hired_crew_members() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for info in get_all_crew_summary():
+		if bool(info.get("hired", false)):
+			result.append(info)
+	return result
+
+
+func upgrade_crew_member(crew_id: String) -> Dictionary:
+	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
+	if def.is_empty():
+		return {"ok": false, "reason": "unknown_crew"}
+	var cost: int = get_crew_upgrade_cost(crew_id)
+	if int(state.get("cash", 0)) < cost:
+		return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+
+	_ensure_gang_crew_initialized()
+	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
+	var prev_lv: int = get_crew_level(crew_id)
+	var new_lv: int = prev_lv + 1
+	crew_dict[crew_id] = {"level": new_lv}
+	state["gang_crew"] = crew_dict
+
+	add_cash(-cost)
+	recalculate_stats()
+	var power_info: Dictionary = get_crew_power(crew_id)
+	var milestone_hit: int = _detect_milestone_crossed(prev_lv, new_lv)
+	var milestone_mult: int = int(power_info.get("milestone_mult", 1))
+
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+	EventBus.gang_crew_changed.emit(crew_dict.duplicate(true))
+	EventBus.cash_sinks_updated.emit()
+
+	var cname: String = str(def.get("name", crew_id))
+	if prev_lv == 0:
+		EventBus.post_auto_log("รับลูกน้องใหม่เข้ามินิแก๊ง! %s Lv.1 พร้อมลุยซอย!" % cname, "crew")
+	if milestone_hit > 0:
+		EventBus.milestone_x2_reached.emit("crew", crew_id, milestone_hit, milestone_mult)
+		EventBus.post_auto_log("ปลดล็อกขั้นทองลูกน้อง! %s แตะ Lv.%d พลังพุ่งถาวร x%d!" % [cname, milestone_hit, milestone_mult], "milestone")
+
+	return {
+		"ok": true,
+		"crew_id": crew_id,
+		"name": cname,
+		"prev_level": prev_lv,
+		"new_level": new_lv,
+		"cost_paid": cost,
+		"next_cost": get_crew_upgrade_cost(crew_id),
+		"milestone_hit": milestone_hit,
+		"milestone_mult": milestone_mult,
+		"power": power_info,
+	}
+
+
+func set_crew_level_for_test(crew_id: String, target_level: int) -> Dictionary:
+	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
+	if def.is_empty():
+		return {"ok": false, "reason": "unknown_crew"}
+	_ensure_gang_crew_initialized()
+	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
+	crew_dict[crew_id] = {"level": maxi(target_level, 0)}
+	state["gang_crew"] = crew_dict
+	recalculate_stats()
+	EventBus.gang_crew_changed.emit(crew_dict.duplicate(true))
+	return get_crew_power(crew_id)
+
+
+func set_stat_level_for_test(stat_key: String, target_level: int) -> int:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	if not (clean_key in BASE_STAT_KEYS):
+		return 0
+	_ensure_stat_mastery_initialized()
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	mastery[clean_key] = {"level": maxi(target_level, 1), "exp": 0}
+	state["stat_mastery"] = mastery
+	recalculate_stats()
+	return int(computed_stats.get(clean_key, 0))
+
+
+# --- Boss Farm Mode ("ฟาร์มซอยหาทุน") ---
+
+func is_boss_farm_mode() -> bool:
+	return bool(state.get("boss_farm_mode", false))
+
+
+func set_boss_farm_mode(enabled: bool) -> void:
+	state["boss_farm_mode"] = enabled
+	save_game()
+
+
+# --- Wanted Poster ("ใบประกาศจับค่าหัว 2499") ---
+
+func create_wanted_poster(target_info: Dictionary = {}) -> Dictionary:
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var stage_num: int = get_current_stage()
+	var tier_num: int = maxi(int(target_info.get("tier", state.get("tier", 1))), 1)
+	var pname: String = str(target_info.get("player_name", state.get("player_name", "ไอ้หนุ่มซอย 1")))
+	var soi_id: String = str(target_info.get("soi_id", state.get("soi_id", "ซอย 1")))
+	var bounty_cash: int = maxi(int(target_info.get("bounty_cash", (600 + stage_num * 250) * tier_num)), 500)
+	var bounty_shards: int = maxi(int(target_info.get("bounty_shards", 2)), 1)
+	var pid: String = "wanted_%d_%d" % [now_ts, randi_range(100, 999)]
+	var poster: Dictionary = {
+		"id": pid,
+		"player_name": pname,
+		"soi_id": soi_id,
+		"tier": tier_num,
+		"level": int(target_info.get("level", state.get("level", 1))),
+		"gender": str(target_info.get("gender", state.get("gender", "male"))),
+		"victim_name": str(target_info.get("victim_name", "ชาวซอย 2499")),
+		"steal_streak": int(target_info.get("steal_streak", 3)),
+		"bounty_cash": bounty_cash,
+		"bounty_shards": bounty_shards,
+		"claimed": false,
+		"created_ts": now_ts,
+	}
+	var list_var: Variant = state.get("wanted_posters", [])
+	var posters: Array = list_var as Array if list_var is Array else []
+	posters.push_front(poster)
+	if posters.size() > 10:
+		posters.resize(10)
+	state["wanted_posters"] = posters
+	save_game()
+
+	var msg: String = "ใบประกาศจับค่าหัว 2499! [%s] ล้วงติดกัน %d ครั้ง! ค่าหัว +%d Cash + %d S Shard (ล่าได้ในเวฟ 9 / บอสซอย)" % [
+		pname,
+		int(poster["steal_streak"]),
+		bounty_cash,
+		bounty_shards,
+	]
+	EventBus.post_auto_log(msg, "wanted_poster", {
+		"action_type": "hunt_wanted",
+		"action_label": "ล่าค่าหัว +%d$" % bounty_cash,
+		"target_data": poster.duplicate(true),
+	})
+	EventBus.wanted_poster_posted.emit(poster.duplicate(true))
+	return poster
+
+
+func get_wanted_posters() -> Array:
+	var list_var: Variant = state.get("wanted_posters", [])
+	if list_var is Array:
+		return (list_var as Array).duplicate(true)
+	return []
+
+
+func get_active_wanted_poster() -> Dictionary:
+	var list_var: Variant = state.get("wanted_posters", [])
+	if not (list_var is Array):
+		return {}
+	for entry in (list_var as Array):
+		if entry is Dictionary and not bool((entry as Dictionary).get("claimed", false)):
+			return (entry as Dictionary).duplicate(true)
+	return {}
+
+
+func claim_wanted_bounty(poster_id: String, source: String = "wave9") -> Dictionary:
+	var list_var: Variant = state.get("wanted_posters", [])
+	if not (list_var is Array):
+		return {"ok": false, "reason": "no_posters"}
+	var posters: Array = list_var as Array
+	for i in range(posters.size()):
+		if posters[i] is Dictionary:
+			var p: Dictionary = posters[i] as Dictionary
+			if str(p.get("id", "")) == poster_id or (poster_id.is_empty() and not bool(p.get("claimed", false))):
+				if bool(p.get("claimed", false)):
+					return {"ok": false, "reason": "already_claimed"}
+				p["claimed"] = true
+				p["claimed_source"] = source
+				posters[i] = p
+				state["wanted_posters"] = posters
+				var b_cash: int = int(p.get("bounty_cash", 600))
+				var b_shards: int = int(p.get("bounty_shards", 2))
+				add_cash(b_cash)
+				add_shards("S", b_shards)
+				save_game()
+				var bounty_res: Dictionary = {
+					"ok": true,
+					"poster_id": str(p.get("id", "")),
+					"player_name": str(p.get("player_name", "")),
+					"source": source,
+					"cash_gained": b_cash,
+					"shards_gained": b_shards,
+				}
+				EventBus.post_auto_log(
+					"ปิดบัญชีค่าหัว 2499! จัดการ %s (%s) รับรางวัลนำจับ +%d Cash + %d S Shard!" % [
+						str(p.get("player_name", "")),
+						source,
+						b_cash,
+						b_shards,
+					],
+					"wanted_bounty"
+				)
+				EventBus.wanted_bounty_claimed.emit(bounty_res)
+				return bounty_res
+	return {"ok": false, "reason": "poster_not_found"}
+
+
+# --- Passing Bonus Cart ("รถซาเล้งของหลุด / นกพิราบ") ---
+
+func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled: bool = false) -> Dictionary:
+	var st: int = stage_num if stage_num > 0 else get_current_stage()
+	var mult: int = 2 if doubled else 1
+	var clean_type: String = reward_type.strip_edges().to_lower()
+	if clean_type.is_empty():
+		var pool: Array[String] = ["cash_x5_wave", "reset_move_cds", "fire_fist_buff", "free_shards"]
+		clean_type = pool[randi() % pool.size()]
+
+	var res: Dictionary = {
+		"ok": true,
+		"reward_type": clean_type,
+		"doubled": doubled,
+		"cash_gained": 0,
+		"shards_gained": 0,
+		"reset_move_cds": false,
+		"fire_fist_sec": 0.0,
+		"title": "",
+		"summary": "",
+	}
+	match clean_type:
+		"cash_x5_wave":
+			var base_wave_cash: int = ConfigManager.compute_enemy_cash_reward(st, 5)
+			var gain: int = maxi(base_wave_cash * 5 * mult, 150 * mult)
+			add_cash(gain)
+			res["cash_gained"] = gain
+			res["title"] = "รถซาเล้งของหลุด — เงินก้อนโต!"
+			res["summary"] = "+%d Cash (x5 เวฟ%s)" % [gain, " • x2 แชร์!" if doubled else ""]
+		"reset_move_cds":
+			res["reset_move_cds"] = true
+			var bonus_cash: int = 120 * st * (1 if doubled else 0)
+			if bonus_cash > 0:
+				add_cash(bonus_cash)
+				res["cash_gained"] = bonus_cash
+			res["title"] = "นกพิราบส่งโอเลี้ยง — รีเซ็ตท่าไม้ตาย!"
+			res["summary"] = "รีเซ็ตคูลดาวน์ท่าต่อสู้ทั้งหมดทันที!%s" % (" (+%d$ แชร์)" % bonus_cash if bonus_cash > 0 else "")
+		"fire_fist_buff":
+			var dur: float = 20.0 * float(mult)
+			res["fire_fist_sec"] = dur
+			res["title"] = "บัฟหมัดไฟ 2499!"
+			res["summary"] = "พลังหมัดพุ่ง +60%% นาน %.0f วิ!" % dur
+		"free_shards":
+			var sh: int = 2 * mult
+			add_shards("S", sh)
+			res["shards_gained"] = sh
+			res["title"] = "กล่องของหลุด — เศษ Shard ฟรี!"
+			res["summary"] = "+%d เศษ S Shard!" % sh
+		_:
+			var fallback_cash: int = 250 * st * mult
+			add_cash(fallback_cash)
+			res["cash_gained"] = fallback_cash
+			res["title"] = "ของหลุดกลางซอย!"
+			res["summary"] = "+%d Cash!" % fallback_cash
+
+	progress_daily_quest("dq_activity", 1)
+	save_game()
+	EventBus.passing_cart_claimed.emit(res)
+	EventBus.post_auto_log("%s — %s" % [str(res["title"]), str(res["summary"])], "patrol")
+	return res

@@ -105,6 +105,20 @@ signal stat_mastery_leveled_up(stat_key: String, new_level: int, total_value: in
 signal player_hp_changed(current_hp: float, max_hp: float)
 @warning_ignore("unused_signal")
 signal player_knocked_out(respawn_sec: float, dropped_stage: bool, new_stage: int)
+@warning_ignore("unused_signal")
+signal reveal_requested(payload: Dictionary)
+@warning_ignore("unused_signal")
+signal milestone_x2_reached(target_type: String, target_id: String, level: int, multiplier: int)
+@warning_ignore("unused_signal")
+signal gang_crew_changed(crew_state: Dictionary)
+@warning_ignore("unused_signal")
+signal wanted_poster_posted(poster: Dictionary)
+@warning_ignore("unused_signal")
+signal wanted_bounty_claimed(bounty: Dictionary)
+@warning_ignore("unused_signal")
+signal passing_cart_claimed(reward: Dictionary)
+@warning_ignore("unused_signal")
+signal perfect_counter_triggered(dmg: float, target_name: String)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

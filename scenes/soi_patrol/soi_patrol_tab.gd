@@ -123,6 +123,7 @@ func _ready() -> void:
 	_connect_signals()
 	_schedule_next_cash_popup()
 	_setup_patch_c_idle_combat()
+	_setup_patch_f_systems()
 	refresh_all()
 	if player_avatar.has_method("play_walk"):
 		player_avatar.call("play_walk")
@@ -135,6 +136,7 @@ func _process(delta: float) -> void:
 	_update_active_cash_popup(delta)
 	_update_counter_banner(delta)
 	_tick_patch_c_idle_combat(delta)
+	_tick_patch_f_systems(delta)
 
 	_ui_tick_timer += delta
 	if _ui_tick_timer >= 0.15:
@@ -807,50 +809,94 @@ func _show_counter_alert(msg: String) -> void:
 func _on_steal_popup_pressed() -> void:
 	if _current_passerby_data.is_empty():
 		return
-	var res: Dictionary = NetworkService.attempt_steal(_current_passerby_data)
+	var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
+	if cd_rem > 0.0:
+		_spawn_floating_text("คูลดาวน์ยังไม่หมด!", Vector2(180.0, 120.0), COLOR_WARN)
+		return
+	var stam: Dictionary = SaveManager.get_stamina_snapshot()
+	if int(stam.get("steal_current", 0)) <= 0:
+		_spawn_floating_text("แต้มล้วงหมด! กดโอเลี้ยงชูกำลัง", Vector2(140.0, 120.0), COLOR_WARN)
+		return
+	if _steal_timing_modal != null and _steal_timing_modal.has_method("open_for_target"):
+		_steal_timing_modal.call("open_for_target", _current_passerby_data)
+		return
+	_resolve_timed_steal("green", _current_passerby_data)
+
+
+func _on_steal_timing_completed(zone: String, target_data: Dictionary, _needle_pos: float) -> void:
+	_resolve_timed_steal(zone, target_data)
+
+
+func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
+	var res: Dictionary = NetworkService.attempt_steal_with_timing(target_data, zone)
 	if not bool(res.get("ok", false)):
 		var reason: String = str(res.get("reason", ""))
 		if reason == "on_cooldown":
 			_spawn_floating_text("คูลดาวน์ยังไม่หมด!", Vector2(180.0, 120.0), COLOR_WARN)
 		elif reason == "no_stamina":
 			_spawn_floating_text("แต้มล้วงหมด! กดโอเลี้ยงชูกำลัง", Vector2(140.0, 120.0), COLOR_WARN)
-		return
+		return res
 
 	_passerby_stolen_this_pass = true
 	steal_popup_button.visible = false
+	var vfx: Node = get_node_or_null("/root/VfxManager")
 
 	if bool(res.get("success", false)):
-		_play_sfx("coin")
+		_play_sfx("gacha_ssr" if zone == "gold" else "coin")
 		if player_avatar.has_method("play_raise_weapon"):
 			player_avatar.call("play_raise_weapon")
 		if _current_passerby_avatar != null and _current_passerby_avatar.has_method("play_shock"):
 			_current_passerby_avatar.call("play_shock")
 		var cash_gained: int = int(res.get("cash_gained", 0))
-		_spawn_floating_text("ล้วงสำเร็จ! +%d Cash" % cash_gained, Vector2(170.0, 118.0), COLOR_OK)
+		var gold_tag: String = " [ทอง x1.5!]" if zone == "gold" else ""
+		_spawn_floating_text("ล้วงสำเร็จ! +%d Cash%s" % [cash_gained, gold_tag], Vector2(150.0, 118.0), COLOR_GOLD_BRIGHT if zone == "gold" else COLOR_OK, 15 if zone == "gold" else 13)
+		if vfx != null and vfx.has_method("spawn_hud_magnet_orbs"):
+			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 230.0), true, 4 if zone == "gold" else 2)
 
 		var dropped: Dictionary = res.get("dropped_item", {})
 		if not dropped.is_empty():
-			var rar: String = str(dropped.get("rarity", "C"))
+			var rar: String = str(dropped.get("rarity", "C")).to_upper()
 			_spawn_floating_text(
 				"ดรอป [%s] %s!" % [rar, str(dropped.get("name", ""))],
 				Vector2(140.0, 92.0),
 				ConfigManager.get_rarity_color(rar)
 			)
-			if bool(res.get("is_rare_celebration", false)):
+			if rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
+				var is_rare_am: bool = (str(dropped.get("category", "")) == "amulet" and rar in ["S", "LEGEND", "MYTHIC"])
+				vfx.call("open_reveal_cutscene", {
+					"source": "steal_drop",
+					"rarity": rar,
+					"title": "[%s] %s" % [rar, str(dropped.get("name_th", dropped.get("name", "")))],
+					"detail": str(dropped.get("passive_desc_th", "ล้วงได้ของเด็ดกลางซอย 2499!")),
+					"icon_path": str(dropped.get("icon_path", "")),
+					"amulet_chain_item": dropped.duplicate(true) if is_rare_am else {},
+				})
+			elif bool(res.get("is_rare_celebration", false)):
 				_show_rare_celebration(dropped)
 
-		var pc: Dictionary = res.get("pending_counter", {})
-		if not pc.is_empty():
-			_show_counter_alert("สร้างสถานะ pending_counter (3–5 นาที) รอลุ้น %s จับคาหนังคาเขา!"% str(pc.get("target_name", "")))
+		if bool(res.get("wanted_triggered", false)):
+			var wp: Dictionary = res.get("wanted_poster", {}) as Dictionary
+			_show_counter_alert("ขึ้นใบประกาศจับ 2499! ล้วงติดกัน 3 ครั้ง — ค่าหัว +%d$ โพสต์ลงแชตซอยแล้ว!" % int(wp.get("bounty_cash", 600)))
+			if vfx != null and vfx.has_method("play_screen_flash"):
+				vfx.call("play_screen_flash", Color("#ef4444"), 0.45, 0.35)
+		else:
+			var pc: Dictionary = res.get("pending_counter", {})
+			if not pc.is_empty():
+				_show_counter_alert("สร้างสถานะ pending_counter (3–5 นาที) รอลุ้น %s จับคาหนังคาเขา!" % str(pc.get("target_name", "")))
 	else:
 		if player_avatar.has_method("play_shock"):
 			player_avatar.call("play_shock")
+		_trigger_screen_shake(7.0, 0.22)
+		if vfx != null and vfx.has_method("play_screen_flash"):
+			vfx.call("play_screen_flash", Color("#ef4444"), 0.40, 0.25)
 		var fine_paid: int = int(res.get("fine_paid", 0))
-		_spawn_floating_text("โดนจับคาหนังคาเขา! -%d Cash" % fine_paid, Vector2(130.0, 118.0), COLOR_WARN)
-		_show_counter_alert("โดนประจานลงแชตกลาง! (โดนจับสะสม %d ครั้ง)"% int(res.get("steal_caught_total", 1)))
+		var slap_msg: String = "โดนตบสวนหน้าหัน! -%d Cash" % fine_paid if bool(res.get("counter_slapped", false)) else "โดนจับคาหนังคาเขา! -%d Cash" % fine_paid
+		_spawn_floating_text(slap_msg, Vector2(120.0, 118.0), COLOR_WARN, 15)
+		_show_counter_alert("โดนประจานลงแชตกลาง! (โดนจับสะสม %d ครั้ง)" % int(res.get("steal_caught_total", 1)))
 
 	_refresh_cooldown_and_stamina()
 	_refresh_pending_counters()
+	return res
 
 
 func _on_oliang_pressed() -> void:
@@ -1737,10 +1783,7 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		_boss_timer_sec -= delta
 		_combat_boss_timer_lbl.text = "%.1fs" % maxf(_boss_timer_sec, 0.0)
 		if _boss_timer_sec <= 0.0:
-			_boss_farm_mode = true
-			_wave9_is_boss_retry = true
-			_combat_log_lbl.text = "หมดเวลาบอส! วนฟาร์มเวฟ 1–9 และกด [ท้าบอสอีกครั้ง] เมื่อพร้อม"
-			_spawn_wave(1)
+			enter_boss_farm_mode("หมดเวลาบอส! เข้าโหมด ฟาร์มซอยหาทุน (เวฟ 1–8) กด [ท้าชนบอส] เมื่อพร้อม")
 			return
 
 	# Player auto-attack speed: 1 AGI = +0.03 attacks/sec
@@ -1771,10 +1814,18 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 			_apply_enemy_damage(sk_dmg, "ลูกน้องมือขวาช่วยยิงเสริม! -%.0f" % sk_dmg)
 
 
-func _enemy_perform_attack(ent: Dictionary) -> void:
+func _enemy_perform_attack(ent: Dictionary, bypass_qte: bool = false) -> void:
 	var edata: Dictionary = ent.get("data", {}) as Dictionary
 	var is_boss_or_rival: bool = bool(ent.get("is_boss", false)) or bool(ent.get("is_rival", false))
 	var raw_dmg: float = float(ent.get("atk_dmg", 10.0))
+
+	# Patch F: Wave 9 Rival & Wave 10 Boss heavy windup triggers 1.0s Perfect Counter QTE ([!] สวนเลย!)
+	if is_boss_or_rival and not bypass_qte and not _qte_active:
+		var atk_cnt: int = int(ent.get("heavy_counter", 0)) + 1
+		ent["heavy_counter"] = atk_cnt
+		if atk_cnt % 2 == 0:
+			_start_perfect_counter_qte(ent, raw_dmg * 1.45)
+			return
 
 	# Enemy lunge forward toward player
 	var node: Node2D = ent.get("node", null) as Node2D
@@ -1886,6 +1937,7 @@ func _trigger_knockout() -> void:
 		return
 	_is_knocked_out = true
 	_knockout_timer = KNOCKOUT_DURATION_SEC
+	_cancel_perfect_counter_qte()
 	if _current_wave == 1:
 		_wave1_ko_streak += 1
 	else:
@@ -1922,8 +1974,9 @@ func _complete_respawn() -> void:
 		elif _combat_log_lbl != null:
 			_combat_log_lbl.text = "ฟื้นที่คลินิกซอย! แนะนำอัป Stat หรือใช้สกิล AoE"
 	if _current_wave == 10:
-		_boss_farm_mode = true
-		_wave9_is_boss_retry = true
+		enter_boss_farm_mode("น็อกหน้าบอส! สลับเข้าโหมด ฟาร์มซอยหาทุน (เวฟ 1–8) กด [ท้าชนบอส] เมื่อพร้อม")
+		_refresh_player_max_hp(true)
+		return
 	_spawn_wave(1)
 	_refresh_player_max_hp(true)
 
@@ -2035,9 +2088,17 @@ func _perform_idle_attack() -> void:
 
 	if _summon_boys_sec > 0.0:
 		dmg *= 1.45
+	if _fire_fist_sec > 0.0:
+		dmg *= 1.60
+		extra_tag += " [หมัดไฟ!]"
+	if _armor_break_sec > 0.0:
+		dmg *= (1.0 + _armor_break_pct)
 
 	if is_crit:
 		_trigger_screen_shake(4.5, 0.12)
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("trigger_hitstop"):
+			vfx.call("trigger_hitstop", 0.04)
 	_play_sfx("crit_hit" if is_crit else "punch", 0.08)
 	var log_txt: String = ("CRIT! -%.0f%s" % [dmg, extra_tag]) if is_crit else ("-%.0f%s" % [dmg, extra_tag])
 	if is_aoe:
@@ -2054,6 +2115,10 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	var hits: int = maxi(int(move_data.get("hits", 1)), 1)
 	var pm: float = float(move_data.get("power_mult", 1.2)) * (1.0 + float(level - 1) * 0.12)
 	var total_dmg: float = (18.0 + float(pwr) * 3.0 + (float(aura) * 2.5 if str(move_data.get("scale_stat", "")) == "AURA" else 0.0)) * pm * float(hits)
+	if _fire_fist_sec > 0.0:
+		total_dmg *= 1.60
+	if _armor_break_sec > 0.0:
+		total_dmg *= (1.0 + _armor_break_pct)
 	if bool(move_data.get("true_hit", false)):
 		_true_hit_sec = 4.0
 	if float(move_data.get("stun_sec", 0.0)) > 0.0:
@@ -2087,6 +2152,9 @@ func _apply_enemy_damage(dmg: float, label_text: String, is_heavy: bool = false)
 
 
 func _apply_aoe_damage(dmg: float, label_text: String, is_heavy: bool = false) -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("spawn_shockwave_ring") and _enemies_root != null:
+		vfx.call("spawn_shockwave_ring", _enemies_root, Vector2(280.0, FRONT_LANE_Y - 18.0), Color("#fde047") if is_heavy else Color("#fb923c"), 115.0)
 	var snapshot: Array[Dictionary] = []
 	for ent in _active_enemies:
 		if not bool(ent.get("dying", false)):
@@ -2105,11 +2173,19 @@ func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is
 		hp_bar.value = new_hp
 
 	if show_dmg_num and dmg >= 1.0:
-		var tx: float = float(ent.get("x", 260.0)) + randf_range(-12.0, 12.0) - 18.0
-		var ty: float = float(ent.get("y", FRONT_LANE_Y)) - 76.0
+		var ex_pos: float = float(ent.get("x", 260.0))
+		var ey_pos: float = float(ent.get("y", FRONT_LANE_Y))
+		var tx: float = ex_pos + randf_range(-12.0, 12.0) - 18.0
+		var ty: float = ey_pos - 76.0
 		var col: Color = Color("#fde047") if is_crit_or_heavy else Color("#ffffff")
 		var fsz: int = 22 if is_crit_or_heavy else 14
-		_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 0.9)
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("spawn_punchy_damage_text"):
+			vfx.call("spawn_punchy_damage_text", floating_text_layer, "%.0f" % dmg, Vector2(tx, ty), col, fsz, is_crit_or_heavy, 0.92)
+		else:
+			_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 0.9)
+		if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
+			vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_crit_or_heavy)
 		_play_enemy_entity_hit_feedback(ent, is_crit_or_heavy)
 
 	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
@@ -2160,8 +2236,15 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	ent["dying"] = true
 	var is_boss: bool = bool(ent.get("is_boss", false))
 	var is_rival: bool = bool(ent.get("is_rival", false))
+	if is_boss or is_rival:
+		_cancel_perfect_counter_qte()
 	_play_sfx("coin")
 	_spawn_death_flyoff_and_orbs(ent)
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("spawn_hud_magnet_orbs"):
+		var ex_g: float = float(ent.get("x", 280.0))
+		vfx.call("spawn_hud_magnet_orbs", Vector2(ex_g, 300.0), true, 3 if (is_boss or is_rival) else 2)
+		vfx.call("spawn_hud_magnet_orbs", Vector2(ex_g, 280.0), false, 2)
 	_active_enemies.erase(ent)
 	_recompute_enemy_stop_positions()
 
@@ -2176,6 +2259,12 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	SaveManager.add_exp(exp_gain, false)
 	NetworkService.grant_stat_exp("CHA", 5)
 
+	# Fortune Teller Crew passive: chance for bonus S Shard on kills/clears
+	var crew_shard_ch: float = float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0))
+	if crew_shard_ch > 0.0 and randf() < crew_shard_ch:
+		SaveManager.add_shards("S", 1)
+		_spawn_floating_text("+1 S Shard (หมอดู!)", Vector2(220.0, 210.0), Color("#c084fc"), 13)
+
 	if is_rival:
 		_wave9_defeated = true
 		_btn_steal_rival.visible = true
@@ -2183,8 +2272,14 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		_btn_wave9_share_fb.visible = true
 		_btn_wave9_share_tg.visible = true
 		_heal_player_wave_clear()
+		var bounty_note: String = ""
+		var active_wanted: Dictionary = SaveManager.get_active_wanted_poster()
+		if not active_wanted.is_empty():
+			var b_res: Dictionary = NetworkService.claim_wanted_bounty(str(active_wanted.get("id", "")), "wave9")
+			if bool(b_res.get("ok", false)):
+				bounty_note = " + ล่าค่าหัว +%d$ +%dS!" % [int(b_res.get("cash_gained", 0)), int(b_res.get("shards_gained", 0))]
 		if _combat_log_lbl != null:
-			_combat_log_lbl.text = "ชนะคู่ปรับเวฟ 9! +%d$ +%d EXP (x2.5 EXP)" % [cash_gain, exp_gain]
+			_combat_log_lbl.text = "ชนะคู่ปรับเวฟ 9! +%d$ +%d EXP (x2.5 EXP)%s" % [cash_gain, exp_gain, bounty_note]
 		_spawn_wave(10)
 		return
 	elif is_boss:
@@ -2194,8 +2289,21 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 			var drop: Dictionary = ConfigManager.generate_random_equipment_item()
 			if not drop.is_empty():
 				NetworkService.grant_item_to_player(drop, "boss")
-				bonus_note = " + [%s] %s" % [str(drop.get("rarity", "C")), str(drop.get("name", ""))]
+				var drop_rar: String = str(drop.get("rarity", "C")).to_upper()
+				bonus_note = " + [%s] %s" % [drop_rar, str(drop.get("name", ""))]
+				if drop_rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
+					var is_rare_am: bool = (str(drop.get("category", "")) == "amulet" and drop_rar in ["S", "LEGEND", "MYTHIC"])
+					vfx.call("open_reveal_cutscene", {
+						"source": "boss_drop",
+						"rarity": drop_rar,
+						"title": "[%s] %s" % [drop_rar, str(drop.get("name_th", drop.get("name", "")))],
+						"detail": str(drop.get("passive_desc_th", "ดรอปจากบอสประจำ Stage!")),
+						"icon_path": str(drop.get("icon_path", "")),
+						"amulet_chain_item": drop.duplicate(true) if is_rare_am else {},
+					})
 		_boss_farm_mode = false
+		SaveManager.set_boss_farm_mode(false)
+		_refresh_boss_farm_ui()
 		_wave9_is_boss_retry = false
 		_wave1_ko_streak = 0
 		if bool(passives.get("stage_clear_vespa", false)):
@@ -2212,7 +2320,8 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 			if _wave_killed_count >= _wave_quota:
 				_heal_player_wave_clear()
 				var next_w: int = _current_wave + 1
-				if _boss_farm_mode and next_w >= 10:
+				# Patch F: In Boss Farm Mode ("ฟาร์มซอยหาทุน"), loop Waves 1–8 safely!
+				if _boss_farm_mode and next_w >= 9:
 					next_w = 1
 				_spawn_wave(next_w)
 				return
@@ -2252,7 +2361,8 @@ func _refresh_combat_ui() -> void:
 		return
 	var stage_num: int = SaveManager.get_current_stage()
 	if _current_wave <= 8:
-		_combat_header_lbl.text = "Stage %d-%d  (กำจัด %d/%d)" % [stage_num, _current_wave, _wave_killed_count, _wave_quota]
+		var farm_tag: String = " [ฟาร์มซอยหาทุน]" if _boss_farm_mode else ""
+		_combat_header_lbl.text = "Stage %d-%d%s  (กำจัด %d/%d)" % [stage_num, _current_wave, farm_tag, _wave_killed_count, _wave_quota]
 		_combat_boss_timer_lbl.text = "ฝูง %d/%d" % [_active_enemies.size(), _max_active_enemies]
 	var front: Dictionary = _get_front_enemy()
 	if front.is_empty():
@@ -2268,6 +2378,7 @@ func _refresh_combat_ui() -> void:
 		_combat_enemy_hp_bar.max_value = maxf(float(front.get("max_hp", 1.0)), 1.0)
 		_combat_enemy_hp_bar.value = float(front.get("hp", 0.0))
 	_update_player_hp_ui()
+	_refresh_boss_farm_ui()
 
 
 # --- Public Helpers for Patch E Headless Verification ---
@@ -2302,5 +2413,459 @@ func force_spawn_swarm_enemy() -> bool:
 
 func tick_combat_for_test(delta: float) -> void:
 	_tick_patch_c_idle_combat(delta)
+	_tick_patch_f_systems(delta)
+
+
+# ==============================================================================
+# PATCH F: Steal Timing Bar, Perfect Counter QTE, 5-Member Gang Crew Sprites,
+# Leave/Fight Boss Mode ("ฟาร์มซอยหาทุน"), and Passing Bonus Cart
+# ==============================================================================
+
+const STEAL_TIMING_MODAL_SCENE: PackedScene = preload("res://scenes/soi_patrol/steal_timing_modal.tscn")
+const PASSING_CART_MIN_SEC := 60.0
+const PASSING_CART_MAX_SEC := 90.0
+
+var _steal_timing_modal: Control = null
+
+# Perfect Counter QTE ([!] สวนเลย!)
+var _btn_perfect_counter: Button = null
+var _qte_active: bool = false
+var _qte_timer: float = 0.0
+var _qte_target_ent: Dictionary = {}
+var _qte_pending_dmg: float = 0.0
+
+# Boss Farm Mode glowing stage button ([ท้าชนบอส Stage X])
+var _btn_stage_challenge_boss: Button = null
+
+# Visible 5-Member Gang Crew mini-sprites behind player
+var _crew_sprites_root: Node2D = null
+var _crew_sprite_nodes: Array[Node2D] = []
+var _crew_timers: Dictionary = {
+	"crew_oliang_kid": 0.0,
+	"crew_somtum_auntie": 0.0,
+	"crew_tech_student": 0.0,
+	"crew_win_moto": 0.0,
+}
+var _crew_bob_phase: float = 0.0
+var _armor_break_sec: float = 0.0
+var _armor_break_pct: float = 0.20
+
+# Passing Bonus Cart (รถซาเล้งของหลุด / นกพิราบ) + Fire-Fist Buff
+var _btn_passing_cart: Button = null
+var _passing_cart_active: bool = false
+var _passing_cart_cooldown: float = 65.0
+var _passing_cart_x: float = 560.0
+var _passing_cart_type: String = "cart"
+var _passing_cart_reward_panel: PanelContainer = null
+var _passing_cart_reward_lbl: Label = null
+var _btn_passing_cart_share: Button = null
+var _last_cart_reward_type: String = ""
+var _cart_banner_timer: float = 0.0
+var _fire_fist_sec: float = 0.0
+
+
+func _setup_patch_f_systems() -> void:
+	# 1. Steal Timing Modal
+	if STEAL_TIMING_MODAL_SCENE != null:
+		_steal_timing_modal = STEAL_TIMING_MODAL_SCENE.instantiate() as Control
+		add_child(_steal_timing_modal)
+		if _steal_timing_modal.has_signal("timing_completed"):
+			_steal_timing_modal.connect("timing_completed", Callable(self, "_on_steal_timing_completed"))
+
+	var overlay: Control = get_node_or_null("%StageOverlay") as Control
+	if overlay != null:
+		# 2. Perfect Counter QTE button ([!] สวนเลย!)
+		_btn_perfect_counter = Button.new()
+		_btn_perfect_counter.name = "BtnPerfectCounter"
+		_btn_perfect_counter.visible = false
+		_btn_perfect_counter.text = "[!] สวนเลย!"
+		_btn_perfect_counter.custom_minimum_size = Vector2(156, 48)
+		_btn_perfect_counter.position = Vector2(180.0, 148.0)
+		_btn_perfect_counter.add_theme_font_size_override("font_size", 18)
+		_style_button(_btn_perfect_counter, Color("#dc2626"), Color("#fde047"), COLOR_CREAM)
+		_btn_perfect_counter.pressed.connect(trigger_perfect_counter)
+		overlay.add_child(_btn_perfect_counter)
+
+		# 3. Glowing golden [ท้าชนบอส Stage X] button on top of combat viewport
+		_btn_stage_challenge_boss = Button.new()
+		_btn_stage_challenge_boss.name = "BtnStageChallengeBoss"
+		_btn_stage_challenge_boss.visible = false
+		_btn_stage_challenge_boss.custom_minimum_size = Vector2(204, 34)
+		_btn_stage_challenge_boss.position = Vector2(156.0, 6.0)
+		_btn_stage_challenge_boss.add_theme_font_size_override("font_size", 12)
+		_style_button(_btn_stage_challenge_boss, Color("#d97706"), Color("#fde047"), COLOR_CREAM)
+		_btn_stage_challenge_boss.pressed.connect(challenge_stage_boss)
+		overlay.add_child(_btn_stage_challenge_boss)
+
+		# 4. Passing Bonus Cart clickable button gliding across background lane
+		_btn_passing_cart = Button.new()
+		_btn_passing_cart.name = "BtnPassingCart"
+		_btn_passing_cart.visible = false
+		_btn_passing_cart.custom_minimum_size = Vector2(146, 30)
+		_btn_passing_cart.position = Vector2(560.0, 56.0)
+		_btn_passing_cart.add_theme_font_size_override("font_size", 11)
+		_style_button(_btn_passing_cart, Color("#b45309"), Color("#fde047"), COLOR_CREAM)
+		_btn_passing_cart.pressed.connect(_on_passing_cart_tapped)
+		overlay.add_child(_btn_passing_cart)
+
+		# 4b. Passing Cart reward toast with optional Share for x2
+		_passing_cart_reward_panel = PanelContainer.new()
+		_passing_cart_reward_panel.visible = false
+		_passing_cart_reward_panel.position = Vector2(56.0, 92.0)
+		_passing_cart_reward_panel.custom_minimum_size = Vector2(404, 40)
+		_passing_cart_reward_panel.add_theme_stylebox_override("panel", _make_box(Color("#7c2d12"), Color("#fde047"), 8, 2))
+		overlay.add_child(_passing_cart_reward_panel)
+		var cr_row := HBoxContainer.new()
+		cr_row.add_theme_constant_override("separation", 6)
+		_passing_cart_reward_panel.add_child(cr_row)
+		_passing_cart_reward_lbl = Label.new()
+		_passing_cart_reward_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_passing_cart_reward_lbl.add_theme_font_size_override("font_size", 11)
+		_passing_cart_reward_lbl.add_theme_color_override("font_color", COLOR_CREAM)
+		_passing_cart_reward_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		cr_row.add_child(_passing_cart_reward_lbl)
+		_btn_passing_cart_share = Button.new()
+		_btn_passing_cart_share.text = "แชร์รับ x2!"
+		_btn_passing_cart_share.custom_minimum_size = Vector2(88, 28)
+		_btn_passing_cart_share.add_theme_font_size_override("font_size", 11)
+		_style_button(_btn_passing_cart_share, Color("#1877f2"), Color("#fde047"), COLOR_CREAM)
+		_btn_passing_cart_share.pressed.connect(_on_passing_cart_share_x2)
+		cr_row.add_child(_btn_passing_cart_share)
+
+	# 5. Visible 5-Member Gang Crew mini-sprites behind player
+	var chars_layer: Node2D = player_avatar.get_parent() as Node2D if player_avatar != null else passerby_root
+	if chars_layer != null:
+		_crew_sprites_root = Node2D.new()
+		_crew_sprites_root.name = "GangCrewSpritesRoot"
+		_crew_sprites_root.z_index = 2
+		chars_layer.add_child(_crew_sprites_root)
+
+	if not EventBus.gang_crew_changed.is_connected(_on_gang_crew_changed):
+		EventBus.gang_crew_changed.connect(_on_gang_crew_changed)
+
+	_boss_farm_mode = SaveManager.is_boss_farm_mode()
+	_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
+	_sync_gang_crew_sprites()
+	_refresh_boss_farm_ui()
+
+
+func _tick_patch_f_systems(delta: float) -> void:
+	if _fire_fist_sec > 0.0:
+		_fire_fist_sec = maxf(_fire_fist_sec - delta, 0.0)
+	if _armor_break_sec > 0.0:
+		_armor_break_sec = maxf(_armor_break_sec - delta, 0.0)
+	if _cart_banner_timer > 0.0:
+		_cart_banner_timer -= delta
+		if _cart_banner_timer <= 0.0 and _passing_cart_reward_panel != null:
+			_passing_cart_reward_panel.visible = false
+
+	_tick_perfect_counter_qte(delta)
+	_tick_gang_crew_combat(delta)
+	_tick_passing_bonus_cart(delta)
+
+
+# --- Perfect Counter QTE ([!] สวนเลย!) ---
+
+func _start_perfect_counter_qte(ent: Dictionary, pending_dmg: float) -> void:
+	_qte_active = true
+	_qte_timer = 1.0
+	_qte_target_ent = ent
+	_qte_pending_dmg = pending_dmg
+	var visual: Node2D = ent.get("visual", null) as Node2D
+	if visual != null and is_instance_valid(visual):
+		visual.modulate = Color(2.2, 0.55, 0.35, 1.0)
+	_spawn_floating_text("ระวังท่าหนัก!", Vector2(float(ent.get("x", 320.0)) - 38.0, FRONT_LANE_Y - 108.0), Color("#f97316"), 15, 1.0)
+	if _btn_perfect_counter != null:
+		_btn_perfect_counter.visible = true
+		_btn_perfect_counter.text = "[!] สวนเลย! (1.0s)"
+	_play_sfx("bell")
+
+
+func _cancel_perfect_counter_qte() -> void:
+	_qte_active = false
+	_qte_timer = 0.0
+	if not _qte_target_ent.is_empty():
+		var visual: Node2D = _qte_target_ent.get("visual", null) as Node2D
+		if visual != null and is_instance_valid(visual):
+			visual.modulate = Color.WHITE
+	_qte_target_ent = {}
+	if _btn_perfect_counter != null:
+		_btn_perfect_counter.visible = false
+
+
+func _tick_perfect_counter_qte(delta: float) -> void:
+	if not _qte_active:
+		return
+	_qte_timer -= delta
+	if _btn_perfect_counter != null:
+		_btn_perfect_counter.text = "[!] สวนเลย! (%.1fs)" % maxf(_qte_timer, 0.0)
+		var pulse: float = 1.0 + sin(_qte_timer * 24.0) * 0.07
+		_btn_perfect_counter.scale = Vector2(pulse, pulse)
+	if _qte_timer <= 0.0:
+		var ent_copy: Dictionary = _qte_target_ent
+		var dmg_copy: float = _qte_pending_dmg
+		_cancel_perfect_counter_qte()
+		if not ent_copy.is_empty() and not bool(ent_copy.get("dying", false)):
+			apply_incoming_damage(dmg_copy, true, false)
+
+
+func trigger_perfect_counter() -> Dictionary:
+	if not _qte_active:
+		return {"ok": false, "reason": "no_qte_active"}
+	var target: Dictionary = _qte_target_ent if not _qte_target_ent.is_empty() else _get_front_enemy()
+	_cancel_perfect_counter_qte()
+	if target.is_empty():
+		return {"ok": false, "reason": "no_target"}
+
+	var pwr: int = maxi(int(SaveManager.computed_stats.get("PWR", 1)), 1)
+	var base_dmg: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 3))
+	var counter_dmg: float = base_dmg * 3.0
+	if _fire_fist_sec > 0.0:
+		counter_dmg *= 1.60
+
+	_play_player_lunge()
+	_trigger_screen_shake(9.0, 0.24)
+	_play_sfx("crit_hit")
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null:
+		if vfx.has_method("trigger_hitstop"):
+			vfx.call("trigger_hitstop", 0.04)
+		if vfx.has_method("play_screen_flash"):
+			vfx.call("play_screen_flash", Color("#fde047"), 0.50, 0.26)
+		if vfx.has_method("spawn_shockwave_ring") and _enemies_root != null:
+			vfx.call("spawn_shockwave_ring", _enemies_root, Vector2(float(target.get("x", 300.0)), FRONT_LANE_Y - 22.0), Color("#fde047"), 145.0)
+
+	# Heavy knockback + brief stun
+	target["x"] = minf(float(target.get("x", 300.0)) + 48.0, 480.0)
+	_enemy_stun_sec = maxf(_enemy_stun_sec, 1.2)
+	_spawn_floating_text("สวนหมัดเทพ! 3x!", Vector2(140.0, 148.0), Color("#fde047"), 24, 1.5)
+	var tname: String = str(target.get("name", "บอส"))
+	_apply_damage_to_entity(target, counter_dmg, "สวนหมัดเทพ! (3x Crit Counter) -%.0f!" % counter_dmg, true, true)
+	EventBus.perfect_counter_triggered.emit(counter_dmg, tname)
+	return {"ok": true, "damage": counter_dmg, "target": tname}
+
+
+func trigger_perfect_counter_window_for_test() -> bool:
+	var target: Dictionary = _get_front_enemy()
+	if target.is_empty():
+		return false
+	_start_perfect_counter_qte(target, float(target.get("atk_dmg", 20.0)) * 1.45)
+	return _qte_active
+
+
+# --- Leave Boss / Fight Boss Mode ("ฟาร์มซอยหาทุน" + [ท้าชนบอส Stage X]) ---
+
+func enter_boss_farm_mode(reason_msg: String = "") -> void:
+	_boss_farm_mode = true
+	_wave9_is_boss_retry = true
+	SaveManager.set_boss_farm_mode(true)
+	if _combat_log_lbl != null and not reason_msg.is_empty():
+		_combat_log_lbl.text = reason_msg
+	_refresh_boss_farm_ui()
+	_spawn_wave(1)
+
+
+func challenge_stage_boss() -> void:
+	_boss_farm_mode = false
+	SaveManager.set_boss_farm_mode(false)
+	_refresh_boss_farm_ui()
+	_spawn_wave(10)
+
+
+func is_boss_farm_mode() -> bool:
+	return _boss_farm_mode
+
+
+func _refresh_boss_farm_ui() -> void:
+	var st: int = SaveManager.get_current_stage()
+	if _btn_stage_challenge_boss != null:
+		_btn_stage_challenge_boss.visible = _boss_farm_mode
+		_btn_stage_challenge_boss.text = "[ท้าชนบอส Stage %d]" % st
+	if _btn_retry_boss != null:
+		_btn_retry_boss.visible = _boss_farm_mode
+		_btn_retry_boss.text = "ท้าชนบอส Stage %d" % st
+
+
+# --- 5-Member Gang Crew Mini-Sprites & Periodic Combat Effects ---
+
+func _on_gang_crew_changed(_crew_state: Dictionary) -> void:
+	_sync_gang_crew_sprites()
+
+
+func _sync_gang_crew_sprites() -> void:
+	if _crew_sprites_root == null:
+		return
+	for ch in _crew_sprites_root.get_children():
+		ch.queue_free()
+	_crew_sprite_nodes.clear()
+
+	var hired: Array[Dictionary] = SaveManager.get_hired_crew_members()
+	var offsets: Array[Vector2] = [
+		Vector2(-38.0, 14.0),
+		Vector2(-66.0, -4.0),
+		Vector2(-92.0, 16.0),
+		Vector2(-52.0, -24.0),
+		Vector2(-82.0, -20.0),
+	]
+	for i in range(hired.size()):
+		var info: Dictionary = hired[i]
+		var mini := Node2D.new()
+		var off: Vector2 = offsets[i % offsets.size()]
+		mini.position = _player_base_pos + off
+		mini.set_meta("base_pos", mini.position)
+		mini.set_meta("crew_id", str(info.get("id", "")))
+
+		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
+		mini.add_child(_make_poly(_circle_points(Vector2.ZERO, 15.0, 12), Color("#111827")))
+		mini.add_child(_make_poly(_circle_points(Vector2.ZERO, 12.5, 12), tint_col))
+		mini.add_child(_make_poly(_circle_points(Vector2(3.5, -3.0), 2.2, 6), COLOR_CREAM))
+		mini.add_child(_make_poly(_circle_points(Vector2(8.0, -3.0), 2.2, 6), COLOR_CREAM))
+
+		var tag := Label.new()
+		tag.text = str(info.get("short_tag", "แก๊ง"))
+		tag.position = Vector2(-24.0, -28.0)
+		tag.size = Vector2(48.0, 14.0)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size", 8)
+		tag.add_theme_color_override("font_color", COLOR_CREAM)
+		tag.add_theme_color_override("font_outline_color", Color("#111827"))
+		tag.add_theme_constant_override("outline_size", 2)
+		mini.add_child(tag)
+
+		_crew_sprites_root.add_child(mini)
+		_crew_sprite_nodes.append(mini)
+
+
+func get_visible_crew_sprite_count() -> int:
+	return _crew_sprite_nodes.size()
+
+
+func _tick_gang_crew_combat(delta: float) -> void:
+	if _is_knocked_out:
+		return
+	_crew_bob_phase += delta * 7.5
+	for i in range(_crew_sprite_nodes.size()):
+		var n: Node2D = _crew_sprite_nodes[i]
+		if is_instance_valid(n):
+			var bp: Vector2 = n.get_meta("base_pos", _player_base_pos) as Vector2
+			n.position = bp + Vector2(0.0, absf(sin(_crew_bob_phase + float(i) * 1.1)) * -4.0)
+
+	if _get_front_enemy().is_empty():
+		return
+
+	# 1. crew_oliang_kid: periodic HP heal splashes during swarm
+	var oliang_p: Dictionary = SaveManager.get_crew_power("crew_oliang_kid")
+	if bool(oliang_p.get("hired", false)):
+		_crew_timers["crew_oliang_kid"] = float(_crew_timers.get("crew_oliang_kid", 0.0)) + delta
+		if float(_crew_timers["crew_oliang_kid"]) >= float(oliang_p.get("interval_sec", 5.0)):
+			_crew_timers["crew_oliang_kid"] = 0.0
+			var heal_v: float = float(oliang_p.get("effective_value", 12.0))
+			if _player_hp < _player_max_hp:
+				_player_hp = minf(_player_hp + heal_v, _player_max_hp)
+				_update_player_hp_ui()
+				_spawn_floating_text("โอเลี้ยง +%.0f HP" % heal_v, _player_base_pos + Vector2(-34.0, -76.0), Color("#38bdf8"), 12)
+
+	# 2. crew_somtum_auntie: AoE mortar-pestle throw against multiple enemies
+	var somtum_p: Dictionary = SaveManager.get_crew_power("crew_somtum_auntie")
+	if bool(somtum_p.get("hired", false)):
+		_crew_timers["crew_somtum_auntie"] = float(_crew_timers.get("crew_somtum_auntie", 0.0)) + delta
+		if float(_crew_timers["crew_somtum_auntie"]) >= float(somtum_p.get("interval_sec", 4.5)):
+			_crew_timers["crew_somtum_auntie"] = 0.0
+			var aoe_dmg: float = float(somtum_p.get("effective_value", 16.0))
+			_apply_aoe_damage(aoe_dmg, "เจ๊ส้มตำปาสาก AoE! -%.0f" % aoe_dmg, false)
+
+	# 3. crew_tech_student: heavy armor-break strike on Boss / Wave 9 Rival (or front target)
+	var tech_p: Dictionary = SaveManager.get_crew_power("crew_tech_student")
+	if bool(tech_p.get("hired", false)):
+		_crew_timers["crew_tech_student"] = float(_crew_timers.get("crew_tech_student", 0.0)) + delta
+		if float(_crew_timers["crew_tech_student"]) >= float(tech_p.get("interval_sec", 5.5)):
+			_crew_timers["crew_tech_student"] = 0.0
+			var t_dmg: float = float(tech_p.get("effective_value", 26.0))
+			var ab_pct: float = float(tech_p.get("secondary_value", 0.20))
+			if _current_wave >= 9:
+				t_dmg *= 1.5
+			_armor_break_sec = 4.0
+			_armor_break_pct = ab_pct
+			_apply_enemy_damage(t_dmg, "ช่างกลฟาดเจาะเกราะ (+%.0f%% DMG)! -%.0f" % [ab_pct * 100.0, t_dmg], true)
+
+
+# --- Passing Bonus Cart ("รถซาเล้งของหลุด / นกพิราบ") ---
+
+func spawn_passing_bonus_cart_now() -> void:
+	if _btn_passing_cart == null:
+		return
+	_passing_cart_active = true
+	_passing_cart_x = maxf(patrol_stage_panel.size.x, 516.0) + 12.0
+	_passing_cart_type = "cart" if (randi() % 2 == 0) else "pigeon"
+	_btn_passing_cart.text = "[รถซาเล้งของหลุด!]" if _passing_cart_type == "cart" else "[นกพิราบส่งของ!]"
+	_btn_passing_cart.position = Vector2(_passing_cart_x, 52.0 if _passing_cart_type == "pigeon" else 74.0)
+	_btn_passing_cart.visible = true
+
+
+func _tick_passing_bonus_cart(delta: float) -> void:
+	if _btn_passing_cart == null:
+		return
+	if _passing_cart_active:
+		var spd: float = 96.0 if _passing_cart_type == "pigeon" else 68.0
+		_passing_cart_x -= spd * delta
+		_btn_passing_cart.position.x = _passing_cart_x
+		if _passing_cart_x < -160.0:
+			_passing_cart_active = false
+			_btn_passing_cart.visible = false
+			_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
+	else:
+		_passing_cart_cooldown -= delta
+		if _passing_cart_cooldown <= 0.0:
+			spawn_passing_bonus_cart_now()
+
+
+func _on_passing_cart_tapped() -> void:
+	if not _passing_cart_active:
+		return
+	_passing_cart_active = false
+	if _btn_passing_cart != null:
+		_btn_passing_cart.visible = false
+	_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
+
+	var res: Dictionary = NetworkService.claim_passing_cart_reward("", false)
+	_apply_passing_cart_effects(res)
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null:
+		if vfx.has_method("play_screen_flash"):
+			vfx.call("play_screen_flash", Color("#fde047"), 0.42, 0.28)
+		if vfx.has_method("spawn_hud_magnet_orbs") and int(res.get("cash_gained", 0)) > 0:
+			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 140.0), true, 4)
+
+	_last_cart_reward_type = str(res.get("reward_type", ""))
+	if _passing_cart_reward_panel != null and _passing_cart_reward_lbl != null:
+		_passing_cart_reward_lbl.text = "%s %s" % [str(res.get("title", "")), str(res.get("summary", ""))]
+		_passing_cart_reward_panel.visible = true
+		_cart_banner_timer = 7.0
+
+
+func _on_passing_cart_share_x2() -> void:
+	if _last_cart_reward_type.is_empty():
+		return
+	var sm: Node = get_node_or_null("/root/ShareManager")
+	if sm != null and sm.has_method("share_to_telegram"):
+		sm.call("share_to_telegram", "ฉันเก็บรถซาเล้งของหลุดรับโบนัส x2 ในเกม 2499 อันธพาลครองเมือง!", "passing_cart")
+	var bonus_res: Dictionary = NetworkService.claim_passing_cart_reward(_last_cart_reward_type, false)
+	_apply_passing_cart_effects(bonus_res)
+	_last_cart_reward_type = ""
+	if _passing_cart_reward_panel != null:
+		_passing_cart_reward_panel.visible = false
+	_spawn_floating_text("แชร์รับ x2 สำเร็จ!", Vector2(180.0, 120.0), Color("#fde047"), 18, 1.4)
+
+
+func _apply_passing_cart_effects(res: Dictionary) -> void:
+	_play_sfx("gacha_ssr")
+	if bool(res.get("reset_move_cds", false)) and _combat_moves_bar != null and _combat_moves_bar.has_method("reset_all_cooldowns"):
+		_combat_moves_bar.call("reset_all_cooldowns")
+	var ff: float = float(res.get("fire_fist_sec", 0.0))
+	if ff > 0.0:
+		_fire_fist_sec += ff
+	_spawn_floating_text(str(res.get("summary", "รับของหลุด!")), Vector2(140.0, 118.0), Color("#fde047"), 15, 1.5)
+
 
 

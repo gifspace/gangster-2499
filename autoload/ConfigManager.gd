@@ -1481,3 +1481,62 @@ func get_stat_exp_to_next(stat_level: int) -> int:
 	return maxi(int(round(60.0 * pow(float(lv), 1.25))), 1)
 
 
+# --- Patch F: 5-Member Gang Crew & Lv.10 / 25 / 50 x2 Milestones ---
+
+func get_gang_crew_config() -> Dictionary:
+	var raw: Variant = _config.get("gang_crew", {})
+	if raw is Dictionary and not (raw as Dictionary).is_empty():
+		return (raw as Dictionary).duplicate(true)
+	return {
+		"milestones": [10, 25, 50],
+		"milestone_mult": 2,
+		"upgrade_formula": {"cost_multiplier": 1.38},
+		"members": [],
+	}
+
+
+func get_gang_crew_members() -> Array[Dictionary]:
+	var cfg: Dictionary = get_gang_crew_config()
+	var raw_arr: Variant = cfg.get("members", [])
+	var result: Array[Dictionary] = []
+	if raw_arr is Array:
+		for entry in (raw_arr as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	return result
+
+
+func get_gang_crew_member(crew_id: String) -> Dictionary:
+	var clean_id: String = crew_id.strip_edges()
+	for m in get_gang_crew_members():
+		if str(m.get("id", "")) == clean_id:
+			return m
+	return {}
+
+
+func get_milestone_levels() -> Array[int]:
+	var cfg: Dictionary = get_gang_crew_config()
+	var raw_arr: Variant = cfg.get("milestones", [10, 25, 50])
+	var result: Array[int] = []
+	if raw_arr is Array:
+		for v in (raw_arr as Array):
+			result.append(int(v))
+	if result.is_empty():
+		return [10, 25, 50]
+	return result
+
+
+func compute_milestone_multiplier(level: int) -> int:
+	var lv: int = maxi(level, 0)
+	var mult: int = 1
+	for threshold in get_milestone_levels():
+		if lv >= threshold:
+			mult *= 2
+	return mult
+
+
+func get_next_milestone_level(level: int) -> int:
+	for threshold in get_milestone_levels():
+		if level < threshold:
+			return threshold
+	return 0

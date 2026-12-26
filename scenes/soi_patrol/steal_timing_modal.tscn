@@ -1,0 +1,139 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/soi_patrol/steal_timing_modal.gd" id="1_steal_timing"]
+
+[node name="StealTimingModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_steal_timing")
+
+[node name="DimBg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.05, 0.04, 0.03, 0.78)
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ModalCard" type="PanelContainer" parent="CenterBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+
+[node name="CardMargin" type="MarginContainer" parent="CenterBox/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="CardVBox" type="VBoxContainer" parent="CenterBox/ModalCard/CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TitleLabel" type="Label" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+text = "จังหวะมือเบา 2499 — ล้วงกระเป๋า!"
+horizontal_alignment = 1
+
+[node name="TargetInfoLabel" type="Label" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "เป้าหมาย: กุ๊ยท้ายซอย"
+horizontal_alignment = 1
+
+[node name="StatsHintLabel" type="Label" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "DEX 1 | เข็มวิ่ง 1.8s"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BarTrack" type="Panel" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+unique_name_in_owner = true
+clip_contents = true
+custom_minimum_size = Vector2(360, 36)
+layout_mode = 2
+
+[node name="RedFill" type="ColorRect" parent="CenterBox/ModalCard/CardMargin/CardVBox/BarTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 360.0
+offset_bottom = 36.0
+color = Color(0.862745, 0.14902, 0.14902, 1)
+
+[node name="GreenZone" type="ColorRect" parent="CenterBox/ModalCard/CardMargin/CardVBox/BarTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 136.0
+offset_top = 2.0
+offset_right = 224.0
+offset_bottom = 34.0
+color = Color(0.0862745, 0.639216, 0.290196, 1)
+
+[node name="GoldZone" type="ColorRect" parent="CenterBox/ModalCard/CardMargin/CardVBox/BarTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_left = 169.0
+offset_top = 1.0
+offset_right = 191.0
+offset_bottom = 35.0
+color = Color(0.992157, 0.878431, 0.278431, 1)
+
+[node name="NeedleRect" type="ColorRect" parent="CenterBox/ModalCard/CardMargin/CardVBox/BarTrack"]
+unique_name_in_owner = true
+layout_mode = 0
+offset_right = 8.0
+offset_bottom = 36.0
+color = Color(1, 1, 1, 1)
+
+[node name="LegendLabel" type="Label" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "แดง: โดนจับตบสวน | เขียว: สำเร็จ | ทอง: สำเร็จ + ดรอปแรร์ x1.5"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ResultLabel" type="Label" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "กดให้ตรงแถบเขียวหรือทอง!"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="BtnRow" type="HBoxContainer" parent="CenterBox/ModalCard/CardMargin/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BtnStrike" type="Button" parent="CenterBox/ModalCard/CardMargin/CardVBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "[ล้วงจังหวะนี้!]"
+
+[node name="BtnCancel" type="Button" parent="CenterBox/ModalCard/CardMargin/CardVBox/BtnRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(86, 48)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "ถอย"

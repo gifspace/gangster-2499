@@ -94,6 +94,15 @@ func trigger_slot(slot_idx: int) -> Dictionary:
 	return {"ok": true, "move": move_data, "level": lv}
 
 
+func reset_all_cooldowns() -> void:
+	for i in range(_slot_cooldowns.size()):
+		_slot_cooldowns[i] = 0.0
+	_aura_gauge = 100.0
+	if aura_bar != null:
+		aura_bar.value = _aura_gauge
+	refresh_slots()
+
+
 func refresh_slots() -> void:
 	for ch in slots_row.get_children():
 		ch.queue_free()

@@ -251,6 +251,9 @@ func _connect_signals() -> void:
 
 
 func open_amulet_inspect_modal(item_data: Dictionary) -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("is_reveal_open") and bool(vfx.call("is_reveal_open")):
+		return
 	if _amulet_inspect_modal == null or not is_instance_valid(_amulet_inspect_modal):
 		_amulet_inspect_modal = AMULET_INSPECT_MODAL_SCENE.instantiate() as Control
 		add_child(_amulet_inspect_modal)

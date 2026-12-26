@@ -2506,5 +2506,81 @@
         "icon_path": "res://assets/ui/move_whistle_rush.webp"
       }
     ]
+  },
+  "gang_crew": {
+    "milestones": [
+      10,
+      25,
+      50
+    ],
+    "milestone_mult": 2,
+    "upgrade_formula": {
+      "cost_multiplier": 1.38
+    },
+    "members": [
+      {
+        "id": "crew_oliang_kid",
+        "name": "เด็กชงโอเลี้ยง",
+        "role": "heal_splash",
+        "desc": "สาดโอเลี้ยงเย็นฟื้นเลือด HP ระหว่างสู้ฝูงศัตรู",
+        "hire_cost": 250,
+        "interval_sec": 5.0,
+        "base_value": 12.0,
+        "per_level": 4.0,
+        "tint": "#38bdf8",
+        "short_tag": "โอเลี้ยง"
+      },
+      {
+        "id": "crew_somtum_auntie",
+        "name": "เจ๊ส้มตำปากซอย",
+        "role": "aoe_mortar",
+        "desc": "ขว้างครกสาก AoE กระแทกศัตรูหลายตัวพร้อมกัน",
+        "hire_cost": 450,
+        "interval_sec": 4.5,
+        "base_value": 16.0,
+        "per_level": 5.0,
+        "tint": "#f97316",
+        "short_tag": "ส้มตำ"
+      },
+      {
+        "id": "crew_tech_student",
+        "name": "ช่างกลท้ายซอย",
+        "role": "armor_break",
+        "desc": "ฟาดท่อแป๊บเจาะเกราะหนักใส่บอส / คู่ปรับเวฟ 9 (+20% ดาเมจ)",
+        "hire_cost": 750,
+        "interval_sec": 5.5,
+        "base_value": 26.0,
+        "per_level": 8.0,
+        "armor_break_pct": 0.2,
+        "tint": "#ef4444",
+        "short_tag": "ช่างกล"
+      },
+      {
+        "id": "crew_win_moto",
+        "name": "วินมอไซค์ 2499",
+        "role": "cash_collector",
+        "desc": "ซิ่งเก็บเงิน Cash ที่หล่นพร้อมตัวคูณโบนัส",
+        "hire_cost": 600,
+        "interval_sec": 6.0,
+        "base_value": 0.08,
+        "per_level": 0.02,
+        "tint": "#f59e0b",
+        "short_tag": "วิน"
+      },
+      {
+        "id": "crew_fortune_teller",
+        "name": "หมอดูท้ายตลาด",
+        "role": "crit_shard_boost",
+        "desc": "เสริมดวงเพิ่มโอกาสคริติคอล (Crit %) และโอกาสดรอป Shard",
+        "hire_cost": 900,
+        "interval_sec": 0.0,
+        "base_value": 0.02,
+        "per_level": 0.005,
+        "shard_base": 0.02,
+        "shard_per_level": 0.005,
+        "tint": "#a855f7",
+        "short_tag": "หมอดู"
+      }
+    ]
   }
 }
