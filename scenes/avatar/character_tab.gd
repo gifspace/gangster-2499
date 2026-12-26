@@ -525,10 +525,11 @@ func _refresh_inspection_roll() -> void:
 		info_lbl.add_theme_font_size_override("font_size", 13)
 		if is_unlocked and has_part:
 			var part_name: String = str(part_data.get("name", ""))
+			var bonus_int: int = maxi(int(round(bonus_pct)), 1)
 			if not part_name.is_empty():
-				info_lbl.text = "%s: %s (%s +%.0f%%)" % [slot_name, part_name, stat_key, bonus_pct]
+				info_lbl.text = "%s: %s (%s +%d)" % [slot_name, part_name, stat_key, bonus_int]
 			else:
-				info_lbl.text = "%s (%s +%.0f%%)" % [slot_name, stat_key, bonus_pct]
+				info_lbl.text = "%s (%s +%d)" % [slot_name, stat_key, bonus_int]
 			info_lbl.add_theme_color_override("font_color", COLOR_DARK)
 		elif is_unlocked and not has_part:
 			info_lbl.text = "%s (%s) — ยังไม่มี (สุ่มตรวจเพื่อรับ)" % [slot_name, stat_key]
@@ -837,7 +838,7 @@ func _format_mod_summary(mods_variant: Variant) -> String:
 		if key_str.ends_with("_pct"):
 			parts.append("%s +%.0f%%" % [key_str, val * 100.0])
 		else:
-			parts.append("%s +%.0f%%" % [key_str, val])
+			parts.append("%s +%.0f" % [key_str, val])
 	return ", ".join(parts)
 
 
@@ -908,7 +909,9 @@ func _on_roll_parts_pressed() -> void:
 			var pr: String = str(pd.get("rarity", "C")).to_upper()
 			if int(rank_map.get(pr, 0)) > int(rank_map.get(best_r, 0)):
 				best_r = pr
-			parts_summary.append("[%s] %s +%.0f%%" % [pr, str(sid), float(pd.get("bonus_pct", 0.0))])
+			var stat_k: String = ConfigManager.get_body_part_stat_key(str(sid))
+			var b_int: int = maxi(int(round(float(pd.get("bonus_pct", 0.0)))), 1)
+			parts_summary.append("[%s] %s +%d %s" % [pr, str(sid), b_int, stat_k])
 		var vfx: Node = get_node_or_null("/root/VfxManager")
 		if vfx != null and vfx.has_method("open_reveal_cutscene") and not rolled.is_empty():
 			vfx.call("open_reveal_cutscene", {

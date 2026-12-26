@@ -212,6 +212,25 @@ func _run_tests() -> void:
 	var agi_after_reload: int = int((save.call("get_stat_mastery", "AGI") as Dictionary).get("level", 1))
 	_assert(reloaded_ok and agi_after_reload == agi_before_lvl + 1, "Task 1.5: add_stat_exp() auto-level persists to disk and survives load_game() reload")
 
+	# Task 3.1 regression: CharacterTab._format_mod_summary & CodexPanel use flat integers (no '%' or '.1f' on base stats)
+	var ct_packed: PackedScene = load("res://scenes/avatar/character_tab.tscn") as PackedScene
+	var ct_inst: Node = ct_packed.instantiate()
+	root.add_child(ct_inst)
+	await process_frame
+	var mod_txt: String = str(ct_inst.call("_format_mod_summary", {"PWR": 8, "DEX": 3, "crit_pct": 0.15}))
+	_assert(mod_txt.contains("PWR +8") and not mod_txt.contains("PWR +8%") and mod_txt.contains("crit_pct +15%"), "Task 3.1: CharacterTab._format_mod_summary uses flat integers for base stats and '%%' only for _pct (%s)" % mod_txt)
+	ct_inst.queue_free()
+
+	var codex_packed: PackedScene = load("res://scenes/avatar/codex_panel.tscn") as PackedScene
+	var codex_inst: Node = codex_packed.instantiate()
+	root.add_child(codex_inst)
+	await process_frame
+	codex_inst.call("refresh")
+	var codex_lbl: Label = codex_inst.get_node_or_null("%BonusLabel") as Label
+	var codex_txt: String = codex_lbl.text if codex_lbl != null else ""
+	_assert(not codex_txt.is_empty() and not codex_txt.contains(".0") and not codex_txt.contains(".5"), "Task 3.1: CodexPanel permanent stat bonuses render as flat integers without decimals")
+	codex_inst.queue_free()
+
 	# 5. Main shell: DBG hidden by default + short Thai nav labels
 	var main_packed: PackedScene = load("res://scenes/main/main.tscn") as PackedScene
 	var main_inst: Node = main_packed.instantiate()
