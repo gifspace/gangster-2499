@@ -277,12 +277,19 @@ func claim_wanted_bounty(poster_id: String = "", source: String = "wave9", callb
 	return pending
 
 
-func claim_passing_cart_reward(reward_type: String = "", doubled: bool = false, callback: Callable = Callable()) -> Dictionary:
+func claim_passing_cart_reward(reward_type: String = "", doubled: bool = false, callback: Callable = Callable(), claim_token: String = "", is_share_bonus: bool = false) -> Dictionary:
 	if USE_MOCK:
-		var res: Dictionary = SaveManager.claim_passing_cart_reward(reward_type, -1, doubled)
+		var res: Dictionary = SaveManager.claim_passing_cart_reward(reward_type, -1, doubled, claim_token, is_share_bonus)
 		_finish("patrol/passing_cart", bool(res.get("ok", false)), res, callback)
 		return res
-	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "reward_type": reward_type, "doubled": doubled}
+	var pending: Dictionary = {
+		"ok": false,
+		"reason": "remote_not_configured",
+		"reward_type": reward_type,
+		"doubled": doubled,
+		"claim_token": claim_token,
+		"is_share_bonus": is_share_bonus,
+	}
 	_finish("patrol/passing_cart", false, pending, callback)
 	return pending
 

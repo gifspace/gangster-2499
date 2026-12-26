@@ -42,7 +42,11 @@ func _run_tests() -> void:
 	# --- 1. VfxManager & RevealCutsceneModal ---
 	var reveal_modal: Control = vfx.call("get_or_create_reveal_modal") as Control
 	_assert(reveal_modal != null, "RevealCutsceneModal instantiates cleanly via VfxManager")
+	var reveal_finished_count: Array[int] = [0]
+	var on_rev_fin := func(_p: Dictionary) -> void: reveal_finished_count[0] += 1
+	reveal_modal.connect("reveal_finished", on_rev_fin)
 	for rar in ["C", "B", "A", "S", "LEGEND", "MYTHIC"]:
+		reveal_finished_count[0] = 0
 		var open_res: Dictionary = vfx.call("open_reveal_cutscene", {
 			"source": "shard_craft",
 			"rarity": rar,
@@ -52,6 +56,9 @@ func _run_tests() -> void:
 		_assert(bool(open_res.get("ok", false)) and str(open_res.get("rarity", "")) == rar, "RevealCutsceneModal opens cleanly for rarity %s" % rar)
 		reveal_modal.call("fast_forward_reveal")
 		_assert(bool(reveal_modal.call("is_revealed")), "RevealCutsceneModal tap/fast-forward reveals %s cleanly" % rar)
+		reveal_modal.call("_on_continue_pressed")
+		_assert(reveal_finished_count[0] == 1, "Task 1.4: RevealCutsceneModal (%s) emits reveal_finished exactly 1 time (got %d)" % [rar, reveal_finished_count[0]])
+	reveal_modal.disconnect("reveal_finished", on_rev_fin)
 	reveal_modal.visible = false
 
 	var hitstop_before: int = int(vfx.call("get_hitstop_count"))
@@ -169,12 +176,29 @@ func _run_tests() -> void:
 	var qte_res: Dictionary = patrol_inst.call("trigger_perfect_counter") as Dictionary
 	_assert(qte_started and bool(qte_res.get("ok", false)) and float(qte_res.get("damage", 0.0)) > 0.0, "Perfect Counter QTE ([!] สวนเลย!) triggers 3x Crit Counter cleanly")
 
-	# Test Passing Bonus Cart rewards via NetworkService
+	# Test Passing Bonus Cart rewards & Task 1.2 anti-exploit (token dedupe, share failure, single dq_activity)
 	var cash_before_cart: int = int((save.get("state") as Dictionary).get("cash", 0))
 	var cart_res: Dictionary = net.call("claim_passing_cart_reward", "cash_x5_wave", false) as Dictionary
 	_assert(bool(cart_res.get("ok", false)) and int((save.get("state") as Dictionary).get("cash", 0)) > cash_before_cart, "Passing Bonus Cart cash_x5_wave grants Cash cleanly")
 	var cart_ff: Dictionary = net.call("claim_passing_cart_reward", "fire_fist_buff", false) as Dictionary
 	_assert(bool(cart_ff.get("ok", false)) and is_equal_approx(float(cart_ff.get("fire_fist_sec", 0.0)), 20.0), "Passing Bonus Cart fire_fist_buff grants 20s Fire-Fist Buff")
+
+	var dq_before_tok: int = int((((save.get("state") as Dictionary).get("daily_quests", {}) as Dictionary).get("progress", {}) as Dictionary).get("dq_activity", 0))
+	var tok_id: String = "cart_tok_qa_01"
+	var tok_base: Dictionary = net.call("claim_passing_cart_reward", "cash_x5_wave", false, Callable(), tok_id, false) as Dictionary
+	var tok_base_dup: Dictionary = net.call("claim_passing_cart_reward", "cash_x5_wave", false, Callable(), tok_id, false) as Dictionary
+	var dq_after_base: int = int((((save.get("state") as Dictionary).get("daily_quests", {}) as Dictionary).get("progress", {}) as Dictionary).get("dq_activity", 0))
+	_assert(bool(tok_base.get("ok", false)) and not bool(tok_base_dup.get("ok", true)) and str(tok_base_dup.get("reason", "")) == "already_claimed", "Task 1.2: Duplicate base cart claim with same token rejected")
+	patrol_inst.set("_last_cart_reward_type", "cash_x5_wave")
+	patrol_inst.set("_last_cart_claim_token", tok_id)
+	var failed_share_res: Dictionary = patrol_inst.call("_complete_passing_cart_share_x2", false) as Dictionary
+	_assert(not bool(failed_share_res.get("ok", true)) and str(failed_share_res.get("reason", "")) == "share_failed", "Task 1.2: Failed share does not grant x2 bonus")
+	var ok_share_res: Dictionary = patrol_inst.call("_complete_passing_cart_share_x2", true) as Dictionary
+	var dq_after_share: int = int((((save.get("state") as Dictionary).get("daily_quests", {}) as Dictionary).get("progress", {}) as Dictionary).get("dq_activity", 0))
+	var tok_share_dup: Dictionary = net.call("claim_passing_cart_reward", "cash_x5_wave", true, Callable(), tok_id, true) as Dictionary
+	_assert(bool(ok_share_res.get("ok", false)) and int(ok_share_res.get("cash_gained", 0)) == int(tok_base.get("cash_gained", -1)), "Task 1.2: Share x2 grants exact 1x delta matching base reward")
+	_assert(dq_after_base == dq_before_tok + 1 and dq_after_share == dq_after_base, "Task 1.2: Share x2 does not double-count dq_activity")
+	_assert(not bool(tok_share_dup.get("ok", true)) and str(tok_share_dup.get("reason", "")) == "share_bonus_already_claimed", "Task 1.2: Duplicate share x2 claim rejected")
 	patrol_inst.queue_free()
 
 	# Test Optional 3s Activity Bonus (+30%)
@@ -182,7 +206,7 @@ func _run_tests() -> void:
 	var act_res: Dictionary = net.call("claim_activity_with_bonus", "rob_shop", true) as Dictionary
 	_assert(bool(act_res.get("ok", false)) and is_equal_approx(float(act_res.get("bonus_mult", 1.0)), 1.3), "Optional 3s Activity Bonus applies +30% multiplier via NetworkService")
 
-	# --- 5. Wanted Poster Triggers on 3 Consecutive Steals + Bounty Claim ---
+	# --- 5. Wanted Poster Triggers on 3 Consecutive Steals + Self-Claim Block + Rival Bounty Claim ---
 	save.call("reset_save")
 	save.call("add_cash", 5000)
 	var mock_target: Dictionary = {"id": "npc_01", "name": "ไอ้จืด (กุ๊ยท้ายซอย)", "type": "npc", "tier": 1, "role": "กุ๊ยท้ายซอย"}
@@ -204,15 +228,39 @@ func _run_tests() -> void:
 	_assert(bool(s1.get("success", false)) and not bool(s1.get("wanted_triggered", false)), "Steal #1 succeeds without triggering Wanted Poster yet")
 	_assert(bool(s2.get("success", false)) and not bool(s2.get("wanted_triggered", false)), "Steal #2 succeeds without triggering Wanted Poster yet")
 	_assert(bool(s3.get("success", false)) and bool(s3.get("gold_bonus_applied", false)) and bool(s3.get("wanted_triggered", false)), "3rd consecutive steal triggers Wanted Poster & Gold x1.5 bonus")
-	_assert(wanted_events.size() == 1 and not (save.call("get_active_wanted_poster") as Dictionary).is_empty(), "Wanted Poster posted to Soi Central Chat via NetworkService")
+	var self_poster: Dictionary = s3.get("wanted_poster", {}) as Dictionary
+	_assert(wanted_events.size() == 1 and bool(self_poster.get("is_self_poster", false)), "Self Wanted Poster posted to Soi Central Chat via NetworkService")
 
-	# Claim Wanted Poster bounty
+	# Task 1.3: Self Wanted Poster cannot be self-claimed via Wave 9
+	_assert((save.call("get_active_wanted_poster") as Dictionary).is_empty(), "Task 1.3: get_active_wanted_poster() skips self Wanted Poster")
+	var cash_before_self_claim: int = int((save.get("state") as Dictionary).get("cash", 0))
+	var shards_before_self_claim: int = int((save.call("get_shards") as Dictionary).get("S", 0))
+	var self_claim_res: Dictionary = net.call("claim_wanted_bounty", str(self_poster.get("id", "")), "wave9") as Dictionary
+	_assert(
+		not bool(self_claim_res.get("ok", true))
+		and str(self_claim_res.get("reason", "")) == "cannot_claim_own_bounty"
+		and int((save.get("state") as Dictionary).get("cash", 0)) == cash_before_self_claim
+		and int((save.call("get_shards") as Dictionary).get("S", 0)) == shards_before_self_claim,
+		"Task 1.3: Claiming own Wanted Poster is rejected with 0 free Cash/Shards"
+	)
+
+	# External rival Wanted Poster CAN be claimed via Wave 9
+	var rival_post_res: Dictionary = net.call("post_wanted_poster", {
+		"target_player_id": "rival_wanted_99",
+		"is_self_poster": false,
+		"player_name": "ดำ เตาปูน",
+		"soi_id": "ซอย 2",
+		"tier": 2,
+		"bounty_cash": 1200,
+		"bounty_shards": 2,
+	}) as Dictionary
 	var active_poster: Dictionary = save.call("get_active_wanted_poster") as Dictionary
+	_assert(bool(rival_post_res.get("ok", false)) and not active_poster.is_empty() and not bool(active_poster.get("is_self_poster", true)), "Task 1.3: External rival Wanted Poster is active and huntable")
 	var shards_before_bounty: int = int((save.call("get_shards") as Dictionary).get("S", 0))
 	var claim_res: Dictionary = net.call("claim_wanted_bounty", str(active_poster.get("id", "")), "wave9") as Dictionary
 	var shards_after_bounty: int = int((save.call("get_shards") as Dictionary).get("S", 0))
-	_assert(bool(claim_res.get("ok", false)) and int(claim_res.get("cash_gained", 0)) > 0 and shards_after_bounty > shards_before_bounty, "Defeating Wanted target claims Cash + S Shard bounty cleanly")
-	_assert((save.call("get_active_wanted_poster") as Dictionary).is_empty(), "Claimed Wanted Poster is marked resolved")
+	_assert(bool(claim_res.get("ok", false)) and int(claim_res.get("cash_gained", 0)) > 0 and shards_after_bounty > shards_before_bounty, "Defeating external Wanted target claims Cash + S Shard bounty cleanly")
+	_assert((save.call("get_active_wanted_poster") as Dictionary).is_empty(), "Claimed external Wanted Poster is marked resolved")
 
 	# Verify Red timing zone triggers counter-slap & fails without dropping item
 	(save.get("state") as Dictionary)["steal_cooldown_end_ts"] = 0.0

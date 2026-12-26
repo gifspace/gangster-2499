@@ -267,6 +267,8 @@ func _create_default_state() -> Dictionary:
 		"steal_consecutive_count": 0,
 		"wanted_posters": [],
 		"boss_farm_mode": false,
+		"last_cart_claims": {},
+		"last_cart_claim_ts": 0,
 		"last_save_ts": now_ts,
 	}
 
@@ -1722,6 +1724,8 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		if streak >= 3:
 			state["steal_consecutive_count"] = 0
 			var poster_payload: Dictionary = {
+				"target_player_id": get_self_player_id(),
+				"is_self_poster": true,
 				"player_name": player_name,
 				"soi_id": str(state.get("soi_id", "ซอย 1")),
 				"tier": int(state.get("tier", 1)),
@@ -4443,6 +4447,7 @@ func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
 	var milestone_mult: int = ConfigManager.compute_milestone_multiplier(lv)
 	if levels_up > 0:
 		recalculate_stats()
+		save_game()
 		var total_val: int = int(computed_stats.get(clean_key, lv))
 		EventBus.stat_mastery_leveled_up.emit(clean_key, lv, total_val)
 		if milestone_hit > 0:
@@ -5859,17 +5864,52 @@ func set_boss_farm_mode(enabled: bool) -> void:
 
 # --- Wanted Poster ("ใบประกาศจับค่าหัว 2499") ---
 
+func get_self_player_id() -> String:
+	var tg: Node = get_node_or_null("/root/TelegramBridge")
+	if tg != null and tg.has_method("get_user_id"):
+		var uid_str: String = str(tg.call("get_user_id")).strip_edges()
+		if not uid_str.is_empty():
+			return uid_str
+	return "self"
+
+
+func is_self_wanted_poster(poster: Dictionary) -> bool:
+	if poster.is_empty():
+		return false
+	if bool(poster.get("is_self_poster", false)):
+		return true
+	var tpid: String = str(poster.get("target_player_id", "")).strip_edges()
+	if tpid == "self" or (not tpid.is_empty() and tpid == get_self_player_id()):
+		return true
+	return false
+
+
 func create_wanted_poster(target_info: Dictionary = {}) -> Dictionary:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	var stage_num: int = get_current_stage()
 	var tier_num: int = maxi(int(target_info.get("tier", state.get("tier", 1))), 1)
-	var pname: String = str(target_info.get("player_name", state.get("player_name", "ไอ้หนุ่มซอย 1")))
+	var my_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
+	var my_id: String = get_self_player_id()
+	var pname: String = str(target_info.get("player_name", my_name))
 	var soi_id: String = str(target_info.get("soi_id", state.get("soi_id", "ซอย 1")))
 	var bounty_cash: int = maxi(int(target_info.get("bounty_cash", (600 + stage_num * 250) * tier_num)), 500)
 	var bounty_shards: int = maxi(int(target_info.get("bounty_shards", 2)), 1)
+	var target_pid: String = str(target_info.get("target_player_id", target_info.get("player_id", ""))).strip_edges()
+	var is_self: bool = bool(target_info.get("is_self_poster", false))
+	if target_pid.is_empty():
+		if is_self or pname == my_name:
+			target_pid = my_id
+			is_self = true
+		else:
+			target_pid = "wanted_target_%d" % randi_range(1000, 9999)
+	elif target_pid == my_id or target_pid == "self":
+		is_self = true
+
 	var pid: String = "wanted_%d_%d" % [now_ts, randi_range(100, 999)]
 	var poster: Dictionary = {
 		"id": pid,
+		"target_player_id": target_pid,
+		"is_self_poster": is_self,
 		"player_name": pname,
 		"soi_id": soi_id,
 		"tier": tier_num,
@@ -5912,13 +5952,16 @@ func get_wanted_posters() -> Array:
 	return []
 
 
-func get_active_wanted_poster() -> Dictionary:
+func get_active_wanted_poster(include_self: bool = false) -> Dictionary:
 	var list_var: Variant = state.get("wanted_posters", [])
 	if not (list_var is Array):
 		return {}
 	for entry in (list_var as Array):
 		if entry is Dictionary and not bool((entry as Dictionary).get("claimed", false)):
-			return (entry as Dictionary).duplicate(true)
+			var p_dict: Dictionary = entry as Dictionary
+			if not include_self and is_self_wanted_poster(p_dict):
+				continue
+			return p_dict.duplicate(true)
 	return {}
 
 
@@ -5927,10 +5970,16 @@ func claim_wanted_bounty(poster_id: String, source: String = "wave9") -> Diction
 	if not (list_var is Array):
 		return {"ok": false, "reason": "no_posters"}
 	var posters: Array = list_var as Array
+	var saw_self_poster: bool = false
 	for i in range(posters.size()):
 		if posters[i] is Dictionary:
 			var p: Dictionary = posters[i] as Dictionary
 			if str(p.get("id", "")) == poster_id or (poster_id.is_empty() and not bool(p.get("claimed", false))):
+				if is_self_wanted_poster(p):
+					if not poster_id.is_empty():
+						return {"ok": false, "reason": "cannot_claim_own_bounty"}
+					saw_self_poster = true
+					continue
 				if bool(p.get("claimed", false)):
 					return {"ok": false, "reason": "already_claimed"}
 				p["claimed"] = true
@@ -5961,14 +6010,48 @@ func claim_wanted_bounty(poster_id: String, source: String = "wave9") -> Diction
 				)
 				EventBus.wanted_bounty_claimed.emit(bounty_res)
 				return bounty_res
+	if saw_self_poster:
+		return {"ok": false, "reason": "cannot_claim_own_bounty"}
 	return {"ok": false, "reason": "poster_not_found"}
 
 
 # --- Passing Bonus Cart ("รถซาเล้งของหลุด / นกพิราบ") ---
 
-func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled: bool = false) -> Dictionary:
+const PASSING_CART_MIN_COOLDOWN_SEC := 10
+
+
+func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled: bool = false, claim_token: String = "", is_share_bonus: bool = false) -> Dictionary:
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var clean_token: String = claim_token.strip_edges()
+	var claims_var: Variant = state.get("last_cart_claims", {})
+	var claims: Dictionary = claims_var as Dictionary if claims_var is Dictionary else {}
+	var share_delta_mode: bool = is_share_bonus
+
+	if not clean_token.is_empty():
+		var rec_var: Variant = claims.get(clean_token, {})
+		var rec: Dictionary = rec_var as Dictionary if rec_var is Dictionary else {}
+		if share_delta_mode:
+			if not bool(rec.get("base_claimed", false)):
+				return {"ok": false, "reason": "base_not_claimed", "claim_token": clean_token}
+			if bool(rec.get("share_bonus_claimed", false)):
+				return {"ok": false, "reason": "share_bonus_already_claimed", "claim_token": clean_token}
+			if reward_type.strip_edges().is_empty() and not str(rec.get("reward_type", "")).is_empty():
+				reward_type = str(rec.get("reward_type", ""))
+		else:
+			if bool(rec.get("base_claimed", false)):
+				return {"ok": false, "reason": "already_claimed", "claim_token": clean_token}
+			var last_ts: int = int(state.get("last_cart_claim_ts", 0))
+			if last_ts > 0 and (now_ts - last_ts) < PASSING_CART_MIN_COOLDOWN_SEC:
+				return {
+					"ok": false,
+					"reason": "on_cooldown",
+					"cooldown_remaining": PASSING_CART_MIN_COOLDOWN_SEC - (now_ts - last_ts),
+					"claim_token": clean_token,
+				}
+
 	var st: int = stage_num if stage_num > 0 else get_current_stage()
-	var mult: int = 2 if doubled else 1
+	# When claiming the share x2 bonus delta after base claim, only grant the remaining +1x (total 2x).
+	var mult: int = 1 if share_delta_mode else (2 if doubled else 1)
 	var clean_type: String = reward_type.strip_edges().to_lower()
 	if clean_type.is_empty():
 		var pool: Array[String] = ["cash_x5_wave", "reset_move_cds", "fire_fist_buff", "free_shards"]
@@ -5977,7 +6060,9 @@ func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled
 	var res: Dictionary = {
 		"ok": true,
 		"reward_type": clean_type,
-		"doubled": doubled,
+		"doubled": doubled or share_delta_mode,
+		"is_share_bonus": share_delta_mode,
+		"claim_token": clean_token,
 		"cash_gained": 0,
 		"shards_gained": 0,
 		"reset_move_cds": false,
@@ -5992,10 +6077,10 @@ func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled
 			add_cash(gain)
 			res["cash_gained"] = gain
 			res["title"] = "รถซาเล้งของหลุด — เงินก้อนโต!"
-			res["summary"] = "+%d Cash (x5 เวฟ%s)" % [gain, " • x2 แชร์!" if doubled else ""]
+			res["summary"] = "+%d Cash (x5 เวฟ%s)" % [gain, " • โบนัสแชร์ x2!" if (doubled or share_delta_mode) else ""]
 		"reset_move_cds":
 			res["reset_move_cds"] = true
-			var bonus_cash: int = 120 * st * (1 if doubled else 0)
+			var bonus_cash: int = 120 * st * (1 if (doubled or share_delta_mode) else 0)
 			if bonus_cash > 0:
 				add_cash(bonus_cash)
 				res["cash_gained"] = bonus_cash
@@ -6019,7 +6104,26 @@ func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled
 			res["title"] = "ของหลุดกลางซอย!"
 			res["summary"] = "+%d Cash!" % fallback_cash
 
-	progress_daily_quest("dq_activity", 1)
+	if not clean_token.is_empty():
+		var rec_save: Dictionary = claims.get(clean_token, {}) as Dictionary
+		if share_delta_mode:
+			rec_save["share_bonus_claimed"] = true
+			rec_save["share_ts"] = now_ts
+		else:
+			rec_save["base_claimed"] = true
+			rec_save["share_bonus_claimed"] = false
+			rec_save["reward_type"] = clean_type
+			rec_save["base_ts"] = now_ts
+			state["last_cart_claim_ts"] = now_ts
+		claims[clean_token] = rec_save
+		# Trim old claim tokens to keep save compact
+		if claims.size() > 20:
+			var keys_arr: Array = claims.keys()
+			claims.erase(keys_arr[0])
+		state["last_cart_claims"] = claims
+
+	if not share_delta_mode:
+		progress_daily_quest("dq_activity", 1)
 	save_game()
 	EventBus.passing_cart_claimed.emit(res)
 	EventBus.post_auto_log("%s — %s" % [str(res["title"]), str(res["summary"])], "patrol")

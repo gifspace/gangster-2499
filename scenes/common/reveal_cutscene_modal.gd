@@ -5,6 +5,7 @@ extends Control
 ## Tap anywhere to fast-forward; S+ Amulets chain smoothly into the 10x Loupe cutscene.
 ## WebGL 2 Compatibility safe: uses CPUParticles2D + Tween + CanvasItem + Polygon2D only.
 
+signal result_revealed(payload: Dictionary)
 signal reveal_finished(payload: Dictionary)
 signal chain_loupe_requested(amulet_item: Dictionary)
 
@@ -42,6 +43,8 @@ var _payload: Dictionary = {}
 var _rarity: String = "C"
 var _phase: String = "idle" # idle, anticipation, fakeout, revealed
 var _active_tween: Tween = null
+var _flash_tween: Tween = null
+var _pop_tween: Tween = null
 var _ray_rot_speed: float = 1.4
 var _shake_time: float = 0.0
 var _shake_mag: float = 0.0
@@ -204,16 +207,31 @@ func _shatter_to_legend_climax() -> void:
 	_trigger_shake(12.0, 0.32)
 	_spawn_shockwave(Color("#ef4444"), 180.0)
 	_spawn_shockwave(COLOR_GOLD_LIGHT, 130.0)
-	screen_flash.color = Color(0.98, 0.35, 0.2, 0.85)
-	var tw: Tween = create_tween()
-	tw.tween_property(screen_flash, "color:a", 0.0, 0.38)
+	_flash_overlay(Color(0.98, 0.35, 0.2, 0.85), 0.38)
 	_reveal_final_result()
+
+
+func _kill_reveal_tweens() -> void:
+	if _active_tween != null and _active_tween.is_valid():
+		_active_tween.kill()
+	_active_tween = null
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = null
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	_pop_tween = null
 
 
 func fast_forward_reveal() -> void:
-	if _active_tween != null and _active_tween.is_valid():
-		_active_tween.kill()
+	_kill_reveal_tweens()
+	screen_flash.color.a = 0.0
 	_reveal_final_result()
+
+
+func _sync_result_card_pivot() -> void:
+	if result_card != null and is_instance_valid(result_card) and result_card.size != Vector2.ZERO:
+		result_card.pivot_offset = result_card.size * 0.5
 
 
 func _reveal_final_result() -> void:
@@ -311,14 +329,22 @@ func _reveal_final_result() -> void:
 	else:
 		btn_continue.text = "รับของเข้าคลัง!"
 
-	# Punchy scale-bounce pop on result card
-	result_card.pivot_offset = result_card.size * 0.5
+	# Punchy scale-bounce pop on result card with safe pivot_offset fallback
+	var card_size: Vector2 = result_card.size
+	if card_size == Vector2.ZERO:
+		card_size = result_card.custom_minimum_size
+	if card_size == Vector2.ZERO:
+		card_size = Vector2(400.0, 260.0)
+	result_card.pivot_offset = card_size * 0.5
+	call_deferred("_sync_result_card_pivot")
 	result_card.scale = Vector2(0.55, 0.55)
-	var pop_tw: Tween = create_tween()
-	pop_tw.tween_property(result_card, "scale", Vector2(1.08, 1.08), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	pop_tw.tween_property(result_card, "scale", Vector2.ONE, 0.12)
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	_pop_tween = create_tween()
+	_pop_tween.tween_property(result_card, "scale", Vector2(1.08, 1.08), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_pop_tween.tween_property(result_card, "scale", Vector2.ONE, 0.12)
 
-	reveal_finished.emit(_payload)
+	result_revealed.emit(_payload)
 
 
 func is_revealed() -> bool:
@@ -330,6 +356,7 @@ func get_current_rarity() -> String:
 
 
 func _on_continue_pressed() -> void:
+	_kill_reveal_tweens()
 	visible = false
 	burst_particles.emitting = false
 	ember_particles.emitting = false
@@ -393,8 +420,10 @@ func _start_embers(col: Color) -> void:
 
 func _flash_overlay(col: Color, dur: float) -> void:
 	screen_flash.color = col
-	var tw: Tween = create_tween()
-	tw.tween_property(screen_flash, "color:a", 0.0, dur)
+	if _flash_tween != null and _flash_tween.is_valid():
+		_flash_tween.kill()
+	_flash_tween = create_tween()
+	_flash_tween.tween_property(screen_flash, "color:a", 0.0, dur)
 
 
 func _trigger_shake(mag: float, dur: float) -> void:

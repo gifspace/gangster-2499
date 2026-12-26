@@ -1842,9 +1842,13 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 				_wave_spawned_count += 1
 				_refresh_combat_ui()
 
-	# Move enemies toward melee range & process independent enemy attacks
-	for ent in _active_enemies:
-		if bool(ent.get("dying", false)):
+	# Move enemies toward melee range & process independent enemy attacks (snapshot-safe iteration)
+	var enemy_snapshot: Array = _active_enemies.duplicate()
+	for ent_var in enemy_snapshot:
+		if not (ent_var is Dictionary):
+			continue
+		var ent: Dictionary = ent_var as Dictionary
+		if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 			continue
 		var ex: float = float(ent.get("x", SWARM_SPAWN_X))
 		var stop_x: float = float(ent.get("stop_x", SWARM_STOP_BASE_X))
@@ -1862,7 +1866,7 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		if b_sec > 0.0:
 			ent["bleed_sec"] = maxf(b_sec - delta, 0.0)
 			_apply_damage_to_entity(ent, float(ent.get("bleed_dps", 0.0)) * delta, "เลือดไหล...", false, false)
-			if bool(ent.get("dying", false)):
+			if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 				continue
 
 		# Melee attack when stopped in range
@@ -1874,6 +1878,8 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 				_enemy_perform_attack(ent)
 				if _is_knocked_out:
 					return
+				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+					continue
 			else:
 				ent["atk_accum"] = acc
 
@@ -2379,7 +2385,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		_heal_player_wave_clear()
 		var bounty_note: String = ""
 		var active_wanted: Dictionary = SaveManager.get_active_wanted_poster()
-		if not active_wanted.is_empty():
+		if not active_wanted.is_empty() and not SaveManager.is_self_wanted_poster(active_wanted):
 			var b_res: Dictionary = NetworkService.claim_wanted_bounty(str(active_wanted.get("id", "")), "wave9")
 			if bool(b_res.get("ok", false)):
 				bounty_note = " + ล่าค่าหัว +%d$ +%dS!" % [int(b_res.get("cash_gained", 0)), int(b_res.get("shards_gained", 0))]
@@ -2564,6 +2570,8 @@ var _passing_cart_reward_panel: PanelContainer = null
 var _passing_cart_reward_lbl: Label = null
 var _btn_passing_cart_share: Button = null
 var _last_cart_reward_type: String = ""
+var _active_cart_token: String = ""
+var _last_cart_claim_token: String = ""
 var _cart_banner_timer: float = 0.0
 var _fire_fist_sec: float = 0.0
 
@@ -2899,6 +2907,7 @@ func spawn_passing_bonus_cart_now() -> void:
 	if _btn_passing_cart == null:
 		return
 	_passing_cart_active = true
+	_active_cart_token = "cart_%d_%d" % [Time.get_ticks_usec(), randi_range(100, 999)]
 	_passing_cart_x = maxf(patrol_stage_panel.size.x, 516.0) + 12.0
 	_passing_cart_type = "cart" if (randi() % 2 == 0) else "pigeon"
 	_btn_passing_cart.text = "[รถซาเล้งของหลุด!]" if _passing_cart_type == "cart" else "[นกพิราบส่งของ!]"
@@ -2915,6 +2924,7 @@ func _tick_passing_bonus_cart(delta: float) -> void:
 		_btn_passing_cart.position.x = _passing_cart_x
 		if _passing_cart_x < -160.0:
 			_passing_cart_active = false
+			_active_cart_token = ""
 			_btn_passing_cart.visible = false
 			_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
 	else:
@@ -2927,11 +2937,15 @@ func _on_passing_cart_tapped() -> void:
 	if not _passing_cart_active:
 		return
 	_passing_cart_active = false
+	var claim_token: String = _active_cart_token
+	_active_cart_token = ""
 	if _btn_passing_cart != null:
 		_btn_passing_cart.visible = false
 	_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
 
-	var res: Dictionary = NetworkService.claim_passing_cart_reward("", false)
+	var res: Dictionary = NetworkService.claim_passing_cart_reward("", false, Callable(), claim_token, false)
+	if not bool(res.get("ok", false)):
+		return
 	_apply_passing_cart_effects(res)
 
 	var vfx: Node = get_node_or_null("/root/VfxManager")
@@ -2942,6 +2956,7 @@ func _on_passing_cart_tapped() -> void:
 			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 140.0), true, 4)
 
 	_last_cart_reward_type = str(res.get("reward_type", ""))
+	_last_cart_claim_token = claim_token
 	if _passing_cart_reward_panel != null and _passing_cart_reward_lbl != null:
 		_passing_cart_reward_lbl.text = "%s %s" % [str(res.get("title", "")), str(res.get("summary", ""))]
 		_passing_cart_reward_panel.visible = true
@@ -2949,17 +2964,39 @@ func _on_passing_cart_tapped() -> void:
 
 
 func _on_passing_cart_share_x2() -> void:
-	if _last_cart_reward_type.is_empty():
+	if _last_cart_reward_type.is_empty() or _last_cart_claim_token.is_empty():
 		return
+	var share_ok: bool = false
 	var sm: Node = get_node_or_null("/root/ShareManager")
 	if sm != null and sm.has_method("share_to_telegram"):
-		sm.call("share_to_telegram", "ฉันเก็บรถซาเล้งของหลุดรับโบนัส x2 ในเกม 2499 อันธพาลครองเมือง!", "passing_cart")
-	var bonus_res: Dictionary = NetworkService.claim_passing_cart_reward(_last_cart_reward_type, false)
+		var share_res: Variant = sm.call("share_to_telegram", "ฉันเก็บรถซาเล้งของหลุดรับโบนัส x2 ในเกม 2499 อันธพาลครองเมือง!", "passing_cart")
+		if share_res is Dictionary:
+			share_ok = bool((share_res as Dictionary).get("ok", false))
+	_complete_passing_cart_share_x2(share_ok)
+
+
+func _complete_passing_cart_share_x2(share_ok: bool) -> Dictionary:
+	if _last_cart_reward_type.is_empty() or _last_cart_claim_token.is_empty():
+		return {"ok": false, "reason": "no_active_cart_claim"}
+	if not share_ok:
+		_spawn_floating_text("แชร์ไม่สำเร็จ ยังไม่ได้รับโบนัส x2", Vector2(150.0, 120.0), COLOR_WARN, 14, 1.3)
+		return {"ok": false, "reason": "share_failed"}
+	var bonus_res: Dictionary = NetworkService.claim_passing_cart_reward(
+		_last_cart_reward_type,
+		true,
+		Callable(),
+		_last_cart_claim_token,
+		true
+	)
+	if not bool(bonus_res.get("ok", false)):
+		return bonus_res
 	_apply_passing_cart_effects(bonus_res)
 	_last_cart_reward_type = ""
+	_last_cart_claim_token = ""
 	if _passing_cart_reward_panel != null:
 		_passing_cart_reward_panel.visible = false
 	_spawn_floating_text("แชร์รับ x2 สำเร็จ!", Vector2(180.0, 120.0), Color("#fde047"), 18, 1.4)
+	return bonus_res
 
 
 func _apply_passing_cart_effects(res: Dictionary) -> void:

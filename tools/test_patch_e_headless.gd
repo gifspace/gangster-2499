@@ -154,7 +154,42 @@ func _run_tests() -> void:
 	patrol_inst.call("apply_incoming_damage", 99999.0, false, false)
 	patrol_inst.call("tick_combat_for_test", 3.1)
 	_assert(int(save.call("get_current_stage")) == 2, "Double KO on Wave 1 safely drops Stage 3 -> Stage 2")
+
+	# Task 1.1 regression: Snapshot iteration — Enemy #1 dies from Bleed DoT mid-loop without skipping #2 & #3
+	patrol_inst.call("_clear_active_enemies")
+	for _s in range(3):
+		patrol_inst.call("force_spawn_swarm_enemy")
+	var active_arr: Array = patrol_inst.get("_active_enemies") as Array
+	if active_arr.size() >= 3:
+		var e0: Dictionary = active_arr[0] as Dictionary
+		var e1: Dictionary = active_arr[1] as Dictionary
+		var e2: Dictionary = active_arr[2] as Dictionary
+		e0["hp"] = 1.0
+		e0["bleed_sec"] = 2.0
+		e0["bleed_dps"] = 100.0
+		e1["x"] = 420.0
+		e1["stop_x"] = 228.0
+		e2["x"] = 440.0
+		e2["stop_x"] = 248.0
+		var e1_x_before: float = float(e1["x"])
+		var e2_x_before: float = float(e2["x"])
+		patrol_inst.call("tick_combat_for_test", 0.1)
+		_assert(
+			float(e1["x"]) < e1_x_before and float(e2["x"]) < e2_x_before,
+			"Task 1.1: Enemy #1 dying from Bleed DoT mid-loop does not skip updating Enemy #2 & #3"
+		)
+	else:
+		_assert(false, "Task 1.1: Expected 3 spawned enemies for snapshot iteration test")
 	patrol_inst.queue_free()
+
+	# Task 1.5 regression: add_stat_exp() auto-level persists across load_game() reload
+	save.call("reset_save")
+	var agi_before_lvl: int = int((save.call("get_stat_mastery", "AGI") as Dictionary).get("level", 1))
+	var agi_req: int = int(save.call("get_stat_exp_to_next", agi_before_lvl))
+	save.call("add_stat_exp", "AGI", agi_req + 5)
+	var reloaded_ok: bool = bool(save.call("load_game"))
+	var agi_after_reload: int = int((save.call("get_stat_mastery", "AGI") as Dictionary).get("level", 1))
+	_assert(reloaded_ok and agi_after_reload == agi_before_lvl + 1, "Task 1.5: add_stat_exp() auto-level persists to disk and survives load_game() reload")
 
 	# 5. Main shell: DBG hidden by default + short Thai nav labels
 	var main_packed: PackedScene = load("res://scenes/main/main.tscn") as PackedScene
