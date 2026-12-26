@@ -5832,6 +5832,8 @@ func upgrade_crew_member(crew_id: String) -> Dictionary:
 
 
 func set_crew_level_for_test(crew_id: String, target_level: int) -> Dictionary:
+	if not (OS.has_feature("debug") or DisplayServer.get_name() == "headless"):
+		return {"ok": false, "reason": "debug_only"}
 	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
 	if def.is_empty():
 		return {"ok": false, "reason": "unknown_crew"}
@@ -5845,6 +5847,8 @@ func set_crew_level_for_test(crew_id: String, target_level: int) -> Dictionary:
 
 
 func set_stat_level_for_test(stat_key: String, target_level: int) -> int:
+	if not (OS.has_feature("debug") or DisplayServer.get_name() == "headless"):
+		return int(computed_stats.get(stat_key.strip_edges().to_upper(), 0))
 	var clean_key: String = stat_key.strip_edges().to_upper()
 	if not (clean_key in BASE_STAT_KEYS):
 		return 0

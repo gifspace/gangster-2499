@@ -23,13 +23,13 @@
 ## 4. Core Gameplay Locks (ห้ามแก้เงื่อนไขนี้โดยไม่ถาม)
 - **Hierarchy:** `ซอย (max 100 คน)` → `จังหวัด` → `ภาค` → `ประเทศ`
 - **Async Soi Patrol:** เดินด้านข้าง 2D เจอ **NPC + Snapshot ผู้เล่นจริง (ไม่เรียลไทม์)** เพื่อให้ซอยไม่เงียบวันแรก
-- **Steal-Only Item Drop:** ไอเทมสวมใส่ 69 ชิ้นดรอปจาก **การกดขโมยเท่านั้น** (`ITEM_DROP_RATE` เริ่ม `1%`, เพดานสูงสุด `10%`)
-- **4-Tier Evolution:** ต้องครบทั้ง **Active EXP + Cash**
-  - `1 → 2`: เปิดจอ ~3 ชม. (ฟรี)
-  - `2 → 3`: เปิดจอ ~1 วัน (ฟรี)
-  - `3 → 4`: เปิดจอ ~3 วัน + **บัตรเจ้าพ่อ (Paid Only)**
+- **Steal-Only Item Drop:** ไอเทมสวมใส่ 52 ชิ้นดรอปจาก **การกดขโมยเท่านั้น** (`ITEM_DROP_RATE` เริ่ม `1%`, เพดานสูงสุด `10%`, และโบนัส x1.5 จากจังหวะทองของ Steal Timing Bar)
+- **6-Tier Evolution:** ต้องครบทั้ง **Level / Active EXP + Cash**
+  - `Tier 1 → 5`: อัปเกรดฟรีตามเกณฑ์ Level + Cash (การันตี Grade S ตามขั้น, ปลดล็อกรอยสักที่ Tier 2)
+  - `Tier 5 → 6`: Lv.70 + Cash + **บัตรเจ้าพ่อ (Paid Only)**
 - **6 Body Parts (สุ่ม/รีโรล/แม่กุญแจล็อค):** แขน(`PWR`), มือ(`DEX`), ขา(`AGI`), หน้า(`CHA`), ผม(`LCK`), **รอยสัก(`AURA`)**
-- **3 Equipment Slots:** ช่อง 1 อาวุธ (`Cash`), ช่อง 2 ของขลังป้องกัน (`Gems`), ช่อง 3 พาหนะ/สมุนอวดเบ่ง (`Gems`)
+- **4 Equipment Categories / 3 Active Slots:** หมวด `Weapon` (อาวุธ), `Amulet` (พระเครื่อง/พุทธคุณ), `Drip` (ชุด/แว่น), `Flex` (พาหนะ/สมุนอวดเบ่ง) — เลือกสวมใส่พร้อมกันได้สูงสุด **3 ช่อง** พร้อมระบบสลับ 1-Tap
+- **Patch E–F Systems:** 2-Lane Idle Combat (Back Lane เดินผ่าน + Front Lane ปะทะระยะประชิด + สัตว์ถนน 11 ชนิด), Stat Mastery แบบ Flat Integer `+1` (+ Milestone x2 ที่ Lv.10/25/50), มินิแก๊งลูกน้อง 5 คน (Gang Crew), VfxManager Reveal Theater, Steal Timing Bar, Boss Farm Mode และ Passing Bonus Cart
 - **Pity System:** รีโรลครบ `20` การันตี `A+`, ครบ `50` การันตี `S+`
 - **Custom Face Upload:** ซื้อบัตรสลักหน้าเจ้าพ่อ → Client Crop วงหน้า + ฟิลเตอร์ซีเปีย/ฮาล์ฟโทน 2499 แปะทับ Layer หัว (ต้องมีปุ่ม `Report` / Flag ซ่อนรูป)
 

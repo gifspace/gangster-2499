@@ -9,12 +9,15 @@ A simple, clean, and ready-to-use foundation for your incremental/clicker games 
 - **Mobile Ready**: Configured for portrait mobile screens (1080x1920) with responsive anchors.
 
 ## How to use
-1. Download the repository (or clone it).
-2. Open Godot 4.x and import the `project.godot` file.
-3. Run the game (F5). You can change the numbers, UI, and assets to fit your own project!
+1. Clone the repository.
+2. On a fresh clone (before running headless tests or Web export), import Godot resources first:
+   ```bash
+   godot --headless --path . --import
+   ```
+3. Open Godot 4.8 (`project.godot`) and run the game (F5), or run headless QA suites under `tools/test_*_headless.gd`.
 
 ## Built with
-- **Engine:** Godot 4.x
+- **Engine:** Godot 4.8 (Compatibility renderer, Single-threaded Web Export, 540x960 portrait)
 - **Language:** GDScript
 
 ## License
