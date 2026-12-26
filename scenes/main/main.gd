@@ -21,11 +21,11 @@ const WELCOME_BACK_MODAL_SCENE: PackedScene = preload("res://scenes/main/welcome
 const AMULET_INSPECT_MODAL_SCENE: PackedScene = preload("res://scenes/avatar/amulet_inspect_modal.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
-	{"id": "soi_patrol", "label": "เดินซอย", "subtitle": "Async Soi Patrol (Day 3)"},
+	{"id": "soi_patrol", "label": "ซอย", "subtitle": "Async Soi Patrol (Day 3)"},
 	{"id": "avatar", "label": "ตัวละคร", "subtitle": "6+1 Layer Kunio Avatar, Evolution & Reroll (Day 2)"},
-	{"id": "activities", "label": "กิจกรรม", "subtitle": "10 กิจกรรมคูลดาวน์ Wave 1–3 (Day 4)"},
-	{"id": "battle_replay", "label": "ยกพวกตี", "subtitle": "Auto-Battle 10–15 วิ & ซูมขิง (Day 5)"},
-	{"id": "social_chat", "label": "แชตซอย", "subtitle": "Auto-Log Broadcast & บิดดิ้ง (Day 6)"},
+	{"id": "activities", "label": "งาน", "subtitle": "10 กิจกรรมคูลดาวน์ Wave 1–3 (Day 4)"},
+	{"id": "battle_replay", "label": "ตีกัน", "subtitle": "Auto-Battle 10–15 วิ & ซูมขิง (Day 5)"},
+	{"id": "social_chat", "label": "แชต", "subtitle": "Auto-Log Broadcast & บิดดิ้ง (Day 6)"},
 ]
 
 @onready var root_bg: ColorRect = %RootBg
@@ -68,6 +68,7 @@ var _placeholder_body: Label
 
 func _ready() -> void:
 	_apply_retro_theme()
+	debug_bar_panel.visible = false
 	_setup_hud_currency_icons()
 	_build_bottom_nav()
 	_build_patch_d_debug_row()
@@ -398,13 +399,13 @@ func _update_placeholder_body() -> void:
 				ConfigManager.get_reroll_cost(3),
 			])
 			lines.append("Pity Counter: %d" % int(SaveManager.state.get("pity_counter", 0)))
-			lines.append("สเตตัสรวม: PWR %.0f%% | DEX %.0f%% | AGI %.0f%% | CHA %.0f%% | LCK %.0f%% | AURA %.0f%%" % [
-				float(stats.get("PWR", 0.0)),
-				float(stats.get("DEX", 0.0)),
-				float(stats.get("AGI", 0.0)),
-				float(stats.get("CHA", 0.0)),
-				float(stats.get("LCK", 0.0)),
-				float(stats.get("AURA", 0.0)),
+			lines.append("สเตตัสรวม: PWR %d | DEX %d | AGI %d | CHA %d | LCK %d | AURA %d" % [
+				int(stats.get("PWR", 0)),
+				int(stats.get("DEX", 0)),
+				int(stats.get("AGI", 0)),
+				int(stats.get("CHA", 0)),
+				int(stats.get("LCK", 0)),
+				int(stats.get("AURA", 0)),
 			])
 			lines.append("เรตดรอปไอเทม (เพดาน %.0f%%–%.0f%%): %.2f%%" % [
 				float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01)) * 100.0,

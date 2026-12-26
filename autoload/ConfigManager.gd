@@ -1398,3 +1398,86 @@ func get_combat_move_slot_unlock_tiers() -> Array[int]:
 		return [1, 2, 3]
 	return result
 
+
+# --- Patch E: Swarm, Stage-filtered 11 Thai Street Animals, Scaling Rewards & Stat EXP ---
+
+func get_idle_animal_enemies() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for e in get_idle_enemies():
+		if str(e.get("group", "")) == "animal":
+			result.append(e)
+	return result
+
+
+func get_idle_enemies_for_stage(stage_num: int) -> Array[Dictionary]:
+	var st: int = maxi(stage_num, 1)
+	var result: Array[Dictionary] = []
+	for e in get_idle_enemies():
+		if int(e.get("min_stage", 1)) <= st:
+			result.append(e)
+	if result.is_empty():
+		return get_idle_enemies()
+	return result
+
+
+func get_swarm_config() -> Dictionary:
+	var ic: Dictionary = get_idle_combat_config()
+	var sw: Variant = ic.get("swarm", {})
+	if sw is Dictionary and not (sw as Dictionary).is_empty():
+		return (sw as Dictionary).duplicate(true)
+	return {
+		"spawn_interval_sec": 3.5,
+		"max_active_enemies": 4,
+		"quota_min": 3,
+		"quota_max": 5,
+	}
+
+
+func get_reward_scaling_config() -> Dictionary:
+	var ic: Dictionary = get_idle_combat_config()
+	var rs: Variant = ic.get("reward_scaling", {})
+	if rs is Dictionary and not (rs as Dictionary).is_empty():
+		return (rs as Dictionary).duplicate(true)
+	return {
+		"exp_base": 18.0,
+		"exp_stage_mult": 1.22,
+		"exp_wave_step": 0.08,
+		"cash_base": 25.0,
+		"cash_stage_mult": 1.25,
+		"cash_wave_step": 0.10,
+		"wave9_exp_mult": 2.5,
+		"wave9_cash_mult": 2.0,
+		"wave10_exp_mult": 5.0,
+		"wave10_cash_mult": 4.0,
+	}
+
+
+func compute_enemy_exp_reward(stage_num: int, wave_num: int) -> int:
+	var st: int = maxi(stage_num, 1)
+	var wv: int = clampi(wave_num, 1, 10)
+	var rs: Dictionary = get_reward_scaling_config()
+	var base_exp: float = float(rs.get("exp_base", 18.0)) * pow(float(rs.get("exp_stage_mult", 1.22)), float(st - 1)) * (1.0 + float(rs.get("exp_wave_step", 0.08)) * float(wv - 1))
+	if wv == 9:
+		return maxi(int(round(base_exp * float(rs.get("wave9_exp_mult", 2.5)))), 1)
+	elif wv == 10:
+		return maxi(int(round(base_exp * float(rs.get("wave10_exp_mult", 5.0)))), 1)
+	return maxi(int(round(base_exp)), 1)
+
+
+func compute_enemy_cash_reward(stage_num: int, wave_num: int) -> int:
+	var st: int = maxi(stage_num, 1)
+	var wv: int = clampi(wave_num, 1, 10)
+	var rs: Dictionary = get_reward_scaling_config()
+	var base_cash: float = float(rs.get("cash_base", 25.0)) * pow(float(rs.get("cash_stage_mult", 1.25)), float(st - 1)) * (1.0 + float(rs.get("cash_wave_step", 0.10)) * float(wv - 1))
+	if wv == 9:
+		return maxi(int(round(base_cash * float(rs.get("wave9_cash_mult", 2.0)))), 1)
+	elif wv == 10:
+		return maxi(int(round(base_cash * float(rs.get("wave10_cash_mult", 4.0)))), 1)
+	return maxi(int(round(base_cash)), 1)
+
+
+func get_stat_exp_to_next(stat_level: int) -> int:
+	var lv: int = maxi(stat_level, 1)
+	return maxi(int(round(60.0 * pow(float(lv), 1.25))), 1)
+
+

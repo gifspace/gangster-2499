@@ -47,7 +47,7 @@ func _run_tests() -> void:
 	var enemies: Array = cfg.call("get_idle_enemies")
 	var bosses: Array = cfg.call("get_stage_bosses")
 	var moves: Array = cfg.call("get_combat_moves")
-	_assert(enemies.size() == 8, "Config has 8 idle combat enemies (animals + thugs)")
+	_assert(enemies.size() >= 14, "Config has >= 14 idle combat enemies (11 animals + 3 thugs, got %d)" % enemies.size())
 	_assert(bosses.size() == 4, "Config has 4 stage bosses")
 	_assert(int((bosses[0] as Dictionary).get("timer_sec", 0)) == 30, "Stage boss timer_sec == 30")
 	_assert(moves.size() == 6, "Config has 6 starter combat moves")

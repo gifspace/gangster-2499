@@ -188,6 +188,14 @@ func _create_default_state() -> Dictionary:
 			"LCK": 0,
 			"AURA": 0,
 		},
+		"stat_mastery": {
+			"PWR": {"level": 1, "exp": 0},
+			"DEX": {"level": 1, "exp": 0},
+			"AGI": {"level": 1, "exp": 0},
+			"CHA": {"level": 1, "exp": 0},
+			"LCK": {"level": 1, "exp": 0},
+			"AURA": {"level": 1, "exp": 0},
+		},
 		"corner_shop_buffs": {},
 		"safe_cash": 0,
 		"turf_businesses": {},
@@ -717,15 +725,13 @@ func recalculate_stats() -> Dictionary:
 
 	stats["active_combo_count"] = resolved_combos.size()
 
-	# 5b. Patch B: Stat Training (6 base stats)
-	var st_cfg: Dictionary = ConfigManager.get_stat_training_config()
-	var gain_per_lv: float = float(st_cfg.get("stat_gain_per_level", 1.0))
-	var training_dict: Variant = state.get("stat_training_levels", {})
-	if training_dict is Dictionary:
-		for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
-			var tlv: int = maxi(int((training_dict as Dictionary).get(skey, 0)), 0)
-			if tlv > 0:
-				stats[skey] = float(stats[skey]) + (float(tlv) * gain_per_lv)
+	# 5b. Patch E: Integer +1 Stat Mastery (level starts at 1, exp starts at 0)
+	_ensure_stat_mastery_initialized()
+	var mastery_dict: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+		var entry: Dictionary = mastery_dict.get(skey, {"level": 1, "exp": 0}) as Dictionary
+		var mlv: int = maxi(int(entry.get("level", 1)), 1)
+		stats[skey] = float(stats[skey]) + float(mlv)
 
 	# 5c. Patch B: Turf Businesses permanent stat every 10 levels
 	var biz_state_all: Variant = state.get("turf_businesses", {})
@@ -781,25 +787,47 @@ func recalculate_stats() -> Dictionary:
 	var altar_bonus_pct: float = get_amulet_altar_bonus_pct()
 	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
 	var total_all_stat_mult: float = 1.0 + altar_bonus_pct + equip_all_stats_pct
-	if total_all_stat_mult > 1.0:
-		for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
-			stats[base_k] = snappedf(float(stats[base_k]) * total_all_stat_mult, 0.01)
+	for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+		var raw_val: float = maxf(float(stats[base_k]), 0.0)
+		if total_all_stat_mult > 1.0:
+			raw_val *= total_all_stat_mult
+		# Patch E: All 6 stats are strictly flat integers
+		stats[base_k] = int(round(raw_val))
 
-	# 6. Derive item_drop_rate (DEX contributes modestly) and enforce hard cap [0.01, 0.10]
-	var dex_drop_bonus: float = (float(stats["DEX"]) / 100.0) * 0.05
+	# 5g. Patch E: Concrete combat conversions & Player Max HP
+	var player_lv: int = maxi(int(state.get("level", 1)), 1)
+	var total_pwr: int = int(stats["PWR"])
+	var total_dex: int = int(stats["DEX"])
+	var total_agi: int = int(stats["AGI"])
+	var total_cha: int = int(stats["CHA"])
+	var total_lck: int = int(stats["LCK"])
+	var total_aura: int = int(stats["AURA"])
+
+	var base_max_hp: float = 100.0 + float(player_lv * 18) + float(total_pwr * 6) + float(total_aura * 4)
+	var hp_mult: float = 1.0 + float(stats["brawl_hp_pct"]) + altar_bonus_pct
+	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 100)
+	stats["base_dmg"] = 12 + (total_pwr * 3)
+	stats["atk_speed_bonus"] = float(total_agi) * 0.03
+	stats["accuracy_bonus"] = float(total_dex) * 0.005
+	stats["crit_chance_stat"] = float(total_lck) * 0.005
+	stats["cash_bonus_pct"] = float(total_cha) * 0.02
+	stats["move_gauge_bonus_pct"] = float(total_aura) * 0.015
+
+	# 6. Derive item_drop_rate (1 DEX = +0.1% drop) and enforce hard cap [0.01, 0.10]
+	var dex_drop_bonus: float = float(total_dex) * 0.001
 	var final_drop_rate: float = clampf(float(stats["item_drop_rate"]) + dex_drop_bonus, min_drop, max_drop)
 	stats["item_drop_rate"] = final_drop_rate
 
 	# 7. Derive effective steal_cooldown_sec (AGI + cooldown_reduce_pct)
 	var base_steal_cd: float = float(tier_data.get("steal_cooldown_sec", 60.0))
-	var agi_cd_reduce: float = clampf(float(stats["AGI"]) * 0.004, 0.0, 0.40)
+	var agi_cd_reduce: float = clampf(float(total_agi) * 0.004, 0.0, 0.40)
 	var total_cd_reduce: float = clampf(agi_cd_reduce + float(stats["cooldown_reduce_pct"]), 0.0, 0.60)
 	stats["steal_cooldown_sec"] = maxf(5.0, snappedf(base_steal_cd * (1.0 - total_cd_reduce), 0.1))
 
 	# 8. Derive Active EXP multiplier within configured range [1.5, 2.0]
 	var base_mult: float = _get_base_active_exp_multiplier()
 	var max_mult: float = _get_max_active_exp_multiplier()
-	var lck_mult_bonus: float = (float(stats["LCK"]) / 100.0) * 0.5
+	var lck_mult_bonus: float = (float(total_lck) / 100.0) * 0.5
 	var occ_exp_bonus: float = float(stats["active_exp_pct"])
 	stats["active_exp_mult"] = clampf(base_mult + lck_mult_bonus + occ_exp_bonus, base_mult, max_mult)
 
@@ -1605,6 +1633,8 @@ func attempt_steal(target_data: Dictionary) -> Dictionary:
 		var cash_loot: int = int(round(float(base_cash) * dex_cash_mult))
 		add_cash(cash_loot)
 		result["cash_gained"] = cash_loot
+		add_stat_exp("DEX", 18)
+		add_stat_exp("CHA", 6)
 		stats_dict["steal_success"] = int(stats_dict.get("steal_success", 0)) + 1
 		state["user_activity_stats"] = stats_dict
 
@@ -1847,6 +1877,7 @@ func claim_patrol_passive_reward() -> Dictionary:
 	var idle_bonus: float = 1.12 if has_skill("tribute_pro") else 1.0
 	var final_cash: int = int(round(float(base_cash) * idle_bonus))
 	add_cash(final_cash)
+	add_stat_exp("CHA", 3)
 	return {"cash": final_cash, "active_exp_mult": float(computed_stats.get("active_exp_mult", 1.5))}
 
 
@@ -1867,6 +1898,7 @@ func claim_active_cash_popup(event_title: String) -> Dictionary:
 	var final_cash: int = int(round(float(base_cash) * mult))
 	var bonus_exp: float = 45.0 * float(computed_stats.get("active_exp_mult", 1.5))
 	add_cash(final_cash)
+	add_stat_exp("CHA", 10)
 	state["active_exp"] = float(state.get("active_exp", 0.0)) + bonus_exp
 	EventBus.exp_changed.emit(float(state["active_exp"]), tier_num)
 	EventBus.post_auto_log(
@@ -4191,7 +4223,58 @@ func _get_today_key() -> String:
 	return "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
 
 
-# --- 1A. Stat Training (6 base stats, price x1.4 per level, base_cost=100) ---
+# --- 1A. Stat Training & Passive Mastery (Patch E: Integer +1 Stat Level & Stat EXP) ---
+
+const BASE_STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
+
+
+func _ensure_stat_mastery_initialized() -> void:
+	var raw_var: Variant = state.get("stat_mastery", {})
+	var mastery: Dictionary = raw_var as Dictionary if raw_var is Dictionary else {}
+	var training_var: Variant = state.get("stat_training_levels", {})
+	var training: Dictionary = training_var as Dictionary if training_var is Dictionary else {}
+	var changed: bool = not (raw_var is Dictionary)
+	for skey in BASE_STAT_KEYS:
+		var entry_var: Variant = mastery.get(skey, null)
+		if not (entry_var is Dictionary):
+			var migrated_lv: int = 1 + maxi(int(training.get(skey, 0)), 0)
+			mastery[skey] = {"level": migrated_lv, "exp": 0}
+			changed = true
+		else:
+			var ed: Dictionary = entry_var as Dictionary
+			if not ed.has("level"):
+				ed["level"] = 1 + maxi(int(training.get(skey, 0)), 0)
+				changed = true
+			if not ed.has("exp"):
+				ed["exp"] = 0
+				changed = true
+			mastery[skey] = ed
+	if changed:
+		state["stat_mastery"] = mastery
+
+
+func get_stat_exp_to_next(stat_level: int) -> int:
+	return ConfigManager.get_stat_exp_to_next(stat_level)
+
+
+func get_stat_mastery(stat_key: String) -> Dictionary:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	_ensure_stat_mastery_initialized()
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	var lv: int = maxi(int(entry.get("level", 1)), 1)
+	var exp_val: int = maxi(int(entry.get("exp", 0)), 0)
+	return {
+		"stat_key": clean_key,
+		"level": lv,
+		"exp": exp_val,
+		"exp_to_next": get_stat_exp_to_next(lv),
+	}
+
+
+func get_stat_mastery_level(stat_key: String) -> int:
+	return int(get_stat_mastery(stat_key).get("level", 1))
+
 
 func get_stat_training_level(stat_key: String) -> int:
 	var training_var: Variant = state.get("stat_training_levels", {})
@@ -4208,9 +4291,83 @@ func get_stat_training_cost(stat_key: String) -> int:
 	return maxi(int(round(base_cost * pow(mult, float(lv)))), 1)
 
 
+func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	if not (clean_key in BASE_STAT_KEYS):
+		return {"ok": false, "reason": "invalid_stat"}
+	if amount <= 0:
+		var snap: Dictionary = get_stat_mastery(clean_key)
+		snap["ok"] = true
+		snap["gained"] = 0
+		snap["levels_up"] = 0
+		return snap
+
+	_ensure_stat_mastery_initialized()
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	var lv: int = maxi(int(entry.get("level", 1)), 1)
+	var exp_val: int = maxi(int(entry.get("exp", 0)), 0) + amount
+	var levels_up: int = 0
+	var req: int = get_stat_exp_to_next(lv)
+	while exp_val >= req:
+		exp_val -= req
+		lv += 1
+		levels_up += 1
+		req = get_stat_exp_to_next(lv)
+	entry["level"] = lv
+	entry["exp"] = exp_val
+	mastery[clean_key] = entry
+	state["stat_mastery"] = mastery
+
+	if levels_up > 0:
+		recalculate_stats()
+		var total_val: int = int(computed_stats.get(clean_key, lv))
+		EventBus.stat_mastery_leveled_up.emit(clean_key, lv, total_val)
+		EventBus.cash_sinks_updated.emit()
+
+	return {
+		"ok": true,
+		"stat_key": clean_key,
+		"gained": amount,
+		"levels_up": levels_up,
+		"level": lv,
+		"exp": exp_val,
+		"exp_to_next": req,
+		"total_value": int(computed_stats.get(clean_key, lv)),
+	}
+
+
+func get_player_max_hp() -> int:
+	if computed_stats.has("max_hp"):
+		return maxi(int(computed_stats["max_hp"]), 100)
+	var lv: int = maxi(int(state.get("level", 1)), 1)
+	var pwr: int = int(computed_stats.get("PWR", 1))
+	var aura: int = int(computed_stats.get("AURA", 1))
+	return maxi(100 + (lv * 18) + (pwr * 6) + (aura * 4), 100)
+
+
+func get_stat_effect_summary(stat_key: String) -> String:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	var val: int = int(computed_stats.get(clean_key, 0))
+	match clean_key:
+		"PWR":
+			return "DMG +%d • HP +%d" % [val * 3, val * 6]
+		"AGI":
+			return "ตีไว +%.2f/วิ • ลด CD ล้วง" % (float(val) * 0.03)
+		"DEX":
+			return "แม่น +%.1f%% • ดรอป +%.1f%%" % [float(val) * 0.5, float(val) * 0.1]
+		"LCK":
+			return "คริ +%.1f%%" % (float(val) * 0.5)
+		"CHA":
+			return "Cash +%d%%" % (val * 2)
+		"AURA":
+			return "เกจท่า +%.1f%% • HP +%d" % [float(val) * 1.5, val * 4]
+	return ""
+
+
 func train_base_stat(stat_key: String) -> Dictionary:
 	var clean_key: String = stat_key.strip_edges().to_upper()
-	if not (clean_key in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]):
+	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
 
 	var cost: int = get_stat_training_cost(clean_key)
@@ -4219,16 +4376,34 @@ func train_base_stat(stat_key: String) -> Dictionary:
 
 	var training_var: Variant = state.get("stat_training_levels", {})
 	var training_dict: Dictionary = training_var as Dictionary if training_var is Dictionary else {}
-	var new_lv: int = maxi(int(training_dict.get(clean_key, 0)), 0) + 1
-	training_dict[clean_key] = new_lv
+	var new_train_lv: int = maxi(int(training_dict.get(clean_key, 0)), 0) + 1
+	training_dict[clean_key] = new_train_lv
 	state["stat_training_levels"] = training_dict
+
+	_ensure_stat_mastery_initialized()
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	var new_stat_lv: int = maxi(int(entry.get("level", 1)), 1) + 1
+	entry["level"] = new_stat_lv
+	mastery[clean_key] = entry
+	state["stat_mastery"] = mastery
 
 	add_cash(-cost)
 	recalculate_stats()
+	var total_val: int = int(computed_stats.get(clean_key, new_stat_lv))
 	progress_daily_quest("dq_spend", 1)
 	save_game()
+	EventBus.stat_mastery_leveled_up.emit(clean_key, new_stat_lv, total_val)
 	EventBus.cash_sinks_updated.emit()
-	return {"ok": true, "stat_key": clean_key, "new_level": new_lv, "cost_paid": cost, "next_cost": get_stat_training_cost(clean_key)}
+	return {
+		"ok": true,
+		"stat_key": clean_key,
+		"new_level": new_train_lv,
+		"stat_level": new_stat_lv,
+		"total_value": total_val,
+		"cost_paid": cost,
+		"next_cost": get_stat_training_cost(clean_key),
+	}
 
 
 # --- 1B. Corner Shop Buffs (4 buffs from cash_sinks.corner_shop_buffs) ---
@@ -4605,6 +4780,12 @@ func challenge_tower_floor() -> Dictionary:
 		var tdict: Dictionary = training_var as Dictionary if training_var is Dictionary else {}
 		tdict["PWR"] = int(tdict.get("PWR", 0)) + stat_pts_gained
 		state["stat_training_levels"] = tdict
+		_ensure_stat_mastery_initialized()
+		var mdict: Dictionary = state.get("stat_mastery", {}) as Dictionary
+		var pentry: Dictionary = mdict.get("PWR", {"level": 1, "exp": 0}) as Dictionary
+		pentry["level"] = maxi(int(pentry.get("level", 1)), 1) + stat_pts_gained
+		mdict["PWR"] = pentry
+		state["stat_mastery"] = mdict
 
 	add_cash(reward_cash)
 	add_exp(reward_exp, false)
@@ -5177,6 +5358,14 @@ func advance_stage() -> int:
 	EventBus.stage_changed.emit(next_stage)
 	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle เพิ่มขึ้น!)"% next_stage, "stage")
 	return next_stage
+
+
+func set_current_stage(stage_num: int) -> int:
+	var target: int = maxi(stage_num, 1)
+	state["current_stage"] = target
+	save_game()
+	EventBus.stage_changed.emit(target)
+	return target
 
 
 func get_unlocked_move_slot_count() -> int:

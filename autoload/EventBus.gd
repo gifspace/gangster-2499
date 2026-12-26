@@ -99,6 +99,12 @@ signal combat_moves_changed()
 signal wave9_rival_updated(rival: Dictionary)
 @warning_ignore("unused_signal")
 signal amulet_obtained_rare(item_data: Dictionary)
+@warning_ignore("unused_signal")
+signal stat_mastery_leveled_up(stat_key: String, new_level: int, total_value: int)
+@warning_ignore("unused_signal")
+signal player_hp_changed(current_hp: float, max_hp: float)
+@warning_ignore("unused_signal")
+signal player_knocked_out(respawn_sec: float, dropped_stage: bool, new_stage: int)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

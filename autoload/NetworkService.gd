@@ -199,6 +199,40 @@ func post_amulet_reveal_chat(item_data: Dictionary, callback: Callable = Callabl
 	return pending
 
 
+# --- 6. Patch E: Integer Stat Training, Mastery EXP & Stage Sync ---
+
+
+func train_stat(stat_key: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.train_base_stat(stat_key)
+		_finish("stats/train", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "stat_key": stat_key}
+	_finish("stats/train", false, pending, callback)
+	return pending
+
+
+func grant_stat_exp(stat_key: String, amount: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.add_stat_exp(stat_key, amount)
+		_finish("stats/mastery_exp", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "stat_key": stat_key, "amount": amount}
+	_finish("stats/mastery_exp", false, pending, callback)
+	return pending
+
+
+func sync_stage(stage_num: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var new_st: int = SaveManager.set_current_stage(stage_num)
+		var res: Dictionary = {"ok": true, "stage": new_st}
+		_finish("stage/sync", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "stage": stage_num}
+	_finish("stage/sync", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

@@ -182,10 +182,16 @@ func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> vo
 	btn.add_theme_color_override("font_disabled_color", COLOR_CREAM_CARD)
 
 
+var _stat_effect_labels: Dictionary = {}
+var _stat_exp_bars: Dictionary = {}
+
+
 func _build_stat_grid() -> void:
 	for child in stats_grid.get_children():
 		child.queue_free()
 	_stat_value_labels.clear()
+	_stat_effect_labels.clear()
+	_stat_exp_bars.clear()
 
 	for stat_key in STAT_KEYS:
 		var box := PanelContainer.new()
@@ -195,7 +201,7 @@ func _build_stat_grid() -> void:
 
 		var margin := MarginContainer.new()
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			margin.add_theme_constant_override(side, 6)
+			margin.add_theme_constant_override(side, 5)
 		box.add_child(margin)
 
 		var vbox := VBoxContainer.new()
@@ -203,20 +209,37 @@ func _build_stat_grid() -> void:
 		margin.add_child(vbox)
 
 		var k_lbl := Label.new()
-		k_lbl.text = stat_key
+		k_lbl.text = "%s • Lv.1" % stat_key
 		k_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		k_lbl.add_theme_font_size_override("font_size", 11)
+		k_lbl.add_theme_font_size_override("font_size", 10)
 		k_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		vbox.add_child(k_lbl)
 
 		var v_lbl := Label.new()
-		v_lbl.text = "+0%"
+		v_lbl.text = "1"
 		v_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v_lbl.add_theme_font_size_override("font_size", 15)
 		v_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
 		vbox.add_child(v_lbl)
 
+		var exp_bar := ProgressBar.new()
+		exp_bar.custom_minimum_size = Vector2(0, 5)
+		exp_bar.show_percentage = false
+		exp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 2, 0))
+		exp_bar.add_theme_stylebox_override("fill", _make_box(Color("#f59e0b"), COLOR_CREAM, 2, 0))
+		vbox.add_child(exp_bar)
+
+		var eff_lbl := Label.new()
+		eff_lbl.text = ""
+		eff_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		eff_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		eff_lbl.add_theme_font_size_override("font_size", 9)
+		eff_lbl.add_theme_color_override("font_color", COLOR_DARK)
+		vbox.add_child(eff_lbl)
+
 		_stat_value_labels[stat_key] = v_lbl
+		_stat_effect_labels[stat_key] = {"title": k_lbl, "effect": eff_lbl}
+		_stat_exp_bars[stat_key] = exp_bar
 
 
 func _connect_signals() -> void:
@@ -259,6 +282,10 @@ func _connect_signals() -> void:
 	EventBus.combos_updated.connect(_on_combos_updated)
 	EventBus.skill_draft_requested.connect(_on_skill_draft_requested)
 	EventBus.custom_face_updated.connect(_on_custom_face_updated)
+	EventBus.stat_mastery_leveled_up.connect(func(_k: String, _lv: int, _v: int) -> void:
+		_refresh_avatar_and_stats()
+		_refresh_patch_b_cash_sinks()
+	)
 
 
 func refresh_all() -> void:
@@ -292,15 +319,35 @@ func _refresh_avatar_and_stats() -> void:
 
 	var stats: Dictionary = SaveManager.computed_stats
 	for stat_key in STAT_KEYS:
+		var m: Dictionary = SaveManager.get_stat_mastery(stat_key)
+		var slv: int = int(m.get("level", 1))
+		var sexp: int = int(m.get("exp", 0))
+		var sreq: int = maxi(int(m.get("exp_to_next", 60)), 1)
+		var total_int: int = int(stats.get(stat_key, slv))
 		if _stat_value_labels.has(stat_key):
 			var lbl: Label = _stat_value_labels[stat_key]
-			lbl.text = "+%.0f%%" % float(stats.get(stat_key, 0.0))
+			lbl.text = "%s %d" % [stat_key, total_int]
+		if _stat_effect_labels.has(stat_key):
+			var pair: Dictionary = _stat_effect_labels[stat_key] as Dictionary
+			var title_lbl: Label = pair.get("title", null) as Label
+			var eff_lbl: Label = pair.get("effect", null) as Label
+			if title_lbl != null:
+				title_lbl.text = "Lv.%d (%d/%d)" % [slv, sexp, sreq]
+			if eff_lbl != null:
+				eff_lbl.text = SaveManager.get_stat_effect_summary(stat_key)
+		if _stat_exp_bars.has(stat_key):
+			var bar: ProgressBar = _stat_exp_bars[stat_key] as ProgressBar
+			if bar != null:
+				bar.max_value = float(sreq)
+				bar.value = clampf(float(sexp), 0.0, float(sreq))
 
 	var drop_pct: float = float(stats.get("item_drop_rate", 0.01)) * 100.0
 	var min_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01)) * 100.0
 	var max_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.10)) * 100.0
 	var steal_cd: float = float(stats.get("steal_cooldown_sec", float(tier_data.get("steal_cooldown_sec", 60.0))))
-	derived_stats_label.text = "ITEM_DROP_RATE: %.2f%% (%.0f%%–%.0f%%)  |  คูลดาวน์ขโมย: %.1f วิ" % [
+	var max_hp_val: int = SaveManager.get_player_max_hp()
+	derived_stats_label.text = "HP สูงสุด: %d  |  ดรอปไอเทม: %.2f%% (%.0f%%–%.0f%%)  |  CD ล้วง: %.1f วิ" % [
+		max_hp_val,
 		drop_pct,
 		min_pct,
 		max_pct,
@@ -1259,10 +1306,10 @@ func _refresh_patch_b_cash_sinks() -> void:
 	for ch in _patch_b_box.get_children():
 		ch.queue_free()
 
-	# 1. Stat training (6 base stats)
+	# 1. Stat training (6 base stats — integer +1 per level & Stat Mastery EXP)
 	var t_lbl := Label.new()
-	t_lbl.text = "ฝึก Stat พื้นฐาน 6 ค่า (ราคา x1.4/เลเวล)"
-	t_lbl.add_theme_font_size_override("font_size", 13)
+	t_lbl.text = "ฝึก Stat (+1 หน่วย/เลเวล • ราคา x1.4) + เก็บ EXP จากการเล่น"
+	t_lbl.add_theme_font_size_override("font_size", 12)
 	t_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_patch_b_box.add_child(t_lbl)
 
@@ -1274,14 +1321,20 @@ func _refresh_patch_b_cash_sinks() -> void:
 	for skey in STAT_KEYS:
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var lv: int = SaveManager.get_stat_training_level(skey)
+		var m: Dictionary = SaveManager.get_stat_mastery(skey)
+		var slv: int = int(m.get("level", 1))
+		var sexp: int = int(m.get("exp", 0))
+		var sreq: int = int(m.get("exp_to_next", 60))
+		var sval: int = int(SaveManager.computed_stats.get(skey, slv))
 		var cost: int = SaveManager.get_stat_training_cost(skey)
-		btn.text = "%s Lv.%d (%d$)" % [skey, lv, cost]
+		btn.text = "%s %d • Lv.%d (+1)\nEXP %d/%d | %d$" % [skey, sval, slv, sexp, sreq, cost]
+		btn.tooltip_text = SaveManager.get_stat_effect_summary(skey)
+		btn.add_theme_font_size_override("font_size", 11)
 		_style_button(btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 		btn.pressed.connect(func() -> void:
-			var res: Dictionary = SaveManager.train_base_stat(skey)
+			var res: Dictionary = NetworkService.train_stat(skey)
 			if bool(res.get("ok", false)):
-				_patch_b_feedback.text = "อัป %s เป็น Lv.%d (-%d Cash)" % [skey, int(res.get("new_level", 0)), int(res.get("cost_paid", 0))]
+				_patch_b_feedback.text = "อัป %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
 			else:
 				_patch_b_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %d)" % [skey, int(res.get("cost", cost))]
 			_refresh_patch_b_cash_sinks()

@@ -43,8 +43,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var gauge_mult: float = maxf(float(passives.get("move_gauge_mult", 1.0)), 1.0)
-	var aura_stat: float = maxf(float(SaveManager.computed_stats.get("AURA", 0.0)), 0.0)
-	_aura_gauge = clampf(_aura_gauge + delta * (8.0 + aura_stat * 0.25) * gauge_mult, 0.0, 100.0)
+	var aura_bonus: float = float(SaveManager.computed_stats.get("move_gauge_bonus_pct", float(SaveManager.computed_stats.get("AURA", 0.0)) * 0.015))
+	_aura_gauge = clampf(_aura_gauge + delta * 8.0 * (1.0 + aura_bonus) * gauge_mult, 0.0, 100.0)
 	aura_bar.value = _aura_gauge
 	aura_label.text = "AURA %.0f%%%s" % [_aura_gauge, " (x%.0f)" % gauge_mult if gauge_mult > 1.05 else ""]
 
@@ -89,6 +89,7 @@ func trigger_slot(slot_idx: int) -> Dictionary:
 	var lv: int = SaveManager.get_combat_move_level(move_id)
 	_slot_cooldowns[slot_idx] = maxf(float(move_data.get("cd_sec", 4.0)), 1.5)
 	_aura_gauge = maxf(_aura_gauge - 20.0, 0.0)
+	NetworkService.grant_stat_exp("AURA", 12)
 	move_triggered.emit(move_data, lv)
 	return {"ok": true, "move": move_data, "level": lv}
 
