@@ -34,103 +34,113 @@ theme_override_constants/separation = 0
 [node name="TopHudPanel" type="PanelContainer" parent="MainVBox"]
 unique_name_in_owner = true
 layout_mode = 2
+clip_contents = true
 
 [node name="HudMargin" type="MarginContainer" parent="MainVBox/TopHudPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 2
+theme_override_constants/margin_top = 1
+theme_override_constants/margin_right = 2
+theme_override_constants/margin_bottom = 1
 
 [node name="HudVBox" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 3
 
 [node name="ProfileRow" type="HBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 4
 
 [node name="NameColumn" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 2
+theme_override_constants/separation = 0
 
 [node name="PlayerNameLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow/NameColumn"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 14
 text = "ไอ้หนุ่มซอย 1"
 text_overrun_behavior = 3
 
 [node name="LocationLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow/NameColumn"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 10
 text = "พระนคร • ซอย 1"
 text_overrun_behavior = 3
 
 [node name="TierBadgeLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
-text = "Tier 1"
+theme_override_font_sizes/font_size = 11
+text = "Lv.1"
 horizontal_alignment = 2
 vertical_alignment = 1
+text_overrun_behavior = 3
 
 [node name="ShopButton" type="Button" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(68, 32)
+custom_minimum_size = Vector2(58, 28)
 layout_mode = 2
+size_flags_vertical = 4
 theme_override_font_sizes/font_size = 12
 text = "ร้านค้า"
 
 [node name="DebugToggleButton" type="Button" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ProfileRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(54, 32)
+custom_minimum_size = Vector2(44, 28)
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
+size_flags_vertical = 4
+theme_override_font_sizes/font_size = 11
 text = "DBG"
 
-[node name="ExpRow" type="VBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
+[node name="ExpRow" type="HBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
 layout_mode = 2
-theme_override_constants/separation = 2
+theme_override_constants/separation = 6
 
 [node name="ExpLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ExpRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 12
-text = "Active EXP: 0.0 / 3.0 ชม."
+theme_override_font_sizes/font_size = 11
+text = "Lv.1 | 0/100"
 
 [node name="ExpBar" type="ProgressBar" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ExpRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
 show_percentage = false
 
 [node name="ResourceRow" type="HBoxContainer" parent="MainVBox/TopHudPanel/HudMargin/HudVBox"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 5
 
 [node name="CashLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "Cash: 0"
+text_overrun_behavior = 3
 
 [node name="GemsLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "Gems: 0"
+text_overrun_behavior = 3
 
 [node name="StaminaLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 11
 text = "ขโมย 3/3 | ตี 5/5"
 horizontal_alignment = 2
+text_overrun_behavior = 3
 
 [node name="DebugBarPanel" type="PanelContainer" parent="MainVBox"]
 unique_name_in_owner = true
@@ -196,10 +206,10 @@ text = "+สุ่มไอเทมเข้าคลัง (เทส)"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_left = 6
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 6
-theme_override_constants/margin_bottom = 6
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 4
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
 
 [node name="BottomNavPanel" type="PanelContainer" parent="MainVBox"]
 unique_name_in_owner = true
@@ -207,12 +217,12 @@ layout_mode = 2
 
 [node name="NavMargin" type="MarginContainer" parent="MainVBox/BottomNavPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 6
-theme_override_constants/margin_top = 6
-theme_override_constants/margin_right = 6
-theme_override_constants/margin_bottom = 14
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 2
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 4
 
 [node name="NavBar" type="HBoxContainer" parent="MainVBox/BottomNavPanel/NavMargin"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4

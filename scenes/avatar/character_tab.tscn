@@ -299,47 +299,61 @@ text = "สุ่มตรวจร่างกาย (ใช้ 20 Gems)"
 
 [node name="EquipmentCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
 unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="EquipMargin" type="MarginContainer" parent="MainScroll/ContentVBox/EquipmentCard"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 6
 
 [node name="EquipVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 8
 
 [node name="EquipTitleLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
 text = "ช่องอุปกรณ์สวมใส่ 3 ช่อง & คลังไอเทม"
+text_overrun_behavior = 3
 
 [node name="EquipSlotsList" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="ShardsPanel" type="PanelContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 
 [node name="ShardsMargin" type="MarginContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 8
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_right = 8
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_left = 4
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 4
+theme_override_constants/margin_bottom = 6
 
 [node name="ShardsVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="ShardsHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="ShardsSummaryLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ShardsHeaderRow"]
@@ -352,71 +366,92 @@ autowrap_mode = 3
 
 [node name="BtnSalvageAllDupes" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ShardsHeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(124, 30)
+custom_minimum_size = Vector2(0, 36)
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.52
+theme_override_font_sizes/font_size = 12
 text = "ย่อยซ้ำทั้งหมด"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="ForgeSlotRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="ForgeSlotLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeSlotRow"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "หลอมเข้าช่อง (S/MYTHIC):"
+theme_override_font_sizes/font_size = 12
+text = "หลอมเข้าช่อง:"
 
 [node name="ForgeSlotOption" type="OptionButton" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeSlotRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 32)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 12
+clip_text = true
 
 [node name="ForgeButtonsRow" type="HBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
+clip_contents = true
 layout_mode = 2
-theme_override_constants/separation = 6
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
 
 [node name="BtnForgeS" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "หลอม S (30)"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="BtnForgeLegend" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "หลอม LEGEND (50)"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="BtnForgeMythic" type="Button" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox/ForgeButtonsRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 32)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "หลอม MYTHIC (100)"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="ShardsFeedbackLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox/ShardsPanel/ShardsMargin/ShardsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
 text = "ย่อยไอเทมซ้ำเป็น Cash/Shards แล้วหลอมเป็นอุปกรณ์ระดับสูงได้"
 autowrap_mode = 3
 
 [node name="InventoryTitleLabel" type="Label" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
 text = "คลังไอเทม (0 ชิ้น)"
+text_overrun_behavior = 3
 
 [node name="InventoryList" type="VBoxContainer" parent="MainScroll/ContentVBox/EquipmentCard/EquipMargin/EquipVBox"]
 unique_name_in_owner = true
+clip_contents = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
 [node name="BossCardOverlay" type="ColorRect" parent="."]

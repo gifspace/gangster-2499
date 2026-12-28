@@ -121,8 +121,8 @@ func _run_tests() -> void:
 	if theme != null:
 		var btn_sb: StyleBox = theme.get_stylebox("normal", "Button")
 		var pnl_sb: StyleBox = theme.get_stylebox("panel", "PanelContainer")
-		_assert(btn_sb is StyleBoxTexture, "theme_2499.tres Button uses 9-slice StyleBoxTexture")
-		_assert(pnl_sb is StyleBoxTexture, "theme_2499.tres PanelContainer uses 9-slice StyleBoxTexture")
+		_assert(btn_sb is StyleBoxFlat, "theme_2499.tres Button uses Kunio Arcade StyleBoxFlat")
+		_assert(pnl_sb is StyleBoxFlat, "theme_2499.tres PanelContainer uses Kunio Arcade StyleBoxFlat")
 		_assert(theme.default_font_size >= 16, "theme_2499.tres default_font_size >= 16 (%d)" % theme.default_font_size)
 		_assert(theme.get_font_size("font_size", "Button") >= 18, "theme_2499.tres Button font_size >= 18 (%d)" % theme.get_font_size("font_size", "Button"))
 

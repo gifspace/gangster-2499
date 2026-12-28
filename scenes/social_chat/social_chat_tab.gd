@@ -244,16 +244,18 @@ func _select_sub_tab(sub_id: String) -> void:
 	}
 	for k in map.keys():
 		var b: Button = map[k]
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if str(k) == sub_id:
-			_style_button(b, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+			UIStyle2499.apply_button(b, "crimson", 13)
 		else:
-			_style_button(b, COLOR_DARK, COLOR_MUTED, COLOR_CREAM_CARD)
+			UIStyle2499.apply_button(b, "dark_wood", 13)
 
 
 func refresh_all() -> void:
 	var soi_id: String = str(SaveManager.state.get("soi_id", "ซอย 1"))
 	var max_members: int = int(ConfigManager.get_constant("soi_max_members", 100))
-	header_sub_label.text = "%s • สมาชิก %d/%d คน • ไม่ใช้ AI (ผู้เล่นจริง + Auto-Log สด)" % [soi_id, max_members, max_members]
+	header_sub_label.text = "%s • สมาชิก %d/%d คน • ประกาศสด" % [soi_id, max_members, max_members]
 	_sync_api_mode_button()
 	_refresh_chat_feed()
 	_refresh_revenge_and_bounty()
@@ -939,6 +941,8 @@ func _setup_patch_b_chat_actions() -> void:
 		return
 	var row := GridContainer.new()
 	row.columns = 2
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.clip_contents = true
 	row.add_theme_constant_override("h_separation", 6)
 	row.add_theme_constant_override("v_separation", 4)
 	chat_panel.add_child(row)
@@ -947,8 +951,11 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_checkin := Button.new()
 	btn_checkin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_checkin.text = "เช็กชื่อแชต (+10% EXP 1 ชม.)"
-	_style_button(btn_checkin, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
+	btn_checkin.custom_minimum_size = Vector2(0, 36)
+	btn_checkin.clip_text = true
+	btn_checkin.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	btn_checkin.text = "เช็กชื่อแชต (+10% EXP)"
+	UIStyle2499.apply_button(btn_checkin, "gold", 12)
 	btn_checkin.pressed.connect(func() -> void:
 		var res: Dictionary = NetworkService.claim_daily_chat_checkin()
 		if bool(res.get("ok", false)):
@@ -960,8 +967,11 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_report := Button.new()
 	btn_report.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_report.custom_minimum_size = Vector2(0, 36)
+	btn_report.clip_text = true
+	btn_report.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn_report.text = "[ฟ้องแชตซอย]"
-	_style_button(btn_report, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_report, "crimson", 12)
 	btn_report.pressed.connect(func() -> void:
 		SaveManager.report_to_soi_chat("มือดีท้ายซอย", "มาป่วนร้านและล้วงกระเป๋า!")
 		_show_toast("โพสต์ [ฟ้องแชตซอย] ลงแชตกลางแล้ว!")
@@ -970,8 +980,11 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_help := Button.new()
 	btn_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_help.custom_minimum_size = Vector2(0, 36)
+	btn_help.clip_text = true
+	btn_help.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn_help.text = "[ช่วยซ่อมร้าน]"
-	_style_button(btn_help, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_help, "purple", 12)
 	btn_help.pressed.connect(func() -> void:
 		var res: Dictionary = NetworkService.help_repair_friend_shop("เพื่อนซอย 1")
 		_show_toast("ช่วยซ่อมร้านสำเร็จ! +%d Cash" % int(res.get("reward_cash", 0)))
@@ -980,10 +993,11 @@ func _setup_patch_b_chat_actions() -> void:
 
 	var btn_share := Button.new()
 	btn_share.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_share.custom_minimum_size = Vector2(0, 34)
-	btn_share.add_theme_font_size_override("font_size", 11)
+	btn_share.custom_minimum_size = Vector2(0, 36)
+	btn_share.clip_text = true
+	btn_share.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	btn_share.text = "แชร์ TG (+20G +โอเลี้ยง)"
-	_style_button(btn_share, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_share, "blue", 12)
 	btn_share.pressed.connect(func() -> void:
 		var res: Dictionary = NetworkService.claim_daily_share_reward()
 		if bool(res.get("ok", false)):

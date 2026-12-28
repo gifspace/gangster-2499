@@ -56,8 +56,9 @@ text = "แชตซอย 100 คน • ประกาศสด Auto-Log"
 [node name="HeaderSubLabel" type="Label" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow/TitleBox"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 11
-text = "ซอย 1 • 100/100 คน • ไม่ใช้ AI (ผู้เล่นจริง + Auto-Log สด)"
+theme_override_font_sizes/font_size = 12
+text = "ซอย 1 • สมาชิก 100/100 คน • ประกาศสด"
+text_overrun_behavior = 3
 
 [node name="BtnApiMode" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/HeaderTopRow"]
 unique_name_in_owner = true
@@ -67,32 +68,40 @@ theme_override_font_sizes/font_size = 11
 text = "API: MOCK"
 
 [node name="SubTabRow" type="HBoxContainer" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox"]
+clip_contents = true
 layout_mode = 2
-theme_override_constants/separation = 6
+size_flags_horizontal = 3
+theme_override_constants/separation = 5
 
 [node name="BtnSubChat" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 13
 text = "แชตกลาง"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="BtnSubRevenge" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 13
 text = "บัญชีแค้น & ค่าหัว"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="BtnSubBidding" type="Button" parent="MainVBox/HeaderCard/HeaderMargin/HeaderVBox/SubTabRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 38)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
+theme_override_font_sizes/font_size = 13
 text = "ตลาดประมูลซื้อตัว"
+text_overrun_behavior = 3
+clip_text = true
 
 [node name="ToastLabel" type="Label" parent="MainVBox"]
 unique_name_in_owner = true

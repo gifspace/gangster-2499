@@ -14,14 +14,14 @@ theme_override_constants/separation = 6
 
 [node name="AuraLabel" type="Label" parent="AuraRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(82, 0)
+custom_minimum_size = Vector2(74, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 13
+theme_override_font_sizes/font_size = 12
 text = "AURA 0%"
 
 [node name="AuraBar" type="ProgressBar" parent="AuraRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 14)
+custom_minimum_size = Vector2(0, 12)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
@@ -29,15 +29,16 @@ show_percentage = false
 
 [node name="BtnToggleUpgrade" type="Button" parent="AuraRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(134, 48)
+custom_minimum_size = Vector2(108, 32)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 13
 text = "อัปท่าไม้ตาย"
 
 [node name="SlotsRow" type="HBoxContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 6
+clip_contents = true
+theme_override_constants/separation = 5
 
 [node name="UpgradePanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true

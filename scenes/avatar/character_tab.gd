@@ -188,19 +188,22 @@ func _setup_sub_tab_navigation() -> void:
 	bar_panel.offset_right = 0.0
 	bar_panel.offset_bottom = 58.0
 	var bar_sb := StyleBoxFlat.new()
-	bar_sb.bg_color = Color("#1c1112")
-	bar_sb.border_color = Color("#d97706")
-	bar_sb.border_width_bottom = 2
-	bar_sb.set_corner_radius_all(8)
-	bar_sb.content_margin_left = 6
-	bar_sb.content_margin_right = 6
-	bar_sb.content_margin_top = 5
+	bar_sb.bg_color = Color("#161D36")
+	bar_sb.border_color = Color("#F59E0B")
+	bar_sb.border_width_bottom = 3
+	bar_sb.set_corner_radius_all(6)
+	bar_sb.content_margin_left = 4
+	bar_sb.content_margin_right = 4
+	bar_sb.content_margin_top = 4
 	bar_sb.content_margin_bottom = 5
+	bar_panel.clip_contents = true
 	bar_panel.add_theme_stylebox_override("panel", bar_sb)
 	add_child(bar_panel)
 
 	var hbox := HBoxContainer.new()
 	hbox.name = "SubTabHBox"
+	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hbox.clip_contents = true
 	hbox.add_theme_constant_override("separation", 4)
 	bar_panel.add_child(hbox)
 
@@ -216,7 +219,8 @@ func _setup_sub_tab_navigation() -> void:
 		btn.name = "BtnSubTab_%s" % sid
 		btn.text = str(d["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 48)
+		btn.custom_minimum_size = Vector2(0, 46)
+		btn.clip_text = true
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.pressed.connect(select_sub_tab.bind(sid))
 		hbox.add_child(btn)
@@ -233,8 +237,8 @@ func _setup_sub_tab_navigation() -> void:
 		dot.offset_right = -4.0
 		dot.offset_bottom = 14.0
 		var dot_sb := StyleBoxFlat.new()
-		dot_sb.bg_color = Color("#ef4444")
-		dot_sb.border_color = Color("#fef08a")
+		dot_sb.bg_color = Color("#EF4444")
+		dot_sb.border_color = Color("#FEF08A")
 		dot_sb.set_border_width_all(1)
 		dot_sb.set_corner_radius_all(6)
 		dot.add_theme_stylebox_override("panel", dot_sb)
@@ -242,7 +246,7 @@ func _setup_sub_tab_navigation() -> void:
 		_sub_tab_badges[sid] = dot
 
 	# Keep MainScroll in place (preserves all %UniqueName lookups!) and push top below sticky sub-tab bar
-	_main_scroll.offset_top = 62.0
+	_main_scroll.offset_top = 60.0
 
 	# Add bottom breathing space inside ContentVBox so last card never clips
 	var content_vb: VBoxContainer = get_node_or_null("%ContentVBox") as VBoxContainer
@@ -290,12 +294,7 @@ func select_sub_tab(sub_id: String) -> void:
 		if b == null:
 			continue
 		var active: bool = (str(sid) == _active_sub_tab)
-		_style_button(
-			b,
-			COLOR_CRIMSON if active else Color("#2e1e1e"),
-			Color("#FACC15") if active else Color("#78350f"),
-			COLOR_CREAM if active else Color("#e7dcc6")
-		)
+		UIStyle2499.apply_button(b, "nav_active" if active else "nav_inactive", 12)
 
 	if show_bag:
 		SaveManager.mark_bag_seen()
@@ -426,31 +425,39 @@ func _setup_patch_g_shard_tier_buttons() -> void:
 		return
 	var low_row := HBoxContainer.new()
 	low_row.name = "ForgeButtonsLowRow"
-	low_row.add_theme_constant_override("separation", 6)
+	low_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	low_row.clip_contents = true
+	low_row.add_theme_constant_override("separation", 5)
 	shards_vbox.add_child(low_row)
 	shards_vbox.move_child(low_row, forge_row.get_index())
 
 	_btn_forge_c = Button.new()
 	_btn_forge_c.name = "BtnForgeC"
 	_btn_forge_c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_forge_c.custom_minimum_size = Vector2(0, 44)
-	UIStyle2499.apply_button(_btn_forge_c, "dark_wood", 14)
+	_btn_forge_c.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_c.clip_text = true
+	_btn_forge_c.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIStyle2499.apply_button(_btn_forge_c, "dark_wood", 12)
 	_btn_forge_c.pressed.connect(_on_forge_shard_pressed.bind("C"))
 	low_row.add_child(_btn_forge_c)
 
 	_btn_forge_b = Button.new()
 	_btn_forge_b.name = "BtnForgeB"
 	_btn_forge_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_forge_b.custom_minimum_size = Vector2(0, 44)
-	UIStyle2499.apply_button(_btn_forge_b, "cream", 14)
+	_btn_forge_b.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_b.clip_text = true
+	_btn_forge_b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIStyle2499.apply_button(_btn_forge_b, "blue", 12)
 	_btn_forge_b.pressed.connect(_on_forge_shard_pressed.bind("B"))
 	low_row.add_child(_btn_forge_b)
 
 	_btn_forge_a = Button.new()
 	_btn_forge_a.name = "BtnForgeA"
 	_btn_forge_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_forge_a.custom_minimum_size = Vector2(0, 44)
-	UIStyle2499.apply_button(_btn_forge_a, "crimson", 14)
+	_btn_forge_a.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_a.clip_text = true
+	_btn_forge_a.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	UIStyle2499.apply_button(_btn_forge_a, "purple", 12)
 	_btn_forge_a.pressed.connect(_on_forge_shard_pressed.bind("A"))
 	low_row.add_child(_btn_forge_a)
 
@@ -465,61 +472,72 @@ func _apply_theme() -> void:
 	UIStyle2499.apply_panel(gender_change_modal, "modal")
 
 	for title_lbl in [avatar_title_label, evo_title_label, skills_title_label, insp_title_label, equip_title_label, modal_title_label, gender_modal_title_label]:
-		title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
-		title_lbl.add_theme_font_size_override("font_size", 21)
+		title_lbl.add_theme_color_override("font_color", Color("#D92D20"))
+		title_lbl.add_theme_font_size_override("font_size", 18)
 
 	avatar_tier_label.add_theme_color_override("font_color", COLOR_GOLD)
-	avatar_tier_label.add_theme_font_size_override("font_size", 16)
+	avatar_tier_label.add_theme_font_size_override("font_size", 15)
 	gender_info_label.add_theme_color_override("font_color", COLOR_DARK)
-	gender_info_label.add_theme_font_size_override("font_size", 15)
+	gender_info_label.add_theme_font_size_override("font_size", 14)
 	derived_stats_label.add_theme_color_override("font_color", COLOR_DARK)
-	derived_stats_label.add_theme_font_size_override("font_size", 15)
+	derived_stats_label.add_theme_font_size_override("font_size", 14)
 	evo_detail_label.add_theme_color_override("font_color", COLOR_DARK)
-	evo_detail_label.add_theme_font_size_override("font_size", 16)
+	evo_detail_label.add_theme_font_size_override("font_size", 15)
 	pity_label.add_theme_color_override("font_color", COLOR_GOLD)
-	pity_label.add_theme_font_size_override("font_size", 15)
+	pity_label.add_theme_font_size_override("font_size", 14)
 	roll_status_label.add_theme_color_override("font_color", COLOR_DARK)
-	roll_status_label.add_theme_font_size_override("font_size", 15)
-	shards_summary_label.add_theme_color_override("font_color", COLOR_CRIMSON)
-	shards_summary_label.add_theme_font_size_override("font_size", 16)
+	roll_status_label.add_theme_font_size_override("font_size", 14)
+	shards_summary_label.add_theme_color_override("font_color", Color("#D92D20"))
+	shards_summary_label.add_theme_font_size_override("font_size", 13)
 	forge_slot_label.add_theme_color_override("font_color", COLOR_DARK)
-	forge_slot_label.add_theme_font_size_override("font_size", 15)
+	forge_slot_label.add_theme_font_size_override("font_size", 13)
 	shards_feedback_label.add_theme_color_override("font_color", COLOR_MUTED)
-	shards_feedback_label.add_theme_font_size_override("font_size", 15)
-	inventory_title_label.add_theme_color_override("font_color", COLOR_DARK)
-	inventory_title_label.add_theme_font_size_override("font_size", 18)
+	shards_feedback_label.add_theme_font_size_override("font_size", 13)
+	inventory_title_label.add_theme_color_override("font_color", Color("#111111"))
+	inventory_title_label.add_theme_font_size_override("font_size", 16)
 	modal_body_label.add_theme_color_override("font_color", COLOR_DARK)
-	modal_body_label.add_theme_font_size_override("font_size", 16)
+	modal_body_label.add_theme_font_size_override("font_size", 15)
 	gender_modal_body_label.add_theme_color_override("font_color", COLOR_DARK)
-	gender_modal_body_label.add_theme_font_size_override("font_size", 16)
-	gender_modal_feedback_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	gender_modal_body_label.add_theme_font_size_override("font_size", 15)
+	gender_modal_feedback_label.add_theme_color_override("font_color", Color("#D92D20"))
 
 	for anim_btn in [btn_anim_idle, btn_anim_walk, btn_anim_shock, btn_anim_weapon]:
-		UIStyle2499.apply_button(anim_btn, "dark_wood", 14)
+		UIStyle2499.apply_button(anim_btn, "dark_wood", 13)
 
-	UIStyle2499.apply_button(btn_custom_face, "gold", 15)
-	UIStyle2499.apply_button(btn_toggle_hide_face, "dark_wood", 15)
-	UIStyle2499.apply_button(btn_gender_change, "crimson", 15)
-	UIStyle2499.apply_button(btn_evolve, "crimson", 18)
-	UIStyle2499.apply_button(btn_open_skill_draft, "crimson", 18)
-	UIStyle2499.apply_button(btn_roll_parts, "gold", 18)
-	UIStyle2499.apply_button(btn_salvage_all_dupes, "dark_wood", 16)
-	UIStyle2499.apply_button(btn_forge_s, "gold", 15)
-	UIStyle2499.apply_button(btn_forge_legend, "crimson", 15)
-	UIStyle2499.apply_button(btn_forge_mythic, "dark_wood", 15)
-	UIStyle2499.apply_button(btn_cancel_boss_card, "dark_wood", 16)
-	UIStyle2499.apply_button(btn_confirm_boss_card, "gold", 18)
-	UIStyle2499.apply_button(btn_cancel_gender_change, "dark_wood", 16)
+	UIStyle2499.apply_button(btn_custom_face, "gold", 14)
+	btn_custom_face.clip_text = true
+	UIStyle2499.apply_button(btn_toggle_hide_face, "dark_wood", 13)
+	btn_toggle_hide_face.clip_text = true
+	UIStyle2499.apply_button(btn_gender_change, "crimson", 14)
+	btn_gender_change.clip_text = true
+	UIStyle2499.apply_button(btn_evolve, "crimson", 17)
+	UIStyle2499.apply_button(btn_open_skill_draft, "blue", 17)
+	UIStyle2499.apply_button(btn_roll_parts, "gold", 17)
+	UIStyle2499.apply_button(btn_salvage_all_dupes, "purple", 13)
+	UIStyle2499.apply_button(btn_forge_s, "gold", 12)
+	UIStyle2499.apply_button(btn_forge_legend, "crimson", 12)
+	UIStyle2499.apply_button(btn_forge_mythic, "purple", 12)
+	UIStyle2499.apply_button(btn_cancel_boss_card, "dark_wood", 15)
+	UIStyle2499.apply_button(btn_confirm_boss_card, "gold", 17)
+	UIStyle2499.apply_button(btn_cancel_gender_change, "dark_wood", 15)
 	for g_btn in [btn_pick_male, btn_pick_female, btn_pick_queen, btn_pick_tomdee]:
-		UIStyle2499.apply_button(g_btn, "dark_wood", 16)
+		UIStyle2499.apply_button(g_btn, "dark_wood", 15)
 
 	# Thumb-friendly mobile sizing for main CTAs
 	for big_btn in [btn_evolve, btn_open_skill_draft, btn_roll_parts]:
-		big_btn.custom_minimum_size = Vector2(0, 54)
-		big_btn.add_theme_font_size_override("font_size", 18)
-	for med_btn in [btn_salvage_all_dupes, btn_forge_s, btn_forge_legend, btn_forge_mythic]:
-		med_btn.custom_minimum_size = Vector2(0, 48)
-		med_btn.add_theme_font_size_override("font_size", 15)
+		big_btn.custom_minimum_size = Vector2(0, 50)
+		big_btn.add_theme_font_size_override("font_size", 17)
+	btn_salvage_all_dupes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_salvage_all_dupes.size_flags_stretch_ratio = 0.52
+	btn_salvage_all_dupes.custom_minimum_size = Vector2(0, 38)
+	btn_salvage_all_dupes.clip_text = true
+	btn_salvage_all_dupes.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	for med_btn in [btn_forge_s, btn_forge_legend, btn_forge_mythic]:
+		med_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		med_btn.custom_minimum_size = Vector2(0, 42)
+		med_btn.clip_text = true
+		med_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		med_btn.add_theme_font_size_override("font_size", 12)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -941,32 +959,40 @@ func _refresh_equipment_and_inventory() -> void:
 
 	# Top bar: 3 Active Loadout Slots (tap icon to open ItemDetailModal, or unequip / repair)
 	var active_row := HBoxContainer.new()
-	active_row.add_theme_constant_override("separation", 6)
+	active_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	active_row.custom_minimum_size = Vector2(0, 0)
+	active_row.clip_contents = true
+	active_row.add_theme_constant_override("separation", 5)
 	equip_slots_list.add_child(active_row)
 
 	for slot_idx in range(max_slots):
 		var slot_card := PanelContainer.new()
 		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_card.custom_minimum_size = Vector2(0, 0)
+		slot_card.clip_contents = true
 		var has_item: bool = slot_idx < equipped_list.size()
-		var border_c: Color = COLOR_MUTED
-		var bg_c: Color = COLOR_CREAM
+		var border_c: Color = Color("#111111")
+		var bg_c: Color = Color("#FFFDF5")
 		if has_item:
 			var eq_i: Dictionary = equipped_list[slot_idx]
 			var eq_broken: bool = SaveManager.is_item_broken(eq_i, now_ts)
 			var eq_star: int = int(eq_i.get("star", 1))
 			var r_str: String = str(eq_i.get("rarity", "C"))
 			if eq_broken:
-				border_c = COLOR_WARN
-				bg_c = Color("#fee2e2")
+				border_c = Color("#D92D20")
+				bg_c = Color("#FEE2E2")
 			elif eq_star >= 2:
 				border_c = ConfigManager.get_star_aura_color(eq_star)
 			else:
 				border_c = ConfigManager.get_rarity_color(r_str)
-		slot_card.add_theme_stylebox_override("panel", _make_box(bg_c, border_c, 10, 3 if has_item and int(equipped_list[slot_idx].get("star", 1)) >= 3 else 2))
+		var slot_sb := UIStyle2499.make_arcade_box(bg_c, border_c, 6, 3, 3, 3, 3, 5.0, 6.0, 5.0, 6.0, Vector2(2, 2), Color("#111111"))
+		slot_card.add_theme_stylebox_override("panel", slot_sb)
 		active_row.add_child(slot_card)
 
 		var sv := VBoxContainer.new()
-		sv.add_theme_constant_override("separation", 4)
+		sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sv.clip_contents = true
+		sv.add_theme_constant_override("separation", 3)
 		slot_card.add_child(sv)
 
 		if has_item:
@@ -982,22 +1008,25 @@ func _refresh_equipment_and_inventory() -> void:
 			var hdr := Label.new()
 			var enh_s: String = " +%d" % eq_enh if eq_enh > 0 else ""
 			hdr.text = "%s [%s]%s" % [icon, rar, enh_s]
+			hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			hdr.add_theme_font_size_override("font_size", 14)
+			hdr.clip_text = true
+			hdr.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			hdr.add_theme_font_size_override("font_size", 12)
 			hdr.add_theme_color_override("font_color", COLOR_WARN if eq_broken else (ConfigManager.get_star_aura_color(eq_star).darkened(0.15) if eq_star >= 2 else ConfigManager.get_rarity_color(rar).darkened(0.2)))
 			sv.add_child(hdr)
 
-			sv.add_child(UIStyle2499.build_star_row(eq_star, 5, 14, true))
+			sv.add_child(UIStyle2499.build_star_row(eq_star, 5, 12, true))
 
 			var eq_tex: Texture2D = _load_item_icon_texture(eq_item)
 			var ic_btn := Button.new()
-			ic_btn.custom_minimum_size = Vector2(60, 60)
+			ic_btn.custom_minimum_size = Vector2(52, 52)
 			ic_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 			if eq_tex != null:
 				ic_btn.icon = eq_tex
 				ic_btn.expand_icon = true
 				ic_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			UIStyle2499.apply_button(ic_btn, "dark_wood", 14)
+			UIStyle2499.apply_button(ic_btn, "dark_wood", 12)
 			if eq_broken:
 				ic_btn.modulate = Color(1.0, 0.55, 0.55, 0.90)
 			var eq_copy: Dictionary = eq_item.duplicate(true)
@@ -1008,18 +1037,23 @@ func _refresh_equipment_and_inventory() -> void:
 
 			var nm := Label.new()
 			nm.text = str(eq_item.get("name_th", eq_item.get("name", "")))
+			nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			nm.custom_minimum_size = Vector2(0, 0)
 			nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			nm.add_theme_font_size_override("font_size", 14)
-			nm.add_theme_color_override("font_color", COLOR_DARK)
+			nm.add_theme_font_size_override("font_size", 12)
+			nm.add_theme_color_override("font_color", Color("#111111"))
 			sv.add_child(nm)
 
 			if eq_broken:
 				var rem_sec: int = SaveManager.get_item_break_remaining_sec(eq_item, now_ts)
 				var br_lbl := Label.new()
-				br_lbl.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem_sec)
+				br_lbl.text = "[ชำรุด %s]" % _format_duration_hms(rem_sec)
+				br_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				br_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				br_lbl.add_theme_font_size_override("font_size", 13)
+				br_lbl.clip_text = true
+				br_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+				br_lbl.add_theme_font_size_override("font_size", 11)
 				br_lbl.add_theme_color_override("font_color", COLOR_WARN)
 				sv.add_child(br_lbl)
 				_broken_timer_entries.append({"label": br_lbl, "until_ts": int(eq_item.get("broken_until_ts", 0))})
@@ -1027,22 +1061,28 @@ func _refresh_equipment_and_inventory() -> void:
 				var rep_cost: int = int(ConfigManager.get_break_repair_info(rar).get("repair_gems", 10))
 				var btn_rep := Button.new()
 				btn_rep.text = "ซ่อม %dG" % rep_cost
-				btn_rep.custom_minimum_size = Vector2(0, 34)
-				UIStyle2499.apply_button(btn_rep, "gold", 14)
+				btn_rep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				btn_rep.custom_minimum_size = Vector2(0, 30)
+				btn_rep.clip_text = true
+				UIStyle2499.apply_button(btn_rep, "gold", 12)
 				btn_rep.pressed.connect(_on_repair_item_pressed.bind(eq_uid))
 				sv.add_child(btn_rep)
 
 			var btn_un := Button.new()
 			btn_un.text = "ถอด"
-			btn_un.custom_minimum_size = Vector2(0, 32)
-			UIStyle2499.apply_button(btn_un, "dark_wood", 14)
+			btn_un.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn_un.custom_minimum_size = Vector2(0, 30)
+			btn_un.clip_text = true
+			UIStyle2499.apply_button(btn_un, "dark_wood", 12)
 			btn_un.pressed.connect(_on_unequip_slot_pressed.bind(cat_id))
 			sv.add_child(btn_un)
 		else:
 			var empty_slot_lbl := Label.new()
 			empty_slot_lbl.text = "ช่อง %d\n(ว่าง)\nแตะใส่ด้านล่าง" % (slot_idx + 1)
+			empty_slot_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			empty_slot_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			empty_slot_lbl.add_theme_font_size_override("font_size", 14)
+			empty_slot_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			empty_slot_lbl.add_theme_font_size_override("font_size", 12)
 			empty_slot_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 			sv.add_child(empty_slot_lbl)
 
@@ -1057,27 +1097,35 @@ func _refresh_equipment_and_inventory() -> void:
 			passive_lines.append("• %s: %s" % [str(eq_item.get("name_th", eq_item.get("name", ""))), pdesc])
 	var altar_pct: float = SaveManager.get_amulet_altar_bonus_pct() * 100.0
 	var summary_panel := PanelContainer.new()
+	summary_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary_panel.clip_contents = true
 	UIStyle2499.apply_panel(summary_panel, "parchment")
 	equip_slots_list.add_child(summary_panel)
 	var sum_lbl := Label.new()
+	sum_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sum_lbl.add_theme_font_size_override("font_size", 14)
-	sum_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	sum_lbl.add_theme_font_size_override("font_size", 13)
+	sum_lbl.add_theme_color_override("font_color", Color("#111111"))
 	var p_body: String = "\n".join(passive_lines) if not passive_lines.is_empty() else "ยังไม่มีเอฟเฟกต์พิเศษ (สวมใส่ไอเทมจาก 4 หมวดด้านล่าง)"
 	sum_lbl.text = "พุทธคุณ & สกิลติดตัวที่ทำงานอยู่ (หิ้งพระ +%.0f%% All-Stat):\n%s"% [altar_pct, p_body]
 	summary_panel.add_child(sum_lbl)
 
-	# 4 Category Tabs below Active Slots
+	# 4 Category Tabs below Active Slots (strictly fits inside 540px!)
 	var tabs_row := HBoxContainer.new()
-	tabs_row.add_theme_constant_override("separation", 5)
+	tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs_row.custom_minimum_size = Vector2(0, 0)
+	tabs_row.clip_contents = true
+	tabs_row.add_theme_constant_override("separation", 4)
 	equip_slots_list.add_child(tabs_row)
 	for cat_def in ConfigManager.get_equipment_categories():
 		var cid: String = str(cat_def.get("id", "weapon"))
 		var tab_btn := Button.new()
 		tab_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_btn.custom_minimum_size = Vector2(0, 42)
+		tab_btn.custom_minimum_size = Vector2(0, 38)
+		tab_btn.clip_text = true
+		tab_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		tab_btn.text = str(cat_def.get("name", cid))
-		UIStyle2499.apply_button(tab_btn, "crimson" if cid == _selected_equip_category else "dark_wood", 15)
+		UIStyle2499.apply_button(tab_btn, "crimson" if cid == _selected_equip_category else "dark_wood", 12)
 		tab_btn.pressed.connect(func() -> void:
 			_selected_equip_category = cid
 			_refresh_equipment_and_inventory()
@@ -1105,9 +1153,10 @@ func _refresh_equipment_and_inventory() -> void:
 
 	if filtered.is_empty():
 		var empty_lbl := Label.new()
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		empty_lbl.text = "ยังไม่มีไอเทมในหมวด%s (ล้วงกระเป๋าด้วยมือ / หลอมเศษเฉพาะชิ้น / ซื้อจากตลาดมืด)" % _slot_short_name(_selected_equip_category)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_lbl.add_theme_font_size_override("font_size", 15)
+		empty_lbl.add_theme_font_size_override("font_size", 14)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		inventory_list.add_child(empty_lbl)
 		return
@@ -1127,26 +1176,33 @@ func _refresh_equipment_and_inventory() -> void:
 		var merge_cands: Array[Dictionary] = SaveManager.find_merge_candidates(uid)
 
 		var item_panel := PanelContainer.new()
+		item_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_panel.custom_minimum_size = Vector2(0, 0)
+		item_panel.clip_contents = true
 		UIStyle2499.apply_panel(item_panel, "parchment", Color(1.0, 0.90, 0.90, 1.0) if is_broken else Color.WHITE)
 		inventory_list.add_child(item_panel)
 
 		var card_vb := VBoxContainer.new()
-		card_vb.add_theme_constant_override("separation", 6)
+		card_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card_vb.clip_contents = true
+		card_vb.add_theme_constant_override("separation", 5)
 		item_panel.add_child(card_vb)
 
 		var top_hb := HBoxContainer.new()
-		top_hb.add_theme_constant_override("separation", 10)
+		top_hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top_hb.clip_contents = true
+		top_hb.add_theme_constant_override("separation", 8)
 		card_vb.add_child(top_hb)
 
 		var item_tex: Texture2D = _load_item_icon_texture(item)
 		var icon_tap_btn := Button.new()
-		icon_tap_btn.custom_minimum_size = Vector2(64, 64)
+		icon_tap_btn.custom_minimum_size = Vector2(58, 58)
 		icon_tap_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		if item_tex != null:
 			icon_tap_btn.icon = item_tex
 			icon_tap_btn.expand_icon = true
 			icon_tap_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UIStyle2499.apply_button(icon_tap_btn, "dark_wood", 14)
+		UIStyle2499.apply_button(icon_tap_btn, "dark_wood", 13)
 		if is_broken:
 			icon_tap_btn.modulate = Color(1.0, 0.55, 0.55, 0.90)
 		var inv_item_copy: Dictionary = item.duplicate(true)
@@ -1157,7 +1213,9 @@ func _refresh_equipment_and_inventory() -> void:
 
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_col.add_theme_constant_override("separation", 3)
+		info_col.custom_minimum_size = Vector2(0, 0)
+		info_col.clip_contents = true
+		info_col.add_theme_constant_override("separation", 2)
 		top_hb.add_child(info_col)
 
 		var enh_tag: String = " +%d" % enh_lv if enh_lv > 0 else ""
@@ -1167,80 +1225,92 @@ func _refresh_equipment_and_inventory() -> void:
 		var p_line: String = ("\n%s" % pdesc) if not pdesc.is_empty() else ""
 
 		var title_row_lbl := Label.new()
+		title_row_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		title_row_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title_row_lbl.add_theme_font_size_override("font_size", 16)
-		title_row_lbl.add_theme_color_override("font_color", COLOR_CRIMSON if rarity in ["S", "LEGEND", "MYTHIC"] else COLOR_DARK)
+		title_row_lbl.add_theme_font_size_override("font_size", 15)
+		title_row_lbl.add_theme_color_override("font_color", Color("#D92D20") if rarity in ["S", "LEGEND", "MYTHIC"] else Color("#111111"))
 		title_row_lbl.text = "[%s]%s %s%s" % [rarity, enh_tag, item_name, dupe_tag]
 		info_col.add_child(title_row_lbl)
 
-		info_col.add_child(UIStyle2499.build_star_row(star_lv, 5, 16, false))
+		info_col.add_child(UIStyle2499.build_star_row(star_lv, 5, 14, false))
 
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info_lbl.add_theme_font_size_override("font_size", 14)
+		info_lbl.add_theme_font_size_override("font_size", 13)
 		info_lbl.text = "%s%s" % [_format_mod_summary(eff_stats), p_line]
-		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
+		info_lbl.add_theme_color_override("font_color", Color("#111111"))
 		info_col.add_child(info_lbl)
 
 		if is_broken:
 			var rem_sec: int = SaveManager.get_item_break_remaining_sec(item, now_ts)
 			var rep_gems: int = int(ConfigManager.get_break_repair_info(rarity).get("repair_gems", 10))
 			var br_row := HBoxContainer.new()
-			br_row.add_theme_constant_override("separation", 6)
+			br_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			br_row.clip_contents = true
+			br_row.add_theme_constant_override("separation", 5)
 			card_vb.add_child(br_row)
 
 			var br_badge := Label.new()
 			br_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			br_badge.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem_sec)
-			br_badge.add_theme_font_size_override("font_size", 14)
+			br_badge.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			br_badge.add_theme_font_size_override("font_size", 13)
 			br_badge.add_theme_color_override("font_color", COLOR_WARN)
 			br_row.add_child(br_badge)
 			_broken_timer_entries.append({"label": br_badge, "until_ts": int(item.get("broken_until_ts", 0))})
 
 			var btn_repair := Button.new()
-			btn_repair.custom_minimum_size = Vector2(158, 42)
+			btn_repair.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn_repair.size_flags_stretch_ratio = 0.65
+			btn_repair.custom_minimum_size = Vector2(0, 36)
+			btn_repair.clip_text = true
 			btn_repair.text = "ซ่อมด่วน %dG" % rep_gems
-			UIStyle2499.apply_button(btn_repair, "gold", 15)
+			UIStyle2499.apply_button(btn_repair, "gold", 13)
 			btn_repair.pressed.connect(_on_repair_item_pressed.bind(uid))
 			br_row.add_child(btn_repair)
 
-		var act_row := HBoxContainer.new()
-		act_row.add_theme_constant_override("separation", 5)
-		card_vb.add_child(act_row)
+		var act_buttons: Array[Button] = []
 
 		var equip_btn := Button.new()
 		equip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		equip_btn.custom_minimum_size = Vector2(0, 44)
+		equip_btn.custom_minimum_size = Vector2(0, 38)
+		equip_btn.clip_text = true
+		equip_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if is_equipped:
 			equip_btn.text = "ใส่อยู่"
 			equip_btn.disabled = true
-			UIStyle2499.apply_button(equip_btn, "dark_wood", 15)
+			UIStyle2499.apply_button(equip_btn, "dark_wood", 13)
 		else:
 			equip_btn.text = "สวมใส่"
-			UIStyle2499.apply_button(equip_btn, "crimson", 15)
+			UIStyle2499.apply_button(equip_btn, "crimson", 13)
 			equip_btn.pressed.connect(_on_equip_item_pressed.bind(uid))
-		act_row.add_child(equip_btn)
+		act_buttons.append(equip_btn)
 
 		var detail_btn := Button.new()
-		detail_btn.custom_minimum_size = Vector2(72, 44)
+		detail_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		detail_btn.custom_minimum_size = Vector2(0, 38)
+		detail_btn.clip_text = true
+		detail_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		detail_btn.text = "ส่อง"
-		UIStyle2499.apply_button(detail_btn, "cream", 15)
+		UIStyle2499.apply_button(detail_btn, "blue", 13)
 		detail_btn.pressed.connect(func() -> void:
 			EventBus.open_item_detail_requested.emit({"item": inv_item_copy, "item_id": iid})
 		)
-		act_row.add_child(detail_btn)
+		act_buttons.append(detail_btn)
 
 		if not is_broken and enh_lv < 10:
 			var next_enh: int = enh_lv + 1
 			var ecost: Dictionary = ConfigManager.get_enhance_cost(rarity, next_enh)
 			var enh_btn := Button.new()
 			enh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			enh_btn.custom_minimum_size = Vector2(0, 44)
+			enh_btn.custom_minimum_size = Vector2(0, 38)
+			enh_btn.clip_text = true
+			enh_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			enh_btn.text = "+%d (%d%%)" % [next_enh, int(round(float(ecost["success_rate"]) * 100.0))]
-			UIStyle2499.apply_button(enh_btn, "gold", 14)
+			UIStyle2499.apply_button(enh_btn, "gold", 13)
 			enh_btn.pressed.connect(_on_enhance_item_pressed.bind(uid))
-			act_row.add_child(enh_btn)
+			act_buttons.append(enh_btn)
 
 		if not is_broken and star_lv < 5 and not merge_cands.is_empty():
 			var next_star: int = star_lv + 1
@@ -1248,19 +1318,35 @@ func _refresh_equipment_and_inventory() -> void:
 			var cand_uid: String = str(merge_cands[0].get("uid", ""))
 			var merge_btn := Button.new()
 			merge_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			merge_btn.custom_minimum_size = Vector2(0, 44)
+			merge_btn.custom_minimum_size = Vector2(0, 38)
+			merge_btn.clip_text = true
+			merge_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			merge_btn.text = "ผสม %d ดาว (%d$)" % [next_star, merge_fee]
-			UIStyle2499.apply_button(merge_btn, "gold", 14)
+			UIStyle2499.apply_button(merge_btn, "gold", 13)
 			merge_btn.pressed.connect(_on_merge_star_pressed.bind(uid, cand_uid))
-			act_row.add_child(merge_btn)
+			act_buttons.append(merge_btn)
 
 		if not is_equipped and not ConfigManager.get_duplicate_salvage_reward(rarity).is_empty():
 			var salvage_btn := Button.new()
-			salvage_btn.custom_minimum_size = Vector2(60, 44)
+			salvage_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			salvage_btn.custom_minimum_size = Vector2(0, 38)
+			salvage_btn.clip_text = true
+			salvage_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			salvage_btn.text = "ย่อย"
-			UIStyle2499.apply_button(salvage_btn, "dark_wood", 14)
+			UIStyle2499.apply_button(salvage_btn, "dark_wood", 13)
 			salvage_btn.pressed.connect(_on_salvage_item_pressed.bind(uid))
-			act_row.add_child(salvage_btn)
+			act_buttons.append(salvage_btn)
+
+		# Split into max 3 buttons per row so every CTA is crisp and never clipped on 540px
+		for row_start in range(0, act_buttons.size(), 3):
+			var act_row := HBoxContainer.new()
+			act_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			act_row.custom_minimum_size = Vector2(0, 0)
+			act_row.clip_contents = true
+			act_row.add_theme_constant_override("separation", 5)
+			card_vb.add_child(act_row)
+			for idx_b in range(row_start, mini(row_start + 3, act_buttons.size())):
+				act_row.add_child(act_buttons[idx_b])
 
 
 static var _item_tex_cache: Dictionary = {}
@@ -1742,17 +1828,17 @@ func _refresh_shards_section() -> void:
 	if _btn_forge_c != null:
 		var need_c: int = int(rec_c.get("shards_req", 10))
 		var cash_c: int = int(rec_c.get("cash_fee", 1000))
-		_btn_forge_c.text = "หลอม C (%d/%d • %dk)" % [c_cnt, need_c, maxi(int(round(float(cash_c) / 1000.0)), 1)]
+		_btn_forge_c.text = "หลอม C %d/%d\n%dk$" % [c_cnt, need_c, maxi(int(round(float(cash_c) / 1000.0)), 1)]
 		_btn_forge_c.disabled = c_cnt < need_c or cur_cash < cash_c
 	if _btn_forge_b != null:
 		var need_b: int = int(rec_b.get("shards_req", 15))
 		var cash_b: int = int(rec_b.get("cash_fee", 3500))
-		_btn_forge_b.text = "หลอม B (%d/%d • %.1fk)" % [b_cnt, need_b, float(cash_b) / 1000.0]
+		_btn_forge_b.text = "หลอม B %d/%d\n%.1fk$" % [b_cnt, need_b, float(cash_b) / 1000.0]
 		_btn_forge_b.disabled = b_cnt < need_b or cur_cash < cash_b
 	if _btn_forge_a != null:
 		var need_a: int = int(rec_a.get("shards_req", 20))
 		var cash_a: int = int(rec_a.get("cash_fee", 12000))
-		_btn_forge_a.text = "หลอม A (%d/%d • %dk)" % [a_cnt, need_a, int(cash_a / 1000)]
+		_btn_forge_a.text = "หลอม A %d/%d\n%dk$" % [a_cnt, need_a, int(cash_a / 1000)]
 		_btn_forge_a.disabled = a_cnt < need_a or cur_cash < cash_a
 
 	var need_s: int = int(rec_s.get("shards_req", rec_s.get("shards_required", 30)))
@@ -1762,24 +1848,29 @@ func _refresh_shards_section() -> void:
 	var need_m: int = int(rec_m.get("shards_req", rec_m.get("shards_required", 100)))
 	var cash_m: int = int(rec_m.get("cash_fee", 1000000))
 
-	btn_forge_s.text = "หลอม S (%d/%d • %dk)" % [s_cnt, need_s, int(cash_s / 1000)]
+	btn_forge_s.text = "หลอม S %d/%d\n%dk$" % [s_cnt, need_s, int(cash_s / 1000)]
 	btn_forge_s.disabled = s_cnt < need_s or cur_cash < cash_s
-	btn_forge_legend.text = "หลอม L (%d/%d • %dk)" % [l_cnt, need_l, int(cash_l / 1000)]
+	btn_forge_legend.text = "หลอม L %d/%d\n%dk$" % [l_cnt, need_l, int(cash_l / 1000)]
 	btn_forge_legend.disabled = l_cnt < need_l or cur_cash < cash_l
-	btn_forge_mythic.text = "หลอม M (%d/%d • %.1fM)" % [m_cnt, need_m, float(cash_m) / 1000000.0]
+	btn_forge_mythic.text = "หลอม M %d/%d\n%.1fM$" % [m_cnt, need_m, float(cash_m) / 1000000.0]
 	btn_forge_mythic.disabled = m_cnt < need_m or cur_cash < cash_m
 
 
 func _refresh_item_specific_shards_list(item_shards: Dictionary) -> void:
 	if shards_summary_label == null or shards_summary_label.get_parent() == null:
 		return
-	var shards_vbox: Node = shards_summary_label.get_parent()
+	var shards_vbox: Node = shards_summary_label.get_parent().get_parent()
+	if shards_vbox == null:
+		shards_vbox = shards_summary_label.get_parent()
 	if _item_shards_list_box == null or not is_instance_valid(_item_shards_list_box):
 		_item_shards_list_box = VBoxContainer.new()
 		_item_shards_list_box.name = "ItemSpecificShardsList"
+		_item_shards_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_item_shards_list_box.clip_contents = true
 		_item_shards_list_box.add_theme_constant_override("separation", 6)
 		shards_vbox.add_child(_item_shards_list_box)
-		shards_vbox.move_child(_item_shards_list_box, shards_summary_label.get_index() + 1)
+		var hdr_idx: int = shards_summary_label.get_parent().get_index() if shards_summary_label.get_parent().get_parent() == shards_vbox else shards_summary_label.get_index()
+		shards_vbox.move_child(_item_shards_list_box, hdr_idx + 1)
 	for ch in _item_shards_list_box.get_children():
 		ch.queue_free()
 
@@ -1811,28 +1902,33 @@ func _refresh_item_specific_shards_list(item_shards: Dictionary) -> void:
 	)
 
 	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 6)
+	hdr_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hdr_row.clip_contents = true
+	hdr_row.add_theme_constant_override("separation", 5)
 	_item_shards_list_box.add_child(hdr_row)
 	var hdr_lbl := Label.new()
 	hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr_lbl.text = "เศษอาวุธ & พระเครื่องเฉพาะชิ้น (ครบแล้วกดหลอมฟรี!)"
-	hdr_lbl.add_theme_font_size_override("font_size", 15)
+	hdr_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hdr_lbl.text = "เศษอาวุธ & พระเครื่องเฉพาะชิ้น (ครบแล้วหลอมฟรี!)"
+	hdr_lbl.add_theme_font_size_override("font_size", 13)
 	hdr_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	hdr_row.add_child(hdr_lbl)
 
 	var btn_open_book := Button.new()
 	btn_open_book.name = "BtnShardsOpenCodex52"
 	btn_open_book.text = "สมุด 52 ชิ้น"
-	btn_open_book.custom_minimum_size = Vector2(108, 36)
-	UIStyle2499.apply_button(btn_open_book, "gold", 14)
+	btn_open_book.custom_minimum_size = Vector2(96, 34)
+	btn_open_book.clip_text = true
+	UIStyle2499.apply_button(btn_open_book, "blue", 12)
 	btn_open_book.pressed.connect(func() -> void: EventBus.open_codex_encyclopedia_requested.emit("weapon"))
 	hdr_row.add_child(btn_open_book)
 
 	if entries.is_empty():
 		var empty_lbl := Label.new()
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		empty_lbl.text = "ยังไม่มีเศษเฉพาะชิ้น — ออกลาดตระเวนซอยแล้วกดล้วงกระเป๋าเพื่อสะสมเศษอาวุธ/พระเครื่อง!"
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty_lbl.add_theme_font_size_override("font_size", 14)
+		empty_lbl.add_theme_font_size_override("font_size", 13)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		_item_shards_list_box.add_child(empty_lbl)
 		return
@@ -1852,23 +1948,27 @@ func _refresh_item_specific_shards_list(item_shards: Dictionary) -> void:
 		var rcol: Color = ConfigManager.get_rarity_color(rar)
 
 		var row_card := PanelContainer.new()
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_card.clip_contents = true
 		row_card.mouse_filter = Control.MOUSE_FILTER_PASS
-		row_card.add_theme_stylebox_override("panel", _make_box(Color("#fef3c7") if ready else COLOR_CREAM, rcol, 8, 2 if ready else 1))
+		row_card.add_theme_stylebox_override("panel", _make_box(Color("#FEF3C7") if ready else Color("#FFFDF5"), rcol, 6, 2))
 		_item_shards_list_box.add_child(row_card)
 
 		var rm := MarginContainer.new()
 		rm.mouse_filter = Control.MOUSE_FILTER_PASS
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			rm.add_theme_constant_override(side, 6)
+			rm.add_theme_constant_override(side, 4)
 		row_card.add_child(rm)
 
 		var hb := HBoxContainer.new()
+		hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hb.clip_contents = true
 		hb.mouse_filter = Control.MOUSE_FILTER_PASS
-		hb.add_theme_constant_override("separation", 8)
+		hb.add_theme_constant_override("separation", 6)
 		rm.add_child(hb)
 
 		var icon_btn := Button.new()
-		icon_btn.custom_minimum_size = Vector2(48, 48)
+		icon_btn.custom_minimum_size = Vector2(44, 44)
 		icon_btn.flat = true
 		var tex: Texture2D = _load_item_icon_texture(tpl)
 		if tex != null:
@@ -1888,24 +1988,26 @@ func _refresh_item_specific_shards_list(item_shards: Dictionary) -> void:
 		title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		title_lbl.text = "[%s] %s (%d/%d เศษ)" % [rar, item_name, cnt, req]
 		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title_lbl.add_theme_font_size_override("font_size", 14)
-		title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON if ready else COLOR_DARK)
+		title_lbl.add_theme_font_size_override("font_size", 13)
+		title_lbl.add_theme_color_override("font_color", Color("#D92D20") if ready else Color("#111111"))
 		info_vb.add_child(title_lbl)
 
 		var pbar := ProgressBar.new()
 		pbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pbar.custom_minimum_size = Vector2(0, 12)
+		pbar.custom_minimum_size = Vector2(0, 10)
 		pbar.max_value = float(maxi(req, 1))
 		pbar.value = float(mini(cnt, req))
 		pbar.show_percentage = false
-		pbar.add_theme_stylebox_override("background", _make_box(Color("#2d1f16"), Color("#b45309"), 4, 1))
-		pbar.add_theme_stylebox_override("fill", _make_box(Color("#16a34a") if ready else Color("#f59e0b"), Color("#fef08a"), 4, 0))
+		pbar.add_theme_stylebox_override("background", _make_box(Color("#1F2937"), Color("#111111"), 3, 2))
+		pbar.add_theme_stylebox_override("fill", _make_box(Color("#22C55E") if ready else Color("#F59E0B"), Color("#111111"), 3, 1))
 		info_vb.add_child(pbar)
 
 		var btn_craft := Button.new()
-		btn_craft.custom_minimum_size = Vector2(104, 42)
-		btn_craft.text = "หลอมชิ้นใหม่!" if ready else "ดูข้อมูล"
-		UIStyle2499.apply_button(btn_craft, "gold" if ready else "dark_wood", 14)
+		btn_craft.custom_minimum_size = Vector2(90, 38)
+		btn_craft.clip_text = true
+		btn_craft.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn_craft.text = "หลอมเลย!" if ready else "ดูข้อมูล"
+		UIStyle2499.apply_button(btn_craft, "gold" if ready else "blue", 12)
 		if ready:
 			btn_craft.pressed.connect(_on_craft_specific_item_shard_pressed.bind(iid))
 		else:

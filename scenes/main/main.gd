@@ -116,11 +116,12 @@ func _exit_tree() -> void:
 
 
 func _setup_hud_currency_icons() -> void:
-	_wrap_label_in_hud_pill(cash_label, "cash_pill", "CashPill")
-	_wrap_label_in_hud_pill(gems_label, "gem_pill", "GemPill")
+	_wrap_label_in_hud_pill(cash_label, "cash_pill", "CashPill", Color("#FDE047"))
+	_wrap_label_in_hud_pill(gems_label, "gem_pill", "GemPill", Color("#7DD3FC"))
+	_wrap_label_in_hud_pill(stamina_label, "stamina_pill", "StaminaPill", Color("#FEF3C7"))
 
 
-func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name: String) -> void:
+func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name: String, font_col: Color = Color("#FEF9C3")) -> void:
 	if target_lbl == null or target_lbl.get_parent() == null:
 		return
 	var parent: Node = target_lbl.get_parent()
@@ -130,16 +131,19 @@ func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name:
 	var pill := PanelContainer.new()
 	pill.name = pill_name
 	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pill.custom_minimum_size = Vector2(0, 38)
+	pill.custom_minimum_size = Vector2(0, 22)
+	pill.clip_contents = true
 	UIStyle2499.apply_panel(pill, pill_variant)
 	parent.add_child(pill)
 	parent.move_child(pill, idx)
 	parent.remove_child(target_lbl)
+	target_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	target_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	target_lbl.add_theme_font_size_override("font_size", 15)
-	target_lbl.add_theme_color_override("font_color", Color("#fef9c3"))
-	target_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.02, 0.85))
+	target_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	target_lbl.add_theme_font_size_override("font_size", 12)
+	target_lbl.add_theme_color_override("font_color", font_col)
+	target_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 	target_lbl.add_theme_constant_override("outline_size", 2)
 	pill.add_child(target_lbl)
 
@@ -199,11 +203,11 @@ func get_onboarding_overlay() -> Control:
 
 
 func _apply_retro_theme() -> void:
-	root_bg.color = COLOR_CREAM
+	root_bg.color = Color("#FFFDF5")
 
-	UIStyle2499.apply_panel(top_hud_panel, "wood")
+	UIStyle2499.apply_panel(top_hud_panel, "hud_bar")
 
-	var debug_style := _make_box(COLOR_DARK, COLOR_GOLD, 0, 1)
+	var debug_style := _make_box(Color("#161D36"), Color("#F59E0B"), 0, 2)
 	debug_style.border_width_top = 0
 	debug_style.border_width_left = 0
 	debug_style.border_width_right = 0
@@ -211,35 +215,39 @@ func _apply_retro_theme() -> void:
 
 	UIStyle2499.apply_panel(bottom_nav_panel, "nav_bar")
 
-	exp_bar.custom_minimum_size = Vector2(0, 18)
+	exp_bar.custom_minimum_size = Vector2(0, 12)
 	exp_bar.add_theme_stylebox_override("background", UIStyle2499.get_panel_stylebox("hp_bar_bg"))
-	var exp_fill := _make_box(Color("#f59e0b"), Color("#fde047"), 5, 1)
+	var exp_fill := _make_box(Color("#F59E0B"), Color("#FDE047"), 2, 0)
 	exp_bar.add_theme_stylebox_override("fill", exp_fill)
 
-	player_name_label.add_theme_color_override("font_color", Color("#fef9c3"))
-	player_name_label.add_theme_font_size_override("font_size", 20)
-	player_name_label.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.02, 0.80))
+	player_name_label.add_theme_color_override("font_color", Color("#FFFFFF"))
+	player_name_label.add_theme_font_size_override("font_size", 14)
+	player_name_label.add_theme_color_override("font_outline_color", Color("#111111"))
 	player_name_label.add_theme_constant_override("outline_size", 2)
-	location_label.add_theme_color_override("font_color", COLOR_CREAM_CARD)
-	location_label.add_theme_font_size_override("font_size", 14)
-	tier_badge_label.add_theme_color_override("font_color", Color("#fde047"))
-	tier_badge_label.add_theme_font_size_override("font_size", 14)
-	exp_label.add_theme_color_override("font_color", COLOR_CREAM)
-	exp_label.add_theme_font_size_override("font_size", 14)
-	cash_label.add_theme_color_override("font_color", COLOR_CREAM)
-	gems_label.add_theme_color_override("font_color", COLOR_CREAM)
-	stamina_label.add_theme_color_override("font_color", Color("#fef3c7"))
-	stamina_label.add_theme_font_size_override("font_size", 14)
+	location_label.add_theme_color_override("font_color", Color("#CBD5E1"))
+	location_label.add_theme_font_size_override("font_size", 10)
+	tier_badge_label.add_theme_color_override("font_color", Color("#FDE047"))
+	tier_badge_label.add_theme_font_size_override("font_size", 11)
+	tier_badge_label.add_theme_color_override("font_outline_color", Color("#111111"))
+	tier_badge_label.add_theme_constant_override("outline_size", 2)
+	exp_label.add_theme_color_override("font_color", Color("#FFFFFF"))
+	exp_label.add_theme_font_size_override("font_size", 11)
+	exp_label.add_theme_color_override("font_outline_color", Color("#111111"))
+	exp_label.add_theme_constant_override("outline_size", 2)
+	cash_label.add_theme_color_override("font_color", Color("#FDE047"))
+	gems_label.add_theme_color_override("font_color", Color("#7DD3FC"))
+	stamina_label.add_theme_color_override("font_color", Color("#FEF3C7"))
+	stamina_label.add_theme_font_size_override("font_size", 11)
 
-	UIStyle2499.apply_button(shop_button, "gold", 15)
-	shop_button.custom_minimum_size = Vector2(76, 38)
-	UIStyle2499.apply_button(debug_toggle_button, "dark_wood", 14)
-	debug_toggle_button.custom_minimum_size = Vector2(54, 38)
-	UIStyle2499.apply_button(btn_add_cash, "crimson", 13)
-	UIStyle2499.apply_button(btn_add_gems, "crimson", 13)
-	UIStyle2499.apply_button(btn_add_exp, "gold", 13)
-	UIStyle2499.apply_button(btn_reset_save, "dark_wood", 13)
-	UIStyle2499.apply_button(btn_add_random_item, "gold", 13)
+	UIStyle2499.apply_button(shop_button, "gold", 12)
+	shop_button.custom_minimum_size = Vector2(58, 28)
+	UIStyle2499.apply_button(debug_toggle_button, "dark_wood", 11)
+	debug_toggle_button.custom_minimum_size = Vector2(44, 28)
+	UIStyle2499.apply_button(btn_add_cash, "crimson", 12)
+	UIStyle2499.apply_button(btn_add_gems, "blue", 12)
+	UIStyle2499.apply_button(btn_add_exp, "gold", 12)
+	UIStyle2499.apply_button(btn_reset_save, "dark_wood", 12)
+	UIStyle2499.apply_button(btn_add_random_item, "gold", 12)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -253,8 +261,12 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 
 func _style_action_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
 	var variant: String = "crimson"
-	if bg == COLOR_GOLD or bg == Color("#d97706"):
+	if bg == COLOR_GOLD or bg == Color("#d97706") or bg == Color("#b45309"):
 		variant = "gold"
+	elif bg == Color("#1e3a8a") or bg == Color("#2563eb"):
+		variant = "blue"
+	elif bg == Color("#7e22ce") or bg == Color("#7c3aed"):
+		variant = "purple"
 	elif bg == COLOR_DARK:
 		variant = "dark_wood"
 	elif bg == COLOR_CREAM or bg == COLOR_CREAM_CARD:
@@ -268,9 +280,10 @@ func _setup_audio_toggle_button() -> void:
 	var row: Node = shop_button.get_parent()
 	_audio_mute_button = Button.new()
 	_audio_mute_button.name = "AudioToggleButton"
-	_audio_mute_button.custom_minimum_size = Vector2(54, 38)
+	_audio_mute_button.custom_minimum_size = Vector2(48, 28)
+	_audio_mute_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_sync_audio_toggle_text()
-	UIStyle2499.apply_button(_audio_mute_button, "dark_wood", 14)
+	UIStyle2499.apply_button(_audio_mute_button, "blue", 11)
 	_audio_mute_button.pressed.connect(func() -> void:
 		var am: Node = get_node_or_null("/root/AudioManager")
 		if am != null and am.has_method("toggle_muted"):
@@ -296,14 +309,15 @@ func _setup_evo_ready_banner() -> void:
 	_evo_ready_banner = Button.new()
 	_evo_ready_banner.name = "EvoReadyBannerButton"
 	_evo_ready_banner.visible = false
-	_evo_ready_banner.custom_minimum_size = Vector2(0, 52)
+	_evo_ready_banner.custom_minimum_size = Vector2(0, 42)
+	_evo_ready_banner.clip_text = true
 	_evo_ready_banner.text = "พร้อมเลื่อนขั้นแล้ว! กดเลย! (รับเกรด S ฟรี!)"
 	var star_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STAR)
 	if star_tex != null:
 		_evo_ready_banner.icon = star_tex
 		_evo_ready_banner.expand_icon = true
-		_evo_ready_banner.add_theme_constant_override("icon_max_width", 26)
-	UIStyle2499.apply_button(_evo_ready_banner, "gold", 17)
+		_evo_ready_banner.add_theme_constant_override("icon_max_width", 22)
+	UIStyle2499.apply_button(_evo_ready_banner, "gold", 15)
 	var dot := _create_red_dot_badge()
 	dot.visible = true
 	_evo_ready_banner.add_child(dot)
@@ -378,16 +392,17 @@ func _build_bottom_nav() -> void:
 		var btn := Button.new()
 		btn.text = str(tab_def["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 74)
+		btn.custom_minimum_size = Vector2(0, 62)
+		btn.clip_text = true
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		btn.expand_icon = true
-		btn.add_theme_constant_override("icon_max_width", 36)
+		btn.add_theme_constant_override("icon_max_width", 30)
 		var ic_path: String = str(tab_def.get("icon", ""))
 		var ic_tex: Texture2D = UIStyle2499.load_tex(ic_path)
 		if ic_tex != null:
 			btn.icon = ic_tex
-		UIStyle2499.apply_button(btn, "dark_wood", 15)
+		UIStyle2499.apply_button(btn, "nav_inactive", 13)
 		btn.pressed.connect(_select_tab.bind(tab_id))
 		var dot := _create_red_dot_badge()
 		btn.add_child(dot)
@@ -401,8 +416,8 @@ func _build_bottom_nav() -> void:
 			pill.offset_left = 3.0
 			pill.offset_top = 2.0
 			pill.add_theme_font_size_override("font_size", 10)
-			pill.add_theme_color_override("font_color", Color("#fde047"))
-			pill.add_theme_color_override("font_outline_color", Color("#111827"))
+			pill.add_theme_color_override("font_color", Color("#FDE047"))
+			pill.add_theme_color_override("font_outline_color", Color("#111111"))
 			pill.add_theme_constant_override("outline_size", 3)
 			btn.add_child(pill)
 			_nav_lock_pills[tab_id] = pill
@@ -554,9 +569,9 @@ func _select_tab(tab_id: String) -> void:
 	for key in _nav_buttons.keys():
 		var btn: Button = _nav_buttons[key]
 		if str(key) == tab_id:
-			UIStyle2499.apply_button(btn, "gold", 15)
+			UIStyle2499.apply_button(btn, "nav_active", 13)
 		else:
-			UIStyle2499.apply_button(btn, "dark_wood", 15)
+			UIStyle2499.apply_button(btn, "nav_inactive", 13)
 
 	for child in sub_scene_container.get_children():
 		child.queue_free()
@@ -722,7 +737,7 @@ func _update_placeholder_body() -> void:
 					str(_pending_bidding_target.get("featured_item", "")),
 				])
 				lines.append("")
-			lines.append("Auto-Log Broadcast ล่าสุด (ไม่ใช้ AI):")
+			lines.append("ประกาศสด Auto-Log ล่าสุด:")
 			if _auto_logs.is_empty():
 				lines.append("• ยังไม่มีข้อความในซอย")
 			else:
@@ -740,8 +755,8 @@ func _refresh_hud() -> void:
 	var tier_name: String = str(tier_data.get("name", "ขั้น %d" % tier_num))
 
 	player_name_label.text = str(st.get("player_name", ""))
-	location_label.text = "%s • %s" % [str(st.get("province", "")), str(st.get("soi_id", ""))]
-	tier_badge_label.text = "Lv.%d • ขั้น %d: %s" % [lv_num, tier_num, tier_name]
+	location_label.text = "%s • %s • %s" % [str(st.get("province", "")), str(st.get("soi_id", "")), tier_name]
+	tier_badge_label.text = "Lv.%d ขั้น %d" % [lv_num, tier_num]
 
 	_update_currency_labels(int(st.get("cash", 0)), int(st.get("gems", 0)))
 	_update_exp_bar(float(st.get("exp", 0)), tier_num)
@@ -759,7 +774,7 @@ func _update_exp_bar(_exp_val: float, _tier_num: int) -> void:
 	var exp_to_next: int = SaveManager.get_exp_to_next_level(lv)
 	exp_bar.max_value = float(maxi(exp_to_next, 1))
 	exp_bar.value = clampf(float(cur_exp), 0.0, float(maxi(exp_to_next, 1)))
-	exp_label.text = "Lv.%d | EXP %d / %d" % [lv, cur_exp, exp_to_next]
+	exp_label.text = "EXP %d/%d" % [cur_exp, exp_to_next]
 	_update_stamina_label()
 
 

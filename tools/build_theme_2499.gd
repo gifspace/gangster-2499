@@ -1,34 +1,67 @@
 extends SceneTree
 
-## Generates res://assets/ui/theme_2499.tres — Commercial Retro Thai 2499 Theme.
-## Uses 9-Slice StyleBoxTexture (parchment gold, carved teakwood, glossy 3D crimson buttons),
-## mobile-readable typography (16px body, 18px buttons, 22-26px headers), and crisp outlines.
+## Generates res://assets/ui/theme_2499.tres — Kunio-kun 1956 Retro Arcade Theme.
+## Crisp StyleBoxFlat panels & buttons with bold 3px black outlines, hard arcade drop shadows,
+## high-contrast typography (16px body, 18px buttons), and zero obscuring wood textures.
+
 
 func _init() -> void:
 	call_deferred("_build")
 
 
-func _make_9slice(
-	tex_path: String,
-	tm_l: float, tm_t: float, tm_r: float, tm_b: float,
-	cm_l: float, cm_t: float, cm_r: float, cm_b: float,
-	mod_col: Color = Color.WHITE
-) -> StyleBoxTexture:
-	var sb := StyleBoxTexture.new()
-	if ResourceLoader.exists(tex_path):
-		sb.texture = load(tex_path) as Texture2D
-	sb.texture_margin_left = tm_l
-	sb.texture_margin_top = tm_t
-	sb.texture_margin_right = tm_r
-	sb.texture_margin_bottom = tm_b
-	sb.content_margin_left = cm_l
-	sb.content_margin_top = cm_t
-	sb.content_margin_right = cm_r
-	sb.content_margin_bottom = cm_b
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.modulate_color = mod_col
-	return sb
+func _make_arcade_panel(
+	bg: Color,
+	border: Color = Color("#111111"),
+	radius: int = 6,
+	border_w: int = 3,
+	pad_x: int = 10,
+	pad_y: int = 8,
+	shadow_off: Vector2 = Vector2(3, 3),
+	shadow_col: Color = Color("#111111")
+) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.set_corner_radius_all(radius)
+	box.set_border_width_all(border_w)
+	box.content_margin_left = pad_x
+	box.content_margin_right = pad_x
+	box.content_margin_top = pad_y
+	box.content_margin_bottom = pad_y
+	box.shadow_size = 0
+	box.shadow_offset = shadow_off
+	box.shadow_color = shadow_col
+	return box
+
+
+func _make_arcade_btn(
+	bg: Color,
+	border: Color,
+	border_w: int,
+	bottom_w: int,
+	shadow_col: Color,
+	shadow_off: Vector2 = Vector2(0, 2),
+	radius: int = 6,
+	pad_x: int = 8,
+	pad_top: int = 5,
+	pad_bottom: int = 6
+) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.border_color = border
+	box.set_corner_radius_all(radius)
+	box.border_width_left = border_w
+	box.border_width_top = border_w
+	box.border_width_right = border_w
+	box.border_width_bottom = bottom_w
+	box.content_margin_left = pad_x
+	box.content_margin_right = pad_x
+	box.content_margin_top = pad_top
+	box.content_margin_bottom = pad_bottom
+	box.shadow_size = 0
+	box.shadow_offset = shadow_off
+	box.shadow_color = shadow_col
+	return box
 
 
 func _make_flat(
@@ -36,8 +69,8 @@ func _make_flat(
 	border: Color,
 	radius: int,
 	border_w: int,
-	pad_x: int = 10,
-	pad_y: int = 8
+	pad_x: int = 8,
+	pad_y: int = 6
 ) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = bg
@@ -56,63 +89,55 @@ func _build() -> void:
 	var font_res: Font = load("res://assets/fonts/Sarabun-Regular.ttf") as Font
 	if font_res != null:
 		theme.default_font = font_res
-	# Commercial mobile readable baseline: 16px body, 18px primary buttons
 	theme.default_font_size = 16
 
-	var crimson := Color("#8b1e24")
-	var gold := Color("#b45309")
-	var gold_bright := Color("#f59e0b")
-	var gold_light := Color("#fde047")
-	var cream := Color("#faf6ef")
-	var ink := Color("#1c1917")
+	var ink := Color("#111111")
+	var cream := Color("#FFFDF5")
+	var navy := Color("#161D36")
+	var kunio_red := Color("#D92D20")
+	var kunio_red_hover := Color("#EF4444")
+	var kunio_red_pressed := Color("#B91C1C")
+	var kunio_red_lip := Color("#881313")
+	var gold := Color("#F59E0B")
+	var gold_light := Color("#FDE047")
+	var gray_dark := Color("#374151")
+	var bar_bg := Color("#1F2937")
 
-	# PanelContainer & Panel -> 9-Slice Parchment Gold & Carved Teakwood
-	theme.set_stylebox("panel", "PanelContainer", _make_9slice(
-		"res://assets/ui/panel_parchment_gold.webp",
-		32.0, 32.0, 32.0, 32.0,
-		10.0, 10.0, 10.0, 10.0
+	# PanelContainer (Bright Clean Cream Card) & Panel (Deep Arcade Navy Card)
+	theme.set_stylebox("panel", "PanelContainer", _make_arcade_panel(
+		cream, ink, 6, 3, 10, 8, Vector2(3, 3), ink
 	))
-	theme.set_stylebox("panel", "Panel", _make_9slice(
-		"res://assets/ui/panel_wood_frame.webp",
-		36.0, 36.0, 36.0, 36.0,
-		8.0, 8.0, 8.0, 8.0
+	theme.set_stylebox("panel", "Panel", _make_arcade_panel(
+		navy, ink, 6, 3, 8, 6, Vector2(3, 3), ink
 	))
 
-	# Button -> Glossy 3D 9-Slice Crimson Button with antique gold trim
-	theme.set_stylebox("normal", "Button", _make_9slice(
-		"res://assets/ui/btn_crimson.webp",
-		34.0, 22.0, 34.0, 24.0,
-		14.0, 8.0, 14.0, 10.0, Color.WHITE
+	# Button -> Kunio Red Arcade Button (#D92D20, 3px black border, 5px bottom bevel, crisp white text + 2px black outline)
+	theme.set_stylebox("normal", "Button", _make_arcade_btn(
+		kunio_red, ink, 3, 5, kunio_red_lip, Vector2(0, 2), 6, 8, 5, 6
 	))
-	theme.set_stylebox("hover", "Button", _make_9slice(
-		"res://assets/ui/btn_crimson.webp",
-		34.0, 22.0, 34.0, 24.0,
-		14.0, 8.0, 14.0, 10.0, Color(1.12, 1.08, 1.05, 1.0)
+	theme.set_stylebox("hover", "Button", _make_arcade_btn(
+		kunio_red_hover, ink, 3, 5, kunio_red_lip, Vector2(0, 2), 6, 8, 5, 6
 	))
-	theme.set_stylebox("pressed", "Button", _make_9slice(
-		"res://assets/ui/btn_crimson.webp",
-		34.0, 22.0, 34.0, 24.0,
-		14.0, 10.0, 14.0, 8.0, Color(0.86, 0.84, 0.82, 1.0)
+	theme.set_stylebox("pressed", "Button", _make_arcade_btn(
+		kunio_red_pressed, ink, 3, 3, kunio_red_lip, Vector2.ZERO, 6, 8, 7, 4
 	))
-	theme.set_stylebox("disabled", "Button", _make_9slice(
-		"res://assets/ui/btn_dark_wood.webp",
-		34.0, 22.0, 34.0, 24.0,
-		14.0, 8.0, 14.0, 10.0, Color(0.55, 0.52, 0.50, 0.80)
+	theme.set_stylebox("disabled", "Button", _make_arcade_btn(
+		gray_dark, ink, 2, 2, Color(0, 0, 0, 0), Vector2.ZERO, 6, 8, 5, 6
 	))
 	var btn_focus := StyleBoxFlat.new()
 	btn_focus.draw_center = false
 	btn_focus.border_color = gold_light
 	btn_focus.set_border_width_all(2)
-	btn_focus.set_corner_radius_all(12)
+	btn_focus.set_corner_radius_all(6)
 	theme.set_stylebox("focus", "Button", btn_focus)
 
 	theme.set_font_size("font_size", "Button", 18)
-	theme.set_color("font_color", "Button", cream)
-	theme.set_color("font_hover_color", "Button", Color("#ffffff"))
+	theme.set_color("font_color", "Button", Color("#FFFFFF"))
+	theme.set_color("font_hover_color", "Button", Color("#FFFFFF"))
 	theme.set_color("font_pressed_color", "Button", gold_light)
-	theme.set_color("font_focus_color", "Button", cream)
-	theme.set_color("font_disabled_color", "Button", Color("#d6d3d1"))
-	theme.set_color("font_outline_color", "Button", Color(0.08, 0.03, 0.02, 0.72))
+	theme.set_color("font_focus_color", "Button", Color("#FFFFFF"))
+	theme.set_color("font_disabled_color", "Button", Color("#9CA3AF"))
+	theme.set_color("font_outline_color", "Button", ink)
 	theme.set_constant("outline_size", "Button", 2)
 
 	# Label & RichTextLabel
@@ -121,67 +146,48 @@ func _build() -> void:
 	theme.set_font_size("normal_font_size", "RichTextLabel", 16)
 	theme.set_color("default_color", "RichTextLabel", ink)
 
-	# ProgressBar -> Ornate antique gold bar frame
-	theme.set_stylebox("background", "ProgressBar", _make_9slice(
-		"res://assets/ui/hud_hp_bar.webp",
-		36.0, 14.0, 36.0, 14.0,
-		8.0, 5.0, 8.0, 5.0
-	))
-	theme.set_stylebox("fill", "ProgressBar", _make_flat(gold_bright, gold_light, 5, 1, 0, 0))
+	# ProgressBar -> Crisp Arcade Bar (#1F2937 bg + 2px #111111 border)
+	theme.set_stylebox("background", "ProgressBar", _make_flat(bar_bg, ink, 4, 2, 0, 0))
+	theme.set_stylebox("fill", "ProgressBar", _make_flat(gold, Color.TRANSPARENT, 2, 0, 0, 0))
 
-	# LineEdit
+	# LineEdit -> Clean Cream Input Box with 2px black border
 	theme.set_font_size("font_size", "LineEdit", 16)
-	theme.set_stylebox("normal", "LineEdit", _make_9slice(
-		"res://assets/ui/btn_cream.webp",
-		28.0, 18.0, 28.0, 18.0,
-		12.0, 8.0, 12.0, 8.0
-	))
-	theme.set_stylebox("focus", "LineEdit", _make_9slice(
-		"res://assets/ui/btn_cream.webp",
-		28.0, 18.0, 28.0, 18.0,
-		12.0, 8.0, 12.0, 8.0, Color(1.06, 1.03, 0.96, 1.0)
-	))
+	theme.set_stylebox("normal", "LineEdit", _make_flat(cream, ink, 6, 2, 10, 6))
+	theme.set_stylebox("focus", "LineEdit", _make_flat(Color("#FFFFFF"), Color("#2563EB"), 6, 3, 10, 6))
 	theme.set_color("font_color", "LineEdit", ink)
-	theme.set_color("font_placeholder_color", "LineEdit", Color("#78716c"))
-	theme.set_color("caret_color", "LineEdit", crimson)
+	theme.set_color("font_placeholder_color", "LineEdit", Color("#6B7280"))
+	theme.set_color("caret_color", "LineEdit", kunio_red)
 
-	# OptionButton & PopupMenu
-	theme.set_font_size("font_size", "OptionButton", 16)
-	theme.set_stylebox("normal", "OptionButton", _make_9slice(
-		"res://assets/ui/btn_cream.webp",
-		28.0, 18.0, 28.0, 18.0,
-		12.0, 8.0, 12.0, 8.0
+	# OptionButton & PopupMenu -> Clean Cream Dropdown with crisp black border
+	theme.set_font_size("font_size", "OptionButton", 15)
+	theme.set_stylebox("normal", "OptionButton", _make_arcade_btn(
+		cream, ink, 2, 4, Color(0, 0, 0, 0), Vector2.ZERO, 6, 8, 4, 5
 	))
-	theme.set_stylebox("hover", "OptionButton", _make_9slice(
-		"res://assets/ui/btn_cream.webp",
-		28.0, 18.0, 28.0, 18.0,
-		12.0, 8.0, 12.0, 8.0, Color(1.06, 1.04, 0.98, 1.0)
+	theme.set_stylebox("hover", "OptionButton", _make_arcade_btn(
+		Color("#FEF3C7"), ink, 2, 4, Color(0, 0, 0, 0), Vector2.ZERO, 6, 8, 4, 5
 	))
-	theme.set_stylebox("pressed", "OptionButton", _make_9slice(
-		"res://assets/ui/btn_gold.webp",
-		28.0, 18.0, 28.0, 18.0,
-		12.0, 8.0, 12.0, 8.0
+	theme.set_stylebox("pressed", "OptionButton", _make_arcade_btn(
+		gold, ink, 2, 2, Color(0, 0, 0, 0), Vector2.ZERO, 6, 8, 5, 4
 	))
 	theme.set_color("font_color", "OptionButton", ink)
 	theme.set_color("font_hover_color", "OptionButton", ink)
 	theme.set_color("font_pressed_color", "OptionButton", ink)
+	theme.set_constant("outline_size", "OptionButton", 0)
 
-	theme.set_font_size("font_size", "PopupMenu", 16)
-	theme.set_stylebox("panel", "PopupMenu", _make_9slice(
-		"res://assets/ui/panel_parchment_gold.webp",
-		28.0, 28.0, 28.0, 28.0,
-		10.0, 8.0, 10.0, 8.0
+	theme.set_font_size("font_size", "PopupMenu", 15)
+	theme.set_stylebox("panel", "PopupMenu", _make_arcade_panel(
+		cream, ink, 6, 3, 8, 6, Vector2(3, 3), ink
 	))
-	theme.set_stylebox("hover", "PopupMenu", _make_flat(crimson, gold_bright, 6, 1, 8, 6))
+	theme.set_stylebox("hover", "PopupMenu", _make_flat(kunio_red, ink, 4, 2, 8, 6))
 	theme.set_color("font_color", "PopupMenu", ink)
-	theme.set_color("font_hover_color", "PopupMenu", cream)
+	theme.set_color("font_hover_color", "PopupMenu", Color("#FFFFFF"))
 
-	# VScrollBar (slim unobtrusive antique gold scrollbar)
-	theme.set_stylebox("scroll", "VScrollBar", _make_flat(Color(0.2, 0.14, 0.1, 0.12), Color.TRANSPARENT, 4, 0, 2, 2))
-	theme.set_stylebox("grabber", "VScrollBar", _make_flat(gold, gold_bright, 4, 1, 2, 2))
-	theme.set_stylebox("grabber_highlight", "VScrollBar", _make_flat(crimson, gold_bright, 4, 1, 2, 2))
-	theme.set_stylebox("grabber_pressed", "VScrollBar", _make_flat(Color("#6b1419"), gold_light, 4, 1, 2, 2))
+	# VScrollBar -> Slim crisp arcade scrollbar
+	theme.set_stylebox("scroll", "VScrollBar", _make_flat(Color(0.09, 0.11, 0.21, 0.16), Color.TRANSPARENT, 4, 0, 2, 2))
+	theme.set_stylebox("grabber", "VScrollBar", _make_flat(gold, ink, 4, 1, 2, 2))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", _make_flat(kunio_red, ink, 4, 1, 2, 2))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", _make_flat(kunio_red_lip, gold_light, 4, 1, 2, 2))
 
 	var err: int = ResourceSaver.save(theme, "res://assets/ui/theme_2499.tres")
-	print("Saved commercial 9-slice theme_2499.tres err=%d" % err)
+	print("Saved Kunio 1956 Retro Arcade theme_2499.tres err=%d" % err)
 	quit(0 if err == OK else 1)

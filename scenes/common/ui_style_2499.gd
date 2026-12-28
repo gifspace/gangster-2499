@@ -1,10 +1,11 @@
 class_name UIStyle2499
 extends RefCounted
 
-## Central Commercial-Quality UI Art & Styling Helper for 2499 อันธพาลครองเมือง.
-## Provides 9-Slice StyleBoxTexture builders, 3D tactile press tweening,
-## gold star WebP icon renderers (zero '★' missing glyphs!), and mobile touch scroll setup.
+## Central Kunio-kun 1956 Retro Arcade UI Styling Helper for 2499 อันธพาลครองเมือง.
+## Provides crisp StyleBoxFlat arcade cards & 4-color beveled buttons (zero busy wood textures!),
+## retains hand-drawn 5-tab nav & item/star WebP icons, tactile press bounce, and touch scroll helpers.
 
+# Legacy texture path constants preserved for backwards-compatibility with existing asset checks
 const TEX_BTN_GOLD := "res://assets/ui/btn_gold.webp"
 const TEX_BTN_CRIMSON := "res://assets/ui/btn_crimson.webp"
 const TEX_BTN_CREAM := "res://assets/ui/btn_cream.webp"
@@ -29,11 +30,21 @@ const TEX_HUD_HP_BAR := "res://assets/ui/hud_hp_bar.webp"
 const TEX_ICON_STAR := "res://assets/ui/icon_star.webp"
 const TEX_ICON_SHARD := "res://assets/ui/icon_shard_generic.webp"
 
-const COLOR_CREAM := Color("#faf6ef")
-const COLOR_INK := Color("#1c1917")
-const COLOR_CRIMSON := Color("#8b1e24")
-const COLOR_GOLD := Color("#b45309")
-const COLOR_GOLD_LIGHT := Color("#fde047")
+# Kunio-kun 1956 Retro Arcade Palette
+const COLOR_CREAM := Color("#FFFDF5")
+const COLOR_NAVY := Color("#161D36")
+const COLOR_INK := Color("#111111")
+const COLOR_CRIMSON := Color("#D92D20")
+const COLOR_CRIMSON_LIP := Color("#881313")
+const COLOR_GOLD := Color("#F59E0B")
+const COLOR_GOLD_LIP := Color("#B45309")
+const COLOR_GOLD_LIGHT := Color("#FDE047")
+const COLOR_BLUE := Color("#2563EB")
+const COLOR_BLUE_LIP := Color("#1E3A8A")
+const COLOR_PURPLE := Color("#7C3AED")
+const COLOR_PURPLE_LIP := Color("#4C1D95")
+const COLOR_GRAY := Color("#374151")
+const COLOR_BAR_BG := Color("#1F2937")
 
 static var _tex_cache: Dictionary = {}
 static var _stylebox_cache: Dictionary = {}
@@ -49,58 +60,84 @@ static func load_tex(path: String) -> Texture2D:
 	return tex
 
 
-static func make_9slice(
-	path: String,
-	tm_left: float,
-	tm_top: float,
-	tm_right: float,
-	tm_bottom: float,
-	cm_left: float = 12.0,
-	cm_top: float = 8.0,
-	cm_right: float = 12.0,
-	cm_bottom: float = 8.0,
-	modulate_col: Color = Color.WHITE
-) -> StyleBoxTexture:
-	var cache_key: String = "%s|%.0f,%.0f,%.0f,%.0f|%.0f,%.0f,%.0f,%.0f|%s" % [
-		path, tm_left, tm_top, tm_right, tm_bottom, cm_left, cm_top, cm_right, cm_bottom, modulate_col.to_html()
+static func make_arcade_box(
+	bg: Color,
+	border: Color = COLOR_INK,
+	radius: int = 6,
+	border_l: int = 3,
+	border_t: int = 3,
+	border_r: int = 3,
+	border_b: int = 3,
+	pad_l: float = 10.0,
+	pad_t: float = 8.0,
+	pad_r: float = 10.0,
+	pad_b: float = 8.0,
+	shadow_off: Vector2 = Vector2(3, 3),
+	shadow_col: Color = COLOR_INK
+) -> StyleBoxFlat:
+	var cache_key: String = "flat|%s|%s|%d|%d,%d,%d,%d|%.0f,%.0f,%.0f,%.0f|%.0f,%.0f|%s" % [
+		bg.to_html(), border.to_html(), radius,
+		border_l, border_t, border_r, border_b,
+		pad_l, pad_t, pad_r, pad_b,
+		shadow_off.x, shadow_off.y, shadow_col.to_html()
 	]
 	if _stylebox_cache.has(cache_key):
-		return _stylebox_cache[cache_key] as StyleBoxTexture
-	var sb := StyleBoxTexture.new()
-	var tex: Texture2D = load_tex(path)
-	if tex != null:
-		sb.texture = tex
-	sb.texture_margin_left = tm_left
-	sb.texture_margin_top = tm_top
-	sb.texture_margin_right = tm_right
-	sb.texture_margin_bottom = tm_bottom
-	sb.content_margin_left = cm_left
-	sb.content_margin_top = cm_top
-	sb.content_margin_right = cm_right
-	sb.content_margin_bottom = cm_bottom
-	sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-	sb.modulate_color = modulate_col
+		return _stylebox_cache[cache_key] as StyleBoxFlat
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.border_color = border
+	sb.set_corner_radius_all(radius)
+	sb.border_width_left = border_l
+	sb.border_width_top = border_t
+	sb.border_width_right = border_r
+	sb.border_width_bottom = border_b
+	sb.content_margin_left = pad_l
+	sb.content_margin_top = pad_t
+	sb.content_margin_right = pad_r
+	sb.content_margin_bottom = pad_b
+	sb.shadow_size = 0
+	sb.shadow_offset = shadow_off
+	sb.shadow_color = shadow_col
 	_stylebox_cache[cache_key] = sb
 	return sb
 
 
+static func _tint_color(base: Color, tint: Color) -> Color:
+	if tint == Color.WHITE:
+		return base
+	return Color(
+		clampf(base.r * tint.r, 0.0, 1.0),
+		clampf(base.g * tint.g, 0.0, 1.0),
+		clampf(base.b * tint.b, 0.0, 1.0),
+		clampf(base.a * tint.a, 0.0, 1.0)
+	)
+
+
 static func get_panel_stylebox(variant: String = "parchment", modulate_col: Color = Color.WHITE) -> StyleBox:
 	match variant:
-		"wood":
-			return make_9slice(TEX_PANEL_WOOD, 36.0, 36.0, 36.0, 36.0, 14.0, 12.0, 14.0, 12.0, modulate_col)
+		"wood", "navy":
+			var bg_navy: Color = _tint_color(COLOR_NAVY, modulate_col)
+			return make_arcade_box(bg_navy, COLOR_INK, 6, 3, 3, 3, 3, 8.0, 6.0, 8.0, 6.0, Vector2(3, 3), COLOR_INK)
 		"modal":
-			return make_9slice(TEX_MODAL_ORNATE, 64.0, 66.0, 64.0, 44.0, 22.0, 38.0, 22.0, 20.0, modulate_col)
+			var bg_modal: Color = _tint_color(COLOR_CREAM, modulate_col)
+			return make_arcade_box(bg_modal, COLOR_INK, 6, 3, 3, 3, 3, 14.0, 12.0, 14.0, 12.0, Vector2(4, 4), COLOR_INK)
+		"hud_bar":
+			var bg_hud: Color = _tint_color(COLOR_NAVY, modulate_col)
+			return make_arcade_box(bg_hud, COLOR_GOLD, 0, 0, 0, 0, 3, 6.0, 3.0, 6.0, 4.0, Vector2.ZERO, Color(0, 0, 0, 0))
 		"nav_bar":
-			return make_9slice(TEX_NAV_WOOD_BAR, 28.0, 22.0, 28.0, 14.0, 6.0, 6.0, 6.0, 10.0, modulate_col)
+			var bg_nav: Color = _tint_color(COLOR_NAVY, modulate_col)
+			return make_arcade_box(bg_nav, COLOR_GOLD, 0, 0, 3, 0, 0, 4.0, 4.0, 4.0, 6.0, Vector2.ZERO, Color(0, 0, 0, 0))
 		"cash_pill":
-			return make_9slice(TEX_HUD_CASH_PILL, 76.0, 18.0, 28.0, 18.0, 46.0, 4.0, 12.0, 4.0, modulate_col)
+			return make_arcade_box(Color("#0F172A"), COLOR_GOLD, 6, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2.ZERO, Color(0, 0, 0, 0))
 		"gem_pill":
-			return make_9slice(TEX_HUD_GEM_PILL, 76.0, 18.0, 28.0, 18.0, 46.0, 4.0, 12.0, 4.0, modulate_col)
+			return make_arcade_box(Color("#0F172A"), Color("#38BDF8"), 6, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2.ZERO, Color(0, 0, 0, 0))
+		"stamina_pill":
+			return make_arcade_box(Color("#0F172A"), Color("#EF4444"), 6, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2.ZERO, Color(0, 0, 0, 0))
 		"hp_bar_bg":
-			return make_9slice(TEX_HUD_HP_BAR, 36.0, 14.0, 36.0, 14.0, 6.0, 4.0, 6.0, 4.0, modulate_col)
+			return make_arcade_box(COLOR_BAR_BG, COLOR_INK, 4, 2, 2, 2, 2, 0.0, 0.0, 0.0, 0.0, Vector2.ZERO, Color(0, 0, 0, 0))
 		_:
-			return make_9slice(TEX_PANEL_PARCHMENT, 32.0, 32.0, 32.0, 32.0, 12.0, 10.0, 12.0, 10.0, modulate_col)
+			var bg_card: Color = _tint_color(COLOR_CREAM, modulate_col)
+			return make_arcade_box(bg_card, COLOR_INK, 6, 3, 3, 3, 3, 10.0, 8.0, 10.0, 8.0, Vector2(3, 3), COLOR_INK)
 
 
 static func apply_panel(panel: Control, variant: String = "parchment", modulate_col: Color = Color.WHITE) -> void:
@@ -109,42 +146,187 @@ static func apply_panel(panel: Control, variant: String = "parchment", modulate_
 	panel.add_theme_stylebox_override("panel", get_panel_stylebox(variant, modulate_col))
 
 
-static func _button_texture_for_variant(variant: String) -> String:
+static func _button_spec_for_variant(variant: String) -> Dictionary:
 	match variant:
-		"gold":
-			return TEX_BTN_GOLD
+		"gold", "yellow":
+			return {
+				"bg": COLOR_GOLD,
+				"hover": Color("#FBBF24"),
+				"pressed": Color("#D97706"),
+				"border": COLOR_INK,
+				"bw": 3,
+				"bottom_w": 5,
+				"lip": COLOR_GOLD_LIP,
+				"shadow_off": Vector2(0, 2),
+				"txt": COLOR_INK,
+				"txt_hover": COLOR_INK,
+				"txt_pressed": COLOR_INK,
+				"outline": Color("#FEF3C7"),
+				"outline_sz": 0,
+				"pad_x": 8.0,
+				"pad_y": 5.0,
+			}
+		"blue":
+			return {
+				"bg": COLOR_BLUE,
+				"hover": Color("#3B82F6"),
+				"pressed": Color("#1D4ED8"),
+				"border": COLOR_INK,
+				"bw": 3,
+				"bottom_w": 5,
+				"lip": COLOR_BLUE_LIP,
+				"shadow_off": Vector2(0, 2),
+				"txt": Color("#FFFFFF"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 8.0,
+				"pad_y": 5.0,
+			}
+		"purple":
+			return {
+				"bg": COLOR_PURPLE,
+				"hover": Color("#8B5CF6"),
+				"pressed": Color("#6D28D9"),
+				"border": COLOR_INK,
+				"bw": 3,
+				"bottom_w": 5,
+				"lip": COLOR_PURPLE_LIP,
+				"shadow_off": Vector2(0, 2),
+				"txt": Color("#FFFFFF"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 8.0,
+				"pad_y": 5.0,
+			}
 		"cream":
-			return TEX_BTN_CREAM
-		"dark_wood", "dark", "wood":
-			return TEX_BTN_DARK_WOOD
+			return {
+				"bg": COLOR_CREAM,
+				"hover": Color("#FEF3C7"),
+				"pressed": Color("#FDE68A"),
+				"border": COLOR_INK,
+				"bw": 2,
+				"bottom_w": 4,
+				"lip": Color(0, 0, 0, 0),
+				"shadow_off": Vector2.ZERO,
+				"txt": COLOR_INK,
+				"txt_hover": COLOR_INK,
+				"txt_pressed": COLOR_INK,
+				"outline": Color("#FFFFFF"),
+				"outline_sz": 0,
+				"pad_x": 8.0,
+				"pad_y": 4.0,
+			}
+		"dark_wood", "dark", "wood", "gray", "slate":
+			return {
+				"bg": COLOR_GRAY,
+				"hover": Color("#4B5563"),
+				"pressed": Color("#1F2937"),
+				"border": COLOR_INK,
+				"bw": 2,
+				"bottom_w": 4,
+				"lip": Color(0, 0, 0, 0),
+				"shadow_off": Vector2.ZERO,
+				"txt": Color("#F9FAFB"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 8.0,
+				"pad_y": 4.0,
+			}
+		"nav_active":
+			return {
+				"bg": COLOR_CRIMSON,
+				"hover": Color("#EF4444"),
+				"pressed": Color("#B91C1C"),
+				"border": COLOR_GOLD,
+				"bw": 3,
+				"bottom_w": 4,
+				"lip": COLOR_CRIMSON_LIP,
+				"shadow_off": Vector2(0, 2),
+				"txt": Color("#FFFFFF"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 4.0,
+				"pad_y": 3.0,
+			}
+		"nav_inactive":
+			return {
+				"bg": Color("#222C4A"),
+				"hover": Color("#2E3B61"),
+				"pressed": Color("#11182E"),
+				"border": COLOR_INK,
+				"bw": 2,
+				"bottom_w": 3,
+				"lip": Color(0, 0, 0, 0),
+				"shadow_off": Vector2.ZERO,
+				"txt": Color("#E2E8F0"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 4.0,
+				"pad_y": 3.0,
+			}
 		_:
-			return TEX_BTN_CRIMSON
+			# Primary Kunio Red ("crimson" / "red" / default)
+			return {
+				"bg": COLOR_CRIMSON,
+				"hover": Color("#EF4444"),
+				"pressed": Color("#B91C1C"),
+				"border": COLOR_INK,
+				"bw": 3,
+				"bottom_w": 5,
+				"lip": COLOR_CRIMSON_LIP,
+				"shadow_off": Vector2(0, 2),
+				"txt": Color("#FFFFFF"),
+				"txt_hover": Color("#FFFFFF"),
+				"txt_pressed": COLOR_GOLD_LIGHT,
+				"outline": COLOR_INK,
+				"outline_sz": 2,
+				"pad_x": 8.0,
+				"pad_y": 5.0,
+			}
 
 
 static func apply_button(btn: Button, variant: String = "crimson", font_size: int = -1, tint: Color = Color.WHITE) -> void:
 	if btn == null:
 		return
-	var tex_path: String = _button_texture_for_variant(variant)
-	var normal_sb := make_9slice(tex_path, 34.0, 22.0, 34.0, 24.0, 14.0, 8.0, 14.0, 10.0, tint)
-	var hover_sb := make_9slice(tex_path, 34.0, 22.0, 34.0, 24.0, 14.0, 8.0, 14.0, 10.0, tint * Color(1.12, 1.10, 1.06, 1.0))
-	var pressed_sb := make_9slice(tex_path, 34.0, 22.0, 34.0, 24.0, 14.0, 10.0, 14.0, 8.0, tint * Color(0.86, 0.84, 0.82, 1.0))
-	var disabled_sb := make_9slice(tex_path, 34.0, 22.0, 34.0, 24.0, 14.0, 8.0, 14.0, 10.0, Color(0.55, 0.52, 0.50, 0.82))
+	var spec: Dictionary = _button_spec_for_variant(variant)
+	var bg: Color = _tint_color(spec["bg"] as Color, tint)
+	var bg_h: Color = _tint_color(spec["hover"] as Color, tint)
+	var bg_p: Color = _tint_color(spec["pressed"] as Color, tint)
+	var border_c: Color = spec["border"] as Color
+	var bw: int = int(spec["bw"])
+	var bottom_w: int = int(spec["bottom_w"])
+	var lip: Color = spec["lip"] as Color
+	var sh_off: Vector2 = spec["shadow_off"] as Vector2
+	var pad_x: float = float(spec["pad_x"])
+	var pad_y: float = float(spec["pad_y"])
+
+	var normal_sb := make_arcade_box(bg, border_c, 6, bw, bw, bw, bottom_w, pad_x, pad_y, pad_x, pad_y + 1.0, sh_off, lip)
+	var hover_sb := make_arcade_box(bg_h, border_c, 6, bw, bw, bw, bottom_w, pad_x, pad_y, pad_x, pad_y + 1.0, sh_off, lip)
+	var pressed_sb := make_arcade_box(bg_p, border_c, 6, bw, bw, bw, bw, pad_x, pad_y + 2.0, pad_x, maxf(pad_y - 1.0, 2.0), Vector2.ZERO, Color(0, 0, 0, 0))
+	var disabled_sb := make_arcade_box(COLOR_GRAY, COLOR_INK, 6, 2, 2, 2, 2, pad_x, pad_y, pad_x, pad_y, Vector2.ZERO, Color(0, 0, 0, 0))
 
 	btn.add_theme_stylebox_override("normal", normal_sb)
 	btn.add_theme_stylebox_override("hover", hover_sb)
 	btn.add_theme_stylebox_override("pressed", pressed_sb)
 	btn.add_theme_stylebox_override("disabled", disabled_sb)
 
-	var is_light_btn: bool = (variant == "cream" or variant == "gold")
-	var txt_col: Color = Color("#1c1108") if is_light_btn else COLOR_CREAM
-	var outline_col: Color = Color(1.0, 0.96, 0.85, 0.55) if is_light_btn else Color(0.08, 0.03, 0.02, 0.72)
-	btn.add_theme_color_override("font_color", txt_col)
-	btn.add_theme_color_override("font_hover_color", Color("#0f0904") if is_light_btn else Color.WHITE)
-	btn.add_theme_color_override("font_pressed_color", Color("#2a1608") if is_light_btn else COLOR_GOLD_LIGHT)
-	btn.add_theme_color_override("font_focus_color", txt_col)
-	btn.add_theme_color_override("font_disabled_color", Color("#d6d3d1"))
-	btn.add_theme_color_override("font_outline_color", outline_col)
-	btn.add_theme_constant_override("outline_size", 2 if not is_light_btn else 1)
+	btn.add_theme_color_override("font_color", spec["txt"] as Color)
+	btn.add_theme_color_override("font_hover_color", spec["txt_hover"] as Color)
+	btn.add_theme_color_override("font_pressed_color", spec["txt_pressed"] as Color)
+	btn.add_theme_color_override("font_focus_color", spec["txt"] as Color)
+	btn.add_theme_color_override("font_disabled_color", Color("#9CA3AF"))
+	btn.add_theme_color_override("font_outline_color", spec["outline"] as Color)
+	btn.add_theme_constant_override("outline_size", int(spec["outline_sz"]))
 
 	if font_size > 0:
 		btn.add_theme_font_size_override("font_size", font_size)

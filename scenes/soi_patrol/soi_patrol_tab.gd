@@ -158,21 +158,24 @@ func _setup_quick_bag_bar() -> void:
 		return
 	var row := HBoxContainer.new()
 	row.name = "StreetQuickBar"
-	row.add_theme_constant_override("separation", 6)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.clip_contents = true
+	row.add_theme_constant_override("separation", 5)
 	parent_vbox.add_child(row)
 	parent_vbox.move_child(row, patrol_stage_panel.get_index())
 
 	_quick_bag_btn = Button.new()
 	_quick_bag_btn.name = "BtnQuickBag"
 	_quick_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quick_bag_btn.custom_minimum_size = Vector2(0, 50)
+	_quick_bag_btn.custom_minimum_size = Vector2(0, 48)
+	_quick_bag_btn.clip_text = true
 	_quick_bag_btn.text = "กระเป๋า"
 	var bag_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_NAV_BAG)
 	if bag_tex != null:
 		_quick_bag_btn.icon = bag_tex
 		_quick_bag_btn.expand_icon = true
-		_quick_bag_btn.add_theme_constant_override("icon_max_width", 28)
-	UIStyle2499.apply_button(_quick_bag_btn, "crimson", 16)
+		_quick_bag_btn.add_theme_constant_override("icon_max_width", 24)
+	UIStyle2499.apply_button(_quick_bag_btn, "crimson", 14)
 	_quick_bag_btn.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		EventBus.open_character_subtab_requested.emit("bag")
@@ -182,13 +185,13 @@ func _setup_quick_bag_bar() -> void:
 	_quick_bag_dot.visible = false
 	_quick_bag_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_quick_bag_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_quick_bag_dot.offset_left = -16.0
-	_quick_bag_dot.offset_top = 4.0
-	_quick_bag_dot.offset_right = -4.0
-	_quick_bag_dot.offset_bottom = 16.0
+	_quick_bag_dot.offset_left = -14.0
+	_quick_bag_dot.offset_top = 3.0
+	_quick_bag_dot.offset_right = -3.0
+	_quick_bag_dot.offset_bottom = 14.0
 	var dot_st := StyleBoxFlat.new()
-	dot_st.bg_color = Color("#ef4444")
-	dot_st.border_color = Color("#fef08a")
+	dot_st.bg_color = Color("#EF4444")
+	dot_st.border_color = Color("#FEF08A")
 	dot_st.set_border_width_all(2)
 	dot_st.set_corner_radius_all(8)
 	_quick_bag_dot.add_theme_stylebox_override("panel", dot_st)
@@ -198,14 +201,15 @@ func _setup_quick_bag_bar() -> void:
 	var btn_codex := Button.new()
 	btn_codex.name = "BtnQuickCodex"
 	btn_codex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_codex.custom_minimum_size = Vector2(0, 50)
+	btn_codex.custom_minimum_size = Vector2(0, 48)
+	btn_codex.clip_text = true
 	btn_codex.text = "สมุด 52 ชิ้น"
 	var cdx_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_CODEX)
 	if cdx_tex != null:
 		btn_codex.icon = cdx_tex
 		btn_codex.expand_icon = true
-		btn_codex.add_theme_constant_override("icon_max_width", 26)
-	UIStyle2499.apply_button(btn_codex, "gold", 15)
+		btn_codex.add_theme_constant_override("icon_max_width", 22)
+	UIStyle2499.apply_button(btn_codex, "blue", 14)
 	btn_codex.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		EventBus.open_codex_encyclopedia_requested.emit("weapon")
@@ -214,9 +218,10 @@ func _setup_quick_bag_bar() -> void:
 
 	var btn_bm := Button.new()
 	btn_bm.name = "BtnQuickMarket"
-	btn_bm.custom_minimum_size = Vector2(104, 50)
+	btn_bm.custom_minimum_size = Vector2(88, 48)
+	btn_bm.clip_text = true
 	btn_bm.text = "ตลาดมืด"
-	UIStyle2499.apply_button(btn_bm, "dark_wood", 15)
+	UIStyle2499.apply_button(btn_bm, "purple", 14)
 	btn_bm.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		EventBus.open_black_market_requested.emit()
@@ -225,9 +230,9 @@ func _setup_quick_bag_bar() -> void:
 
 	var btn_help_q := Button.new()
 	btn_help_q.name = "BtnQuickHelpPatrol"
-	btn_help_q.custom_minimum_size = Vector2(48, 50)
+	btn_help_q.custom_minimum_size = Vector2(44, 48)
 	btn_help_q.text = "?"
-	UIStyle2499.apply_button(btn_help_q, "cream", 18)
+	UIStyle2499.apply_button(btn_help_q, "gold", 16)
 	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
 	btn_help_q.pressed.connect(func() -> void: info_script.call("show_topic", self, "patrol"))
 	row.add_child(btn_help_q)
@@ -1333,45 +1338,56 @@ func _setup_patch_c_idle_combat() -> void:
 	parent_vbox.move_child(_combat_card, patrol_stage_panel.get_index() + 1)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 6)
-	margin.add_theme_constant_override("margin_right", 6)
-	margin.add_theme_constant_override("margin_top", 4)
-	margin.add_theme_constant_override("margin_bottom", 4)
+	margin.add_theme_constant_override("margin_left", 4)
+	margin.add_theme_constant_override("margin_right", 4)
+	margin.add_theme_constant_override("margin_top", 2)
+	margin.add_theme_constant_override("margin_bottom", 2)
 	_combat_card.add_child(margin)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 3)
 	margin.add_child(vbox)
 
 	var hdr_row := HBoxContainer.new()
 	vbox.add_child(hdr_row)
 	_combat_header_lbl = Label.new()
 	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_combat_header_lbl.add_theme_font_size_override("font_size", 18)
-	_combat_header_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	_combat_header_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_combat_header_lbl.add_theme_font_size_override("font_size", 14)
+	_combat_header_lbl.add_theme_color_override("font_color", Color("#D92D20"))
 	hdr_row.add_child(_combat_header_lbl)
 
 	_combat_boss_timer_lbl = Label.new()
-	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 17)
-	_combat_boss_timer_lbl.add_theme_color_override("font_color", COLOR_WARN)
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_boss_timer_lbl.add_theme_color_override("font_color", Color("#161D36"))
 	hdr_row.add_child(_combat_boss_timer_lbl)
 
 	_combat_enemy_name_lbl = Label.new()
-	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 16)
-	_combat_enemy_name_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 13)
+	_combat_enemy_name_lbl.add_theme_color_override("font_color", Color("#111111"))
 	_combat_enemy_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_enemy_name_lbl)
 
 	_combat_enemy_hp_bar = ProgressBar.new()
-	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 14)
+	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 10)
 	_combat_enemy_hp_bar.show_percentage = false
-	_combat_enemy_hp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 5, 1))
-	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#dc2626"), COLOR_CREAM, 4, 0))
+	var ebar_bg := StyleBoxFlat.new()
+	ebar_bg.bg_color = Color("#1F2937")
+	ebar_bg.border_color = Color("#111111")
+	ebar_bg.set_border_width_all(2)
+	ebar_bg.set_corner_radius_all(3)
+	var ebar_fill := StyleBoxFlat.new()
+	ebar_fill.bg_color = Color("#EF4444")
+	ebar_fill.border_color = Color("#111111")
+	ebar_fill.set_border_width_all(2)
+	ebar_fill.set_corner_radius_all(3)
+	_combat_enemy_hp_bar.add_theme_stylebox_override("background", ebar_bg)
+	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", ebar_fill)
 	vbox.add_child(_combat_enemy_hp_bar)
 
 	_combat_log_lbl = Label.new()
-	_combat_log_lbl.add_theme_font_size_override("font_size", 15)
-	_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+	_combat_log_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_log_lbl.add_theme_color_override("font_color", Color("#B45309"))
 	_combat_log_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_log_lbl)
 
@@ -1466,44 +1482,84 @@ func _setup_patch_c_idle_combat() -> void:
 	_spawn_wave(SaveManager.get_current_wave())
 
 
+func _create_arcade_overhead_hp_bar(bar_w: float, bar_h: float, fill_col: Color) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.add_theme_font_size_override("font_size", 1)
+	var bg_sb := StyleBoxFlat.new()
+	bg_sb.bg_color = Color("#1F2937")
+	bg_sb.border_color = Color("#111111")
+	bg_sb.set_border_width_all(2)
+	bg_sb.set_corner_radius_all(2)
+	bg_sb.set_content_margin_all(0.0)
+	var fill_sb := StyleBoxFlat.new()
+	fill_sb.bg_color = fill_col
+	fill_sb.border_color = Color("#111111")
+	fill_sb.set_border_width_all(2)
+	fill_sb.set_corner_radius_all(2)
+	fill_sb.set_content_margin_all(0.0)
+	bar.add_theme_stylebox_override("background", bg_sb)
+	bar.add_theme_stylebox_override("fill", fill_sb)
+	bar.custom_minimum_size = Vector2(bar_w, bar_h)
+	bar.size = Vector2(bar_w, bar_h)
+
+	var hi := ColorRect.new()
+	hi.name = "TopHighlight"
+	hi.color = Color(1.0, 1.0, 1.0, 0.45)
+	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hi.position = Vector2(2.0, 2.0)
+	hi.size = Vector2(maxf(bar_w - 4.0, 0.0), 2.0)
+	bar.add_child(hi)
+	return bar
+
+
+func _sync_arcade_hp_highlight(bar: ProgressBar) -> void:
+	if bar == null or not is_instance_valid(bar):
+		return
+	var hi: ColorRect = bar.get_node_or_null("TopHighlight") as ColorRect
+	if hi == null:
+		return
+	var ratio: float = clampf(bar.value / maxf(bar.max_value, 1.0), 0.0, 1.0)
+	hi.size = Vector2(maxf((bar.size.x - 4.0) * ratio, 0.0), 2.0)
+
+
 func _build_player_overhead_ui() -> void:
 	var overlay: Control = get_node_or_null("%StageOverlay") as Control
 	if overlay == null:
 		return
+	# Player hair top sits near FRONT_LANE_Y(336) - 88 = 248.
+	# Place slim 64x9 HP bar at y=222..231 (~17px clean clearance above head/hair!).
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 60.0, 240.0)
-	_player_overhead_root.size = Vector2(120.0, 32.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 42.0, 207.0)
+	_player_overhead_root.size = Vector2(84.0, 26.0)
 	overlay.add_child(_player_overhead_root)
 
 	_player_name_overhead_lbl = Label.new()
 	_player_name_overhead_lbl.text = "Lv.1"
 	_player_name_overhead_lbl.position = Vector2(0.0, 0.0)
-	_player_name_overhead_lbl.size = Vector2(120.0, 16.0)
+	_player_name_overhead_lbl.size = Vector2(84.0, 14.0)
 	_player_name_overhead_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_player_name_overhead_lbl.add_theme_font_size_override("font_size", 10)
-	_player_name_overhead_lbl.add_theme_color_override("font_color", COLOR_CREAM)
-	_player_name_overhead_lbl.add_theme_color_override("font_outline_color", Color("#111827"))
+	_player_name_overhead_lbl.add_theme_font_size_override("font_size", 11)
+	_player_name_overhead_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_player_name_overhead_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 	_player_name_overhead_lbl.add_theme_constant_override("outline_size", 3)
 	_player_overhead_root.add_child(_player_name_overhead_lbl)
 
-	_player_hp_bar = ProgressBar.new()
-	_player_hp_bar.position = Vector2(14.0, 16.0)
-	_player_hp_bar.size = Vector2(92.0, 10.0)
-	_player_hp_bar.show_percentage = false
-	_player_hp_bar.add_theme_stylebox_override("background", _make_box(Color("#111827"), Color("#f8fafc"), 3, 1))
-	_player_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#22c55e"), Color("#dcfce7"), 3, 0))
+	_player_hp_bar = _create_arcade_overhead_hp_bar(64.0, 9.0, Color("#22C55E"))
+	_player_hp_bar.position = Vector2(10.0, 15.0)
 	_player_overhead_root.add_child(_player_hp_bar)
 
 	_dizzy_label = Label.new()
 	_dizzy_label.visible = false
 	_dizzy_label.text = "* @ * @ *"
-	_dizzy_label.position = Vector2(0.0, -16.0)
-	_dizzy_label.size = Vector2(120.0, 16.0)
+	_dizzy_label.position = Vector2(0.0, -14.0)
+	_dizzy_label.size = Vector2(84.0, 14.0)
 	_dizzy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_dizzy_label.add_theme_font_size_override("font_size", 12)
-	_dizzy_label.add_theme_color_override("font_color", Color("#fde047"))
-	_dizzy_label.add_theme_color_override("font_outline_color", Color("#111827"))
+	_dizzy_label.add_theme_font_size_override("font_size", 11)
+	_dizzy_label.add_theme_color_override("font_color", Color("#FDE047"))
+	_dizzy_label.add_theme_color_override("font_outline_color", Color("#111111"))
 	_dizzy_label.add_theme_constant_override("outline_size", 3)
 	_player_overhead_root.add_child(_dizzy_label)
 
@@ -1551,9 +1607,10 @@ func _update_player_hp_ui() -> void:
 	if _player_hp_bar != null:
 		_player_hp_bar.max_value = maxf(_player_max_hp, 1.0)
 		_player_hp_bar.value = clampf(_player_hp, 0.0, maxf(_player_max_hp, 1.0))
+		_sync_arcade_hp_highlight(_player_hp_bar)
 	if _player_name_overhead_lbl != null:
 		var lv: int = maxi(int(SaveManager.state.get("level", 1)), 1)
-		_player_name_overhead_lbl.text = "Lv.%d  %.0f/%.0f" % [lv, maxf(_player_hp, 0.0), _player_max_hp]
+		_player_name_overhead_lbl.text = "Lv.%d" % lv
 
 
 func _sync_sidekick_visual() -> void:
@@ -1675,27 +1732,26 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 		var sh_ry: float = 12.0 if is_boss else 8.5
 		vfx_sh.call("spawn_ground_shadow", root_n, Vector2(0.0, sh_y), sh_rx, sh_ry)
 
-	# Overhead name + HP bar directly above enemy head
-	var top_y: float = -82.0 if is_boss else (-80.0 if is_rival else -56.0)
+	# Overhead Lv badge + slim crisp Kunio Arcade HP bar 16px above enemy head (never overlaps head!)
+	var is_miniboss: bool = bool(data.get("is_miniboss", false))
+	var bar_w: float = 68.0 if (is_boss or is_rival) else (64.0 if is_miniboss else 58.0)
+	var bar_h: float = 9.0 if (is_boss or is_rival or is_miniboss) else 8.0
+	var top_y: float = -111.0 if is_rival else (-99.0 if is_boss else (-86.0 if is_miniboss else -74.0))
+
 	var name_lbl := Label.new()
-	name_lbl.position = Vector2(-68.0, top_y - 16.0)
-	name_lbl.size = Vector2(136.0, 16.0)
+	name_lbl.position = Vector2(-46.0, top_y - 14.0)
+	name_lbl.size = Vector2(92.0, 14.0)
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_lbl.add_theme_font_size_override("font_size", 10 if (is_boss or is_rival) else 9)
-	name_lbl.add_theme_color_override("font_color", Color("#fde047") if is_boss else (Color("#38bdf8") if is_rival else COLOR_CREAM))
-	name_lbl.add_theme_color_override("font_outline_color", Color("#111827"))
+	name_lbl.add_theme_font_size_override("font_size", 10)
+	name_lbl.add_theme_color_override("font_color", Color("#FDE047") if is_boss else (Color("#38BDF8") if is_rival else Color("#FFFFFF")))
+	name_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 	name_lbl.add_theme_constant_override("outline_size", 3)
 	root_n.add_child(name_lbl)
 
-	var bar_w: float = 96.0 if is_boss else (84.0 if is_rival else 60.0)
-	var hp_bar := ProgressBar.new()
+	var fill_color: Color = Color("#EF4444")
+	var hp_bar := _create_arcade_overhead_hp_bar(bar_w, bar_h, fill_color)
 	hp_bar.position = Vector2(-bar_w * 0.5, top_y)
-	hp_bar.size = Vector2(bar_w, 8.0 if is_boss else 6.0)
-	hp_bar.show_percentage = false
-	hp_bar.add_theme_stylebox_override("background", _make_box(Color("#111827"), Color("#f8fafc"), 2, 1))
-	var fill_color: Color = Color("#ef4444") if not is_rival else Color("#f97316")
-	hp_bar.add_theme_stylebox_override("fill", _make_box(fill_color, Color("#fecaca"), 2, 0))
 	root_n.add_child(hp_bar)
 
 	return {"root": root_n, "visual": visual_node, "hp_bar": hp_bar, "name_lbl": name_lbl}
@@ -1743,6 +1799,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	var atk_interval: float = 2.2
 	var evade: float = float(enemy_data.get("evade", 0.08))
 	var display_name: String = ""
+	var overhead_tag: String = "Lv.%d" % stage_num
 	var cash_rw: int = ConfigManager.compute_enemy_cash_reward(stage_num, _current_wave)
 	var exp_rw: int = ConfigManager.compute_enemy_exp_reward(stage_num, _current_wave)
 
@@ -1751,6 +1808,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		atk_dmg = round(26.0 * atk_curve * float(enemy_data.get("atk_mult", 1.5)) * 0.72)
 		atk_interval = 1.9
 		display_name = "BOSS Lv.%d %s" % [stage_num, str(enemy_data.get("name", "บอส"))]
+		overhead_tag = "BOSS Lv.%d" % stage_num
 	elif is_rival:
 		var rs: Dictionary = enemy_data.get("computed_rival_stats", {}) as Dictionary
 		max_hp = maxf(round(150.0 * hp_curve + float(rs.get("PWR", 10.0)) * 3.5), 110.0)
@@ -1758,11 +1816,13 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		atk_interval = 1.8
 		evade = clampf(float(rs.get("AGI", 5.0)) * 0.003, 0.05, 0.25)
 		display_name = str(enemy_data.get("nameplate", "คู่ปรับ Lv.%d" % stage_num))
+		overhead_tag = "Lv.%d" % maxi(int(enemy_data.get("level", stage_num)), 1)
 	else:
 		max_hp = round(72.0 * hp_curve * float(enemy_data.get("hp_mult", 1.0)))
 		atk_dmg = round(10.5 * atk_curve * float(enemy_data.get("atk_mult", 1.0)))
 		atk_interval = maxf(float(enemy_data.get("atk_interval", 2.2)), 0.75)
 		display_name = "%s Lv.%d" % [str(enemy_data.get("name", "กุ๊ยซอย")), stage_num]
+		overhead_tag = "Lv.%d" % stage_num
 
 	var built: Dictionary = _build_enemy_visual_node(enemy_data, is_boss, is_rival)
 	var root_n: Node2D = built["root"] as Node2D
@@ -1771,7 +1831,8 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	root_n.position = Vector2(SWARM_SPAWN_X, lane_y)
 	hp_bar.max_value = maxf(max_hp, 1.0)
 	hp_bar.value = max_hp
-	name_lbl.text = display_name
+	_sync_arcade_hp_highlight(hp_bar)
+	name_lbl.text = overhead_tag
 	if _enemies_root != null:
 		_enemies_root.add_child(root_n)
 
@@ -2784,6 +2845,7 @@ func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is
 	var hp_bar: ProgressBar = ent.get("hp_bar", null) as ProgressBar
 	if hp_bar != null and is_instance_valid(hp_bar):
 		hp_bar.value = new_hp
+		_sync_arcade_hp_highlight(hp_bar)
 
 	if show_dmg_num and dmg >= 1.0:
 		var ftue_glow: bool = _ftue_glow_hits_remaining > 0
@@ -2982,9 +3044,9 @@ func _refresh_combat_ui() -> void:
 		return
 	var stage_num: int = SaveManager.get_current_stage()
 	if _current_wave <= 8:
-		var farm_tag: String = " [ฟาร์มซอยหาทุน]" if _boss_farm_mode else ""
-		_combat_header_lbl.text = "Stage %d-%d%s  (กำจัด %d/%d)" % [stage_num, _current_wave, farm_tag, _wave_killed_count, _wave_quota]
-		_combat_boss_timer_lbl.text = "ฝูง %d/%d" % [_active_enemies.size(), _max_active_enemies]
+		var farm_tag: String = " [ฟาร์มซอย]" if _boss_farm_mode else ""
+		_combat_header_lbl.text = "Stage %d-%d%s (%d/%d)" % [stage_num, _current_wave, farm_tag, _wave_killed_count, _wave_quota]
+		_combat_boss_timer_lbl.text = "HP %.0f/%.0f | ฝูง %d/%d" % [maxf(_player_hp, 0.0), _player_max_hp, _active_enemies.size(), _max_active_enemies]
 	var front: Dictionary = _get_front_enemy()
 	if front.is_empty():
 		_combat_enemy_name_lbl.text = "กำลังรอศัตรูวิ่งเข้าซอย..."

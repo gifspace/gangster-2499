@@ -25,11 +25,11 @@ var _slot_buttons: Array[Button] = []
 
 
 func _ready() -> void:
-	aura_label.add_theme_color_override("font_color", COLOR_CRIMSON)
-	aura_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
-	aura_bar.add_theme_stylebox_override("fill", _make_box(Color("#f59e0b"), COLOR_CREAM, 4, 0))
-	upgrade_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 8, 2))
-	_style_btn(btn_toggle_upgrade, COLOR_DARK, COLOR_GOLD)
+	aura_label.add_theme_color_override("font_color", Color("#D92D20"))
+	aura_bar.add_theme_stylebox_override("background", _make_box(Color("#1F2937"), Color("#111111"), 4, 2))
+	aura_bar.add_theme_stylebox_override("fill", _make_box(Color("#F59E0B"), Color("#111111"), 3, 1))
+	UIStyle2499.apply_panel(upgrade_panel, "parchment")
+	UIStyle2499.apply_button(btn_toggle_upgrade, "blue", 13)
 	btn_toggle_upgrade.pressed.connect(func() -> void:
 		upgrade_panel.visible = not upgrade_panel.visible
 		if upgrade_panel.visible:
@@ -114,8 +114,9 @@ func refresh_slots() -> void:
 	for i in range(3):
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 54)
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.custom_minimum_size = Vector2(0, 50)
+		btn.clip_text = true
+		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if i < unlocked:
 			var mid: String = equipped[i]
 			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
@@ -124,15 +125,15 @@ func refresh_slots() -> void:
 			if m_tex != null:
 				btn.icon = m_tex
 				btn.expand_icon = true
-				btn.add_theme_constant_override("icon_max_width", 28)
-			_style_btn(btn, COLOR_CRIMSON, COLOR_GOLD)
+				btn.add_theme_constant_override("icon_max_width", 24)
+			UIStyle2499.apply_button(btn, "crimson", 12)
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
 			var req_t: int = unlock_tiers[i] if i < unlock_tiers.size() else (i + 1)
 			var req_lv_txt: String = "Lv.10" if req_t == 2 else ("Lv.25" if req_t == 3 else "")
 			btn.text = "[ล็อก] ช่อง %d\nปลดขั้น %d / %s" % [i + 1, req_t, req_lv_txt]
 			btn.disabled = true
-			_style_btn(btn, COLOR_MUTED, COLOR_DARK)
+			UIStyle2499.apply_button(btn, "dark_wood", 11)
 		slots_row.add_child(btn)
 		_slot_buttons.append(btn)
 
@@ -149,14 +150,14 @@ func _refresh_upgrade_list() -> void:
 		var lv: int = SaveManager.get_combat_move_level(mid)
 		var cost: int = SaveManager.get_combat_move_upgrade_cost(mid)
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
+		row.add_theme_constant_override("separation", 6)
 		upgrade_list.add_child(row)
 
 		var m_tex: Texture2D = _load_move_icon(m)
 		if m_tex != null:
 			var icon_rect := TextureRect.new()
 			icon_rect.texture = m_tex
-			icon_rect.custom_minimum_size = Vector2(40, 40)
+			icon_rect.custom_minimum_size = Vector2(36, 36)
 			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -165,16 +166,16 @@ func _refresh_upgrade_list() -> void:
 		var lbl := Label.new()
 		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.add_theme_color_override("font_color", COLOR_DARK)
+		lbl.add_theme_color_override("font_color", Color("#111111"))
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.text = "%s Lv.%d — %s" % [str(m.get("name", mid)), lv, str(m.get("desc", ""))]
 		row.add_child(lbl)
 
 		var btn_up := Button.new()
-		btn_up.custom_minimum_size = Vector2(118, 48)
-		btn_up.add_theme_font_size_override("font_size", 15)
+		btn_up.custom_minimum_size = Vector2(104, 40)
+		btn_up.clip_text = true
 		btn_up.text = "อัป (%d$)" % cost
-		_style_btn(btn_up, COLOR_GOLD, COLOR_CRIMSON)
+		UIStyle2499.apply_button(btn_up, "gold", 13)
 		btn_up.pressed.connect(func() -> void:
 			NetworkService.upgrade_combat_move(mid)
 			_refresh_upgrade_list()
@@ -202,16 +203,17 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	box.border_color = border
 	box.set_corner_radius_all(radius)
 	box.set_border_width_all(border_w)
-	box.content_margin_left = 8
-	box.content_margin_right = 8
-	box.content_margin_top = 6
-	box.content_margin_bottom = 6
+	box.content_margin_left = 0
+	box.content_margin_right = 0
+	box.content_margin_top = 0
+	box.content_margin_bottom = 0
 	return box
 
 
-func _style_btn(btn: Button, bg: Color, border: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
-	btn.add_theme_stylebox_override("disabled", _make_box(COLOR_MUTED, COLOR_DARK, 8, 1))
-	btn.add_theme_color_override("font_color", COLOR_CREAM)
+func _style_btn(btn: Button, bg: Color, _border: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD:
+		variant = "gold"
+	elif bg == COLOR_DARK or bg == COLOR_MUTED:
+		variant = "dark_wood"
+	UIStyle2499.apply_button(btn, variant)
