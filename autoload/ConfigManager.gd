@@ -628,6 +628,7 @@ func create_equipment_instance(item_id: String) -> Dictionary:
 	var extra_var: Variant = def.get("extra_passives", {})
 	return {
 		"uid": uid,
+		"item_id": item_id,
 		"id": item_id,
 		"catalog_id": item_id,
 		"category": cat_id,
@@ -635,6 +636,10 @@ func create_equipment_instance(item_id: String) -> Dictionary:
 		"name": name_th,
 		"name_th": name_th,
 		"rarity": rarity,
+		"star": 1,
+		"enhance": 0,
+		"broken_until_ts": 0,
+		"bound": false,
 		"frame_style": frame_style,
 		"stats": mod_dict.duplicate(true),
 		"mod": mod_dict,
@@ -1540,3 +1545,234 @@ func get_next_milestone_level(level: int) -> int:
 		if level < threshold:
 			return threshold
 	return 0
+
+
+# --- Patch G: Deep Item Economy (Star Merge, Enhance/Break/Repair, Stage Steal Shards, Single-Part Reroll, Black Market) ---
+
+const ALL_SHARD_TIERS: Array[String] = ["C", "B", "A", "S", "LEGEND", "MYTHIC"]
+
+
+func get_all_shard_tiers() -> Array[String]:
+	return ALL_SHARD_TIERS.duplicate()
+
+
+func get_star_merge_config() -> Dictionary:
+	var eq: Dictionary = _config.get("equipment", {})
+	var sm: Variant = eq.get("star_merge", {})
+	if sm is Dictionary and not (sm as Dictionary).is_empty():
+		return (sm as Dictionary).duplicate(true)
+	return {
+		"max_star": 5,
+		"copies_required": 2,
+		"cash_fee_by_target_star": {"2": 1500, "3": 6000, "4": 25000, "5": 100000},
+		"auras": {
+			"1": {"star": 1, "name_th": "1★ ธรรมดา", "stat_bonus_pct": 0.0, "color": "#9CA3AF", "has_aura": false, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false},
+			"2": {"star": 2, "name_th": "2★ ออร่ามรกต", "stat_bonus_pct": 0.2, "color": "#22C55E", "has_aura": true, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false},
+			"3": {"star": 3, "name_th": "3★ สายฟ้าคราม", "stat_bonus_pct": 0.45, "color": "#38BDF8", "has_aura": true, "spark_particles": true, "pulsing_glow": false, "radiant_rainbow": false},
+			"4": {"star": 4, "name_th": "4★ ม่วงนักเลง", "stat_bonus_pct": 0.8, "color": "#A855F7", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": false},
+			"5": {"star": 5, "name_th": "5★ ออร่าจักรพรรดิ", "stat_bonus_pct": 1.3, "color": "#FACC15", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": true},
+		},
+	}
+
+
+func get_star_aura_info(star_level: int) -> Dictionary:
+	var clamped: int = clampi(star_level, 1, 5)
+	var cfg: Dictionary = get_star_merge_config()
+	var auras_var: Variant = cfg.get("auras", {})
+	var key: String = str(clamped)
+	if auras_var is Dictionary and (auras_var as Dictionary).has(key) and (auras_var as Dictionary)[key] is Dictionary:
+		return ((auras_var as Dictionary)[key] as Dictionary).duplicate(true)
+	return {"star": clamped, "name_th": "%d★" % clamped, "stat_bonus_pct": 0.0, "color": "#9CA3AF", "has_aura": false, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false}
+
+
+func get_star_aura_color(star_level: int) -> Color:
+	var info: Dictionary = get_star_aura_info(star_level)
+	return Color(str(info.get("color", "#9CA3AF")))
+
+
+func get_star_stat_bonus_pct(star_level: int) -> float:
+	var info: Dictionary = get_star_aura_info(star_level)
+	return maxf(float(info.get("stat_bonus_pct", 0.0)), 0.0)
+
+
+func get_star_merge_cash_fee(target_star: int, rarity: String = "C") -> int:
+	var cfg: Dictionary = get_star_merge_config()
+	var fees_var: Variant = cfg.get("cash_fee_by_target_star", {})
+	var base_fee: int = 1500
+	if fees_var is Dictionary:
+		base_fee = int((fees_var as Dictionary).get(str(clampi(target_star, 2, 5)), 1500))
+	var enh_cfg: Dictionary = get_enhancement_config()
+	var r_mults: Variant = enh_cfg.get("rarity_cash_mult", {})
+	var r_mult: float = 1.0
+	var r_key: String = rarity.strip_edges().to_upper()
+	if r_mults is Dictionary and (r_mults as Dictionary).has(r_key):
+		r_mult = float((r_mults as Dictionary)[r_key])
+	return maxi(int(round(float(base_fee) * r_mult)), 100)
+
+
+func get_enhancement_config() -> Dictionary:
+	var eq: Dictionary = _config.get("equipment", {})
+	var enh: Variant = eq.get("enhancement", {})
+	if enh is Dictionary and not (enh as Dictionary).is_empty():
+		return (enh as Dictionary).duplicate(true)
+	return {
+		"max_enhance": 10,
+		"stat_bonus_per_level": 0.12,
+		"break_min_target_level": 6,
+		"broadcast_levels": [7, 10],
+		"success_rates": {"1": 1.0, "2": 1.0, "3": 1.0, "4": 0.75, "5": 0.6, "6": 0.45, "7": 0.35, "8": 0.25, "9": 0.15, "10": 0.1},
+		"base_cash_by_target_level": {"1": 300, "2": 600, "3": 1200, "4": 2500, "5": 5000, "6": 10000, "7": 20000, "8": 40000, "9": 80000, "10": 150000},
+		"rarity_cash_mult": {"C": 1.0, "B": 1.5, "A": 2.5, "S": 4.0, "LEGEND": 7.0, "MYTHIC": 12.0},
+		"shards_by_target_level": {"1": 1, "2": 1, "3": 2, "4": 2, "5": 3, "6": 4, "7": 5, "8": 6, "9": 8, "10": 10},
+		"break_by_rarity": {
+			"C": {"duration_sec": 3600, "repair_gems": 10},
+			"B": {"duration_sec": 7200, "repair_gems": 20},
+			"A": {"duration_sec": 14400, "repair_gems": 35},
+			"S": {"duration_sec": 28800, "repair_gems": 60},
+			"LEGEND": {"duration_sec": 57600, "repair_gems": 100},
+			"MYTHIC": {"duration_sec": 86400, "repair_gems": 150},
+		},
+	}
+
+
+func get_enhance_success_rate(target_level: int) -> float:
+	var cfg: Dictionary = get_enhancement_config()
+	var rates_var: Variant = cfg.get("success_rates", {})
+	var key: String = str(clampi(target_level, 1, 10))
+	if rates_var is Dictionary and (rates_var as Dictionary).has(key):
+		return clampf(float((rates_var as Dictionary)[key]), 0.0, 1.0)
+	return 0.1
+
+
+func get_enhance_cost(rarity: String, target_level: int) -> Dictionary:
+	var cfg: Dictionary = get_enhancement_config()
+	var lv: int = clampi(target_level, 1, int(cfg.get("max_enhance", 10)))
+	var r_key: String = rarity.strip_edges().to_upper()
+	if not ALL_SHARD_TIERS.has(r_key):
+		r_key = "C"
+	var cash_map: Variant = cfg.get("base_cash_by_target_level", {})
+	var mult_map: Variant = cfg.get("rarity_cash_mult", {})
+	var shard_map: Variant = cfg.get("shards_by_target_level", {})
+	var base_cash: float = float((cash_map as Dictionary).get(str(lv), 300)) if cash_map is Dictionary else 300.0
+	var r_mult: float = float((mult_map as Dictionary).get(r_key, 1.0)) if mult_map is Dictionary else 1.0
+	var shards_req: int = int((shard_map as Dictionary).get(str(lv), 1)) if shard_map is Dictionary else 1
+	return {
+		"target_level": lv,
+		"cash_cost": maxi(int(round(base_cash * r_mult)), 100),
+		"shard_type": r_key,
+		"shards_cost": maxi(shards_req, 1),
+		"success_rate": get_enhance_success_rate(lv),
+		"can_break": lv >= int(cfg.get("break_min_target_level", 6)),
+	}
+
+
+func get_break_repair_info(rarity: String) -> Dictionary:
+	var cfg: Dictionary = get_enhancement_config()
+	var br_map: Variant = cfg.get("break_by_rarity", {})
+	var r_key: String = rarity.strip_edges().to_upper()
+	if br_map is Dictionary and (br_map as Dictionary).has(r_key) and (br_map as Dictionary)[r_key] is Dictionary:
+		return ((br_map as Dictionary)[r_key] as Dictionary).duplicate(true)
+	return {"duration_sec": 3600, "repair_gems": 10}
+
+
+func compute_equipment_stat_multiplier(star_level: int, enhance_level: int) -> float:
+	var star_bonus: float = get_star_stat_bonus_pct(star_level)
+	var enh_cfg: Dictionary = get_enhancement_config()
+	var enh_per: float = float(enh_cfg.get("stat_bonus_per_level", 0.12))
+	var enh_bonus: float = float(clampi(enhance_level, 0, int(enh_cfg.get("max_enhance", 10)))) * enh_per
+	return (1.0 + star_bonus) * (1.0 + enh_bonus)
+
+
+func compute_equipment_effective_stats(item_dict: Dictionary) -> Dictionary:
+	var base_mods: Variant = item_dict.get("stats", item_dict.get("mod", {}))
+	if not (base_mods is Dictionary):
+		return {}
+	var star_lv: int = clampi(int(item_dict.get("star", 1)), 1, 5)
+	var enh_lv: int = clampi(int(item_dict.get("enhance", 0)), 0, 10)
+	var mult: float = compute_equipment_stat_multiplier(star_lv, enh_lv)
+	var out: Dictionary = {}
+	for k in (base_mods as Dictionary).keys():
+		var ks: String = str(k)
+		var base_val: float = float((base_mods as Dictionary)[k])
+		if ks.ends_with("_pct"):
+			out[ks] = base_val * mult
+		else:
+			out[ks] = maxi(int(round(base_val * mult)), 1) if base_val > 0.0 else 0
+	return out
+
+
+func get_steal_stage_brackets() -> Array[Dictionary]:
+	var raw: Variant = get_constant("steal_stage_brackets", [])
+	var result: Array[Dictionary] = []
+	if raw is Array:
+		for entry in (raw as Array):
+			if entry is Dictionary:
+				result.append((entry as Dictionary).duplicate(true))
+	if result.is_empty():
+		return [
+			{"min_stage": 1, "max_stage": 10, "label": "Stage 1-10", "primary_shard": "C", "shard_weights": {"C": 1.0}, "full_item_rate": 0.025, "full_item_weights": {"C": 0.7, "B": 0.3}},
+			{"min_stage": 11, "max_stage": 20, "label": "Stage 11-20", "primary_shard": "B", "shard_weights": {"C": 0.45, "B": 0.55}, "full_item_rate": 0.03, "full_item_weights": {"B": 0.7, "A": 0.3}},
+			{"min_stage": 21, "max_stage": 30, "label": "Stage 21-30", "primary_shard": "A", "shard_weights": {"B": 0.45, "A": 0.55}, "full_item_rate": 0.035, "full_item_weights": {"A": 0.72, "S": 0.28}},
+			{"min_stage": 31, "max_stage": 45, "label": "Stage 31-45", "primary_shard": "S", "shard_weights": {"A": 0.45, "S": 0.55}, "full_item_rate": 0.04, "full_item_weights": {"S": 0.78, "LEGEND": 0.22}},
+			{"min_stage": 46, "max_stage": 9999, "label": "Stage 46+", "primary_shard": "LEGEND", "shard_weights": {"S": 0.52, "LEGEND": 0.42, "MYTHIC": 0.06}, "full_item_rate": 0.05, "full_item_weights": {"S": 0.55, "LEGEND": 0.35, "MYTHIC": 0.10}},
+		]
+	return result
+
+
+func get_steal_stage_bracket(stage_num: int) -> Dictionary:
+	var st: int = maxi(stage_num, 1)
+	var brackets: Array[Dictionary] = get_steal_stage_brackets()
+	for br in brackets:
+		var min_s: int = int(br.get("min_stage", 1))
+		var max_s: int = int(br.get("max_stage", 9999))
+		if st >= min_s and st <= max_s:
+			return br
+	return brackets[brackets.size() - 1]
+
+
+func get_single_part_reroll_config() -> Dictionary:
+	var bp: Dictionary = _config.get("body_parts", {})
+	var sp: Variant = bp.get("single_part_reroll", {})
+	if sp is Dictionary and not (sp as Dictionary).is_empty():
+		return (sp as Dictionary).duplicate(true)
+	return {
+		"cash_base_cost": 1000,
+		"cash_cost_mult": 1.6,
+		"cash_rarity_weights": {"C": 0.5, "B": 0.32, "A": 0.165, "S": 0.015},
+		"gem_cost": 15,
+		"gem_rarity_weights": {"C": 0.25, "B": 0.3, "A": 0.27, "S": 0.14, "LEGEND": 0.04},
+	}
+
+
+func get_black_market_config() -> Dictionary:
+	var bm: Variant = _config.get("black_market", {})
+	if bm is Dictionary and not (bm as Dictionary).is_empty():
+		return (bm as Dictionary).duplicate(true)
+	return {
+		"title_th": "ตลาดมืด 2499",
+		"currency": "gems",
+		"closed_loop": true,
+		"allow_real_money_cashout": false,
+		"unlock_tier": 2,
+		"unlock_level": 10,
+		"tax_pct": 0.1,
+		"price_bands_by_rarity": {
+			"C": {"min_gems": 10, "max_gems": 50},
+			"B": {"min_gems": 25, "max_gems": 150},
+			"A": {"min_gems": 60, "max_gems": 400},
+			"S": {"min_gems": 150, "max_gems": 1200},
+			"LEGEND": {"min_gems": 400, "max_gems": 3500},
+			"MYTHIC": {"min_gems": 1000, "max_gems": 10000},
+		},
+		"mock_listings": [],
+	}
+
+
+func get_black_market_price_band(rarity: String) -> Dictionary:
+	var bm: Dictionary = get_black_market_config()
+	var bands_var: Variant = bm.get("price_bands_by_rarity", {})
+	var r_key: String = rarity.strip_edges().to_upper()
+	if bands_var is Dictionary and (bands_var as Dictionary).has(r_key) and (bands_var as Dictionary)[r_key] is Dictionary:
+		return ((bands_var as Dictionary)[r_key] as Dictionary).duplicate(true)
+	return {"min_gems": 10, "max_gems": 50}
+

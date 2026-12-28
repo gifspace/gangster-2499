@@ -19,6 +19,7 @@ const CHARACTER_CREATOR_SCENE: PackedScene = preload("res://scenes/onboarding/ch
 const SHOP_MODAL_SCENE: PackedScene = preload("res://scenes/main/shop_modal.tscn")
 const WELCOME_BACK_MODAL_SCENE: PackedScene = preload("res://scenes/main/welcome_back_modal.tscn")
 const AMULET_INSPECT_MODAL_SCENE: PackedScene = preload("res://scenes/avatar/amulet_inspect_modal.tscn")
+const BLACK_MARKET_PANEL_SCENE: PackedScene = preload("res://scenes/market/black_market_panel.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "soi_patrol", "label": "ซอย", "subtitle": "Async Soi Patrol (Day 3)"},
@@ -56,6 +57,7 @@ var _active_tab_id: String = "avatar"
 var _active_sub_scene: Node = null
 var _onboarding_overlay: Control = null
 var _shop_modal: Control = null
+var _black_market_panel: Control = null
 var _welcome_back_modal: Control = null
 var _amulet_inspect_modal: Control = null
 var _nav_buttons: Dictionary = {}
@@ -264,6 +266,7 @@ func _connect_signals() -> void:
 	EventBus.bidding_requested.connect(_on_bidding_requested)
 	EventBus.open_tab_requested.connect(_select_tab)
 	EventBus.open_shop_requested.connect(_on_open_shop_requested)
+	EventBus.open_black_market_requested.connect(open_black_market_panel)
 	EventBus.amulet_obtained_rare.connect(open_amulet_inspect_modal)
 
 
@@ -700,6 +703,25 @@ func open_shop_modal() -> Control:
 
 func get_shop_modal() -> Control:
 	return _shop_modal
+
+
+func open_black_market_panel() -> Control:
+	if _black_market_panel != null and is_instance_valid(_black_market_panel):
+		_black_market_panel.visible = true
+		move_child(_black_market_panel, get_child_count() - 1)
+		if _black_market_panel.has_method("open_panel"):
+			_black_market_panel.call("open_panel")
+		return _black_market_panel
+	var panel: Control = BLACK_MARKET_PANEL_SCENE.instantiate() as Control
+	add_child(panel)
+	_black_market_panel = panel
+	if panel.has_method("open_panel"):
+		panel.call("open_panel")
+	return panel
+
+
+func get_black_market_panel() -> Control:
+	return _black_market_panel
 
 
 func open_welcome_back_modal(summary: Dictionary = {}) -> Control:

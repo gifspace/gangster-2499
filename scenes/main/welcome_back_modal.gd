@@ -104,14 +104,12 @@ func refresh_from_summary(summary: Dictionary) -> void:
 
 	var items_var: Variant = _summary.get("items", [])
 	var items_arr: Array = items_var as Array if items_var is Array else []
-	items_header_label.text = "ไอเทมที่ได้ตอนหลับ (%d / %d ชิ้น):"% [
-		items_arr.size(),
-		int(_summary.get("max_items_per_claim", 3)),
-	]
+	items_header_label.text = "ระบบ Idle ออฟไลน์ (Cash & EXP เท่านั้น):"
 
 	if items_arr.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "• รอบนี้ยังไม่มีไอเทมดรอปตอนหลับ"
+		empty_lbl.text = "• ออฟไลน์เก็บ Cash & EXP เท่านั้น (เศษ Shard และอุปกรณ์ดรอปจากการกดล้วงกระเป๋าด้วยมือในซอย!)"
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		items_list_box.add_child(empty_lbl)

@@ -54,12 +54,14 @@ func refresh() -> void:
 	for chest_var in st.get("chests", []):
 		var chest: Dictionary = chest_var
 		var req_pts: int = int(chest.get("points", 0))
+		var reward_txt: String = str(chest.get("reward", ""))
 		var claimed: bool = bool(chest.get("claimed", false))
 		var unlocked: bool = bool(chest.get("unlocked", false))
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 42)
-		btn.text = "%d แต้ม\n%s"% [req_pts, "รับแล้ว"if claimed else ("กดเปิด!"if unlocked else "ล็อก")]
+		btn.custom_minimum_size = Vector2(0, 56)
+		btn.add_theme_font_size_override("font_size", 11)
+		btn.text = "%d แต้ม (%s)\n%s"% [req_pts, "รับแล้ว" if claimed else ("เปิด!" if unlocked else "ล็อก"), reward_txt]
 		btn.disabled = (not unlocked) or claimed
 		_style_btn(btn, COLOR_GOLD if (unlocked and not claimed) else COLOR_MUTED, COLOR_CRIMSON)
 		btn.pressed.connect(_on_claim_chest_pressed.bind(req_pts))
@@ -110,9 +112,19 @@ func refresh() -> void:
 
 
 func _on_claim_chest_pressed(req_pts: int) -> void:
-	var res: Dictionary = SaveManager.claim_daily_quest_chest(req_pts)
+	var res: Dictionary = NetworkService.claim_daily_quest_chest(req_pts)
 	if bool(res.get("ok", false)):
-		feedback_label.text = "เปิดหีบ %d แต้มสำเร็จ! (%s)" % [req_pts, str(res.get("rewards", {}))]
+		var rw: Dictionary = res.get("rewards", {}) as Dictionary
+		var parts: PackedStringArray = PackedStringArray()
+		if int(rw.get("gems", 0)) > 0:
+			parts.append("+%d Gems" % int(rw["gems"]))
+		if int(rw.get("cash", 0)) > 0:
+			parts.append("+%d Cash" % int(rw["cash"]))
+		if int(rw.get("shards", 0)) > 0:
+			parts.append("+%d %s Shards" % [int(rw["shards"]), str(rw.get("shard_type", "C"))])
+		if int(rw.get("oliang_energy", 0)) > 0:
+			parts.append("+%d โอเลี้ยงชูกำลัง" % int(rw["oliang_energy"]))
+		feedback_label.text = "เปิดหีบ %d แต้มสำเร็จ! (%s)" % [req_pts, ", ".join(parts)]
 	else:
 		feedback_label.text = "เปิดหีบไม่สำเร็จ (%s)" % str(res.get("reason", ""))
 	refresh()

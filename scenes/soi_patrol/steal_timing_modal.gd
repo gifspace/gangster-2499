@@ -187,7 +187,7 @@ func _finish_with_zone(zone: String) -> void:
 	var am: Node = get_node_or_null("/root/AudioManager")
 	match zone:
 		"gold":
-			result_label.text = "จังหวะทอง! ล้วงสำเร็จ + โบนัสดรอปแรร์ x1.5!"
+			result_label.text = "จังหวะทอง! ล้วงสำเร็จ + Shards x2 & บูสต์ดรอปไอเทม!"
 			result_label.add_theme_color_override("font_color", COLOR_GOLD)
 			if am != null and am.has_method("play_sfx"):
 				am.call("play_sfx", "gacha_ssr")

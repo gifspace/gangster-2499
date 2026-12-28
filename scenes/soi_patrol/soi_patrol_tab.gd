@@ -909,8 +909,12 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 		if _current_passerby_avatar != null and _current_passerby_avatar.has_method("play_shock"):
 			_current_passerby_avatar.call("play_shock")
 		var cash_gained: int = int(res.get("cash_gained", 0))
-		var gold_tag: String = " [ทอง x1.5!]" if zone == "gold" else ""
-		_spawn_floating_text("ล้วงสำเร็จ! +%d Cash%s" % [cash_gained, gold_tag], Vector2(150.0, 118.0), COLOR_GOLD_BRIGHT if zone == "gold" else COLOR_OK, 15 if zone == "gold" else 13)
+		var sh_info: Dictionary = res.get("shards_gained", {}) as Dictionary
+		var sh_amt: int = int(sh_info.get("amount", 0))
+		var sh_type: String = str(sh_info.get("type", "C"))
+		var sh_tag: String = (" + %d %s Shard" % [sh_amt, sh_type]) if sh_amt > 0 else ""
+		var gold_tag: String = " [ทอง x2!]" if zone == "gold" else ""
+		_spawn_floating_text("ล้วงสำเร็จ! +%d Cash%s%s" % [cash_gained, sh_tag, gold_tag], Vector2(130.0, 118.0), COLOR_GOLD_BRIGHT if zone == "gold" else COLOR_OK, 15 if zone == "gold" else 13)
 		if vfx != null and vfx.has_method("spawn_hud_magnet_orbs"):
 			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 230.0), true, 4 if zone == "gold" else 2)
 

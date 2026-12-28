@@ -354,3 +354,309 @@ func open_reveal_cutscene(payload: Dictionary) -> Dictionary:
 
 func is_reveal_open() -> bool:
 	return _reveal_modal != null and is_instance_valid(_reveal_modal) and _reveal_modal.visible
+
+
+# --- 5. Patch G: Star Merge Cutscene & 1.2s Enhance Hammer-Spark Animation ---
+
+var _merge_cutscene_count: int = 0
+var _enhance_anim_count: int = 0
+
+
+func get_merge_cutscene_count() -> int:
+	return _merge_cutscene_count
+
+
+func get_enhance_anim_count() -> int:
+	return _enhance_anim_count
+
+
+func _load_vfx_item_texture(item_data: Dictionary) -> Texture2D:
+	var p: String = str(item_data.get("icon_path", "")).strip_edges()
+	if not p.is_empty() and ResourceLoader.exists(p):
+		return load(p) as Texture2D
+	return null
+
+
+func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) -> Dictionary:
+	_merge_cutscene_count += 1
+	_vfx_spawn_count += 1
+	if _hud_vfx_root == null:
+		return {"ok": false, "reason": "no_vfx_root"}
+
+	var cfg: Node = get_node_or_null("/root/ConfigManager")
+	var aura_col: Color = Color("#FACC15")
+	var aura_name: String = "%d★" % new_star
+	var bonus_pct: int = 0
+	if cfg != null and cfg.has_method("get_star_aura_info"):
+		var ainfo: Dictionary = cfg.call("get_star_aura_info", new_star) as Dictionary
+		aura_col = Color(str(ainfo.get("color", "#FACC15")))
+		aura_name = str(ainfo.get("name_th", aura_name))
+		bonus_pct = int(round(float(ainfo.get("stat_bonus_pct", 0.0)) * 100.0))
+
+	var overlay := ColorRect.new()
+	overlay.name = "StarMergeCutsceneOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.05, 0.03, 0.04, 0.82)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hud_vfx_root.add_child(overlay)
+
+	var tex: Texture2D = _load_vfx_item_texture(item_data)
+	var item_name: String = str(item_data.get("name_th", item_data.get("name", "ไอเทม")))
+
+	# Two icons slamming together from left and right
+	var left_icon := _make_cutscene_icon_box(tex, "%d★" % old_star, Color("#9ca3af"))
+	left_icon.position = Vector2(70.0, 390.0)
+	overlay.add_child(left_icon)
+
+	var right_icon := _make_cutscene_icon_box(tex, "%d★" % old_star, Color("#9ca3af"))
+	right_icon.position = Vector2(374.0, 390.0)
+	overlay.add_child(right_icon)
+
+	var result_card := PanelContainer.new()
+	result_card.visible = false
+	result_card.position = Vector2(70.0, 310.0)
+	result_card.custom_minimum_size = Vector2(400.0, 260.0)
+	var r_style := StyleBoxFlat.new()
+	r_style.bg_color = Color("#1e1b2e") if new_star >= 4 else Color("#faf6ef")
+	r_style.border_color = aura_col
+	r_style.set_corner_radius_all(14)
+	r_style.set_border_width_all(4)
+	result_card.add_theme_stylebox_override("panel", r_style)
+	overlay.add_child(result_card)
+
+	var rm := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		rm.add_theme_constant_override(side, 14)
+	result_card.add_child(rm)
+
+	var rvb := VBoxContainer.new()
+	rvb.alignment = BoxContainer.ALIGNMENT_CENTER
+	rvb.add_theme_constant_override("separation", 6)
+	rm.add_child(rvb)
+
+	var star_lbl := Label.new()
+	star_lbl.text = "%s (%d★ → %d★)" % [aura_name, old_star, new_star]
+	star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	star_lbl.add_theme_font_size_override("font_size", 20)
+	star_lbl.add_theme_color_override("font_color", aura_col)
+	rvb.add_child(star_lbl)
+
+	if tex != null:
+		var r_icon := TextureRect.new()
+		r_icon.texture = tex
+		r_icon.custom_minimum_size = Vector2(88, 88)
+		r_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		r_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		r_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		rvb.add_child(r_icon)
+
+	var name_lbl := Label.new()
+	name_lbl.text = "%s (+%d%% Stat Aura)" % [item_name, bonus_pct]
+	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_color_override("font_color", Color("#faf6ef") if new_star >= 4 else Color("#1f2937"))
+	rvb.add_child(name_lbl)
+
+	var btn_ok := Button.new()
+	btn_ok.text = "สุดจัด! รับเข้าคลัง"
+	btn_ok.custom_minimum_size = Vector2(180, 38)
+	btn_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var btn_style := StyleBoxFlat.new()
+	btn_style.bg_color = Color("#8b1e24")
+	btn_style.border_color = aura_col
+	btn_style.set_corner_radius_all(8)
+	btn_style.set_border_width_all(2)
+	btn_ok.add_theme_stylebox_override("normal", btn_style)
+	btn_ok.add_theme_color_override("font_color", Color("#faf6ef"))
+	btn_ok.pressed.connect(func() -> void:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+	)
+	rvb.add_child(btn_ok)
+
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "gacha_tick")
+
+	if DisplayServer.get_name() == "headless":
+		overlay.queue_free()
+		return {"ok": true, "new_star": new_star, "aura_color": aura_col.to_html()}
+
+	var tw: Tween = overlay.create_tween()
+	tw.tween_property(left_icon, "position:x", 222.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(right_icon, "position:x", 222.0, 0.34).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(overlay):
+			return
+		left_icon.visible = false
+		right_icon.visible = false
+		play_screen_flash(aura_col, 0.85, 0.40)
+		var burst := CPUParticles2D.new()
+		burst.position = Vector2(270.0, 440.0)
+		burst.emitting = true
+		burst.one_shot = true
+		burst.amount = 42 if new_star >= 5 else 28
+		burst.lifetime = 0.85
+		burst.explosiveness = 0.92
+		burst.spread = 180.0
+		burst.gravity = Vector2(0, 140)
+		burst.initial_velocity_min = 90.0
+		burst.initial_velocity_max = 260.0
+		burst.scale_amount_min = 3.0
+		burst.scale_amount_max = 7.0
+		burst.color = aura_col
+		overlay.add_child(burst)
+		result_card.visible = true
+		result_card.scale = Vector2(0.55, 0.55)
+		result_card.pivot_offset = Vector2(200.0, 130.0)
+		var pop_tw: Tween = result_card.create_tween()
+		pop_tw.tween_property(result_card, "scale", Vector2(1.08, 1.08), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		pop_tw.tween_property(result_card, "scale", Vector2.ONE, 0.12)
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "gacha_ssr")
+	)
+	return {"ok": true, "new_star": new_star, "aura_color": aura_col.to_html()}
+
+
+func _make_cutscene_icon_box(tex: Texture2D, badge_txt: String, border_col: Color) -> PanelContainer:
+	var box := PanelContainer.new()
+	box.custom_minimum_size = Vector2(96, 96)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#faf6ef")
+	st.border_color = border_col
+	st.set_corner_radius_all(12)
+	st.set_border_width_all(3)
+	box.add_theme_stylebox_override("panel", st)
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_child(vb)
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(64, 64)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		vb.add_child(tr)
+	var lbl := Label.new()
+	lbl.text = badge_txt
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 13)
+	lbl.add_theme_color_override("font_color", Color("#8b1e24"))
+	vb.add_child(lbl)
+	return box
+
+
+func play_enhance_animation(item_data: Dictionary, enhance_result: Dictionary) -> Dictionary:
+	_enhance_anim_count += 1
+	_vfx_spawn_count += 1
+	if _hud_vfx_root == null:
+		return {"ok": false, "reason": "no_vfx_root"}
+
+	var succeeded: bool = bool(enhance_result.get("success", false))
+	var broke: bool = bool(enhance_result.get("broke", false))
+	var new_enh: int = int(enhance_result.get("new_enhance", int(item_data.get("enhance", 0))))
+	var item_name: String = str(item_data.get("name_th", item_data.get("name", "ไอเทม")))
+
+	if DisplayServer.get_name() == "headless":
+		return {"ok": true, "duration_sec": 1.2, "success": succeeded, "broke": broke}
+
+	var overlay := ColorRect.new()
+	overlay.name = "EnhanceHammerOverlay"
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.06, 0.04, 0.03, 0.72)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hud_vfx_root.add_child(overlay)
+
+	var card := PanelContainer.new()
+	card.position = Vector2(95.0, 350.0)
+	card.custom_minimum_size = Vector2(350.0, 210.0)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#1f2937")
+	st.border_color = Color("#f59e0b")
+	st.set_corner_radius_all(14)
+	st.set_border_width_all(3)
+	card.add_theme_stylebox_override("panel", st)
+	overlay.add_child(card)
+
+	var vb := VBoxContainer.new()
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb.add_theme_constant_override("separation", 8)
+	card.add_child(vb)
+
+	var hammer_lbl := Label.new()
+	hammer_lbl.text = "[ตีเหล็ก 2499!]"
+	hammer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hammer_lbl.add_theme_font_size_override("font_size", 24)
+	hammer_lbl.add_theme_color_override("font_color", Color("#fde047"))
+	hammer_lbl.pivot_offset = Vector2(150.0, 18.0)
+	vb.add_child(hammer_lbl)
+
+	var sub_lbl := Label.new()
+	sub_lbl.text = "กำลังตีบวก %s..." % item_name
+	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_lbl.add_theme_font_size_override("font_size", 14)
+	sub_lbl.add_theme_color_override("font_color", Color("#faf6ef"))
+	vb.add_child(sub_lbl)
+
+	var sparks := CPUParticles2D.new()
+	sparks.position = Vector2(270.0, 440.0)
+	sparks.emitting = false
+	sparks.one_shot = true
+	sparks.amount = 24
+	sparks.lifetime = 0.45
+	sparks.explosiveness = 0.9
+	sparks.spread = 180.0
+	sparks.gravity = Vector2(0, 220)
+	sparks.initial_velocity_min = 70.0
+	sparks.initial_velocity_max = 190.0
+	sparks.scale_amount_min = 2.5
+	sparks.scale_amount_max = 5.5
+	sparks.color = Color("#fde047")
+	overlay.add_child(sparks)
+
+	var am: Node = get_node_or_null("/root/AudioManager")
+	var tw: Tween = overlay.create_tween()
+	# 1.2s total hammer-spark animation: 2 strikes (0.0-0.65s) + climax reveal (0.65-1.2s)
+	tw.tween_property(hammer_lbl, "rotation_degrees", -28.0, 0.14)
+	tw.tween_property(hammer_lbl, "rotation_degrees", 14.0, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(sparks):
+			sparks.restart()
+			sparks.emitting = true
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "punch")
+	)
+	tw.tween_property(hammer_lbl, "rotation_degrees", -30.0, 0.16)
+	tw.tween_property(hammer_lbl, "rotation_degrees", 16.0, 0.12).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func() -> void:
+		if not is_instance_valid(overlay):
+			return
+		var res_col: Color = Color("#22C55E") if succeeded else (Color("#ef4444") if broke else Color("#f59e0b"))
+		sparks.color = res_col
+		sparks.restart()
+		sparks.emitting = true
+		play_screen_flash(res_col, 0.55 if succeeded else 0.45, 0.30)
+		hammer_lbl.rotation_degrees = 0.0
+		if succeeded:
+			hammer_lbl.text = "ตีบวกติด! +%d" % new_enh
+			sub_lbl.text = "%s แกร่งขึ้น +%d%%!" % [item_name, new_enh * 12]
+		elif broke:
+			hammer_lbl.text = "แตกร้าวชั่วคราว!"
+			sub_lbl.text = "%s คงระดับ +%d (ไม่หาย!) ซ่อมด่วนได้ด้วย Gems" % [item_name, new_enh]
+		else:
+			hammer_lbl.text = "พลาดแต่ปลอดภัย!"
+			sub_lbl.text = "%s คงระดับ +%d ไม่ชำรุด" % [item_name, new_enh]
+		hammer_lbl.add_theme_color_override("font_color", res_col)
+		if am != null and am.has_method("play_sfx"):
+			am.call("play_sfx", "gacha_ssr" if succeeded else "punch")
+	)
+	tw.tween_interval(0.66)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+	)
+	return {"ok": true, "duration_sec": 1.2, "success": succeeded, "broke": broke}
+

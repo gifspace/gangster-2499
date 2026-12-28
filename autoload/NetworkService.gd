@@ -474,6 +474,89 @@ func claim_daily_share_reward(callback: Callable = Callable()) -> Dictionary:
 	return pending
 
 
+# --- Patch G: Deep Item Economy (Star Merge, Enhance, Repair, Single-Part Reroll, Quests, Black Market) ---
+
+
+func merge_equipment_stars(uid_a: String, uid_b: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.merge_equipment_stars(uid_a, uid_b)
+		_finish("equipment/star_merge", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "uid_a": uid_a, "uid_b": uid_b}
+	_finish("equipment/star_merge", false, pending, callback)
+	return pending
+
+
+func enhance_equipment(item_uid: String, callback: Callable = Callable(), override_roll: float = -1.0) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.enhance_equipment(item_uid, override_roll)
+		_finish("equipment/enhance", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_uid": item_uid}
+	_finish("equipment/enhance", false, pending, callback)
+	return pending
+
+
+func repair_equipment(item_uid: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.repair_equipment_with_gems(item_uid)
+		_finish("equipment/repair", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_uid": item_uid}
+	_finish("equipment/repair", false, pending, callback)
+	return pending
+
+
+func reroll_single_body_part(slot_id: String, currency: String = "cash", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.reroll_single_body_part(slot_id, currency)
+		_finish("avatar/single_part_reroll", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "slot_id": slot_id, "currency": currency}
+	_finish("avatar/single_part_reroll", false, pending, callback)
+	return pending
+
+
+func claim_daily_quest_chest(chest_points: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_daily_quest_chest(chest_points)
+		_finish("quests/claim_chest", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "chest_points": chest_points}
+	_finish("quests/claim_chest", false, pending, callback)
+	return pending
+
+
+func market_list(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.get_black_market_listings_payload()
+		_finish("market/list", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("market/list", false, pending, callback)
+	return pending
+
+
+func market_buy(listing_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.buy_black_market_listing(listing_id)
+		_finish("market/buy", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "listing_id": listing_id}
+	_finish("market/buy", false, pending, callback)
+	return pending
+
+
+func market_sell(item_uid: String, price_gems: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.sell_item_on_black_market(item_uid, price_gems)
+		_finish("market/sell", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_uid": item_uid, "price_gems": price_gems}
+	_finish("market/sell", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

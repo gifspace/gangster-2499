@@ -110,6 +110,19 @@ func _rebuild_catalog() -> void:
 		child.queue_free()
 	_megaphone_input = null
 
+	# 0. Patch G: Closed-Loop Black Market Entry (unlocks Tier 2 / Lv.10)
+	var bm_unlocked: bool = SaveManager.is_black_market_unlocked()
+	var btn_bm := Button.new()
+	btn_bm.custom_minimum_size = Vector2(0, 44)
+	btn_bm.add_theme_font_size_override("font_size", 14)
+	btn_bm.text = "เข้าสู่ ตลาดมืด 2499 (ซื้อขายด้วย Gems • ภาษี 10%)" if bm_unlocked else "ตลาดมืด 2499 (ปลดล็อกที่ Tier 2 หรือ Lv.10)"
+	_style_button(btn_bm, Color("#581c87") if bm_unlocked else Color("#4b5563"), Color("#FACC15"), COLOR_CREAM)
+	btn_bm.pressed.connect(func() -> void:
+		visible = false
+		EventBus.open_black_market_requested.emit()
+	)
+	items_vbox.add_child(btn_bm)
+
 	# 1. VIP Real-Money Cards (Tier 4 Boss Card + Custom Face Card)
 	_add_section_header("บัตรพิเศษเจ้าพ่อ (เงินจริง / Telegram Stars & PromptPay)")
 	for item in ConfigManager.get_shop_real_money_items():

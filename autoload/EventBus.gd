@@ -119,6 +119,16 @@ signal wanted_bounty_claimed(bounty: Dictionary)
 signal passing_cart_claimed(reward: Dictionary)
 @warning_ignore("unused_signal")
 signal perfect_counter_triggered(dmg: float, target_name: String)
+@warning_ignore("unused_signal")
+signal item_star_merged(item_data: Dictionary, new_star: int)
+@warning_ignore("unused_signal")
+signal item_enhanced(item_data: Dictionary, result: Dictionary)
+@warning_ignore("unused_signal")
+signal item_repaired(item_data: Dictionary)
+@warning_ignore("unused_signal")
+signal black_market_updated()
+@warning_ignore("unused_signal")
+signal open_black_market_requested()
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

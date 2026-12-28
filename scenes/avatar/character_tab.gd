@@ -91,18 +91,64 @@ var _swap_picker_overlay: ColorRect = null
 var _swap_picker_title: Label = null
 var _swap_picker_buttons_box: VBoxContainer = null
 var _pending_swap_item_uid: String = ""
+var _broken_timer_entries: Array[Dictionary] = []
+var _broken_timer_accum: float = 0.0
+var _single_reroll_overlay: ColorRect = null
+var _single_reroll_title: Label = null
+var _single_reroll_info: Label = null
+var _single_reroll_btn_cash: Button = null
+var _single_reroll_btn_gems: Button = null
+var _single_reroll_feedback: Label = null
+var _single_reroll_slot_id: String = ""
+var _btn_forge_c: Button = null
+var _btn_forge_b: Button = null
+var _btn_forge_a: Button = null
 
 
 func _ready() -> void:
 	_apply_theme()
 	_setup_forge_slot_options()
+	_setup_patch_g_shard_tier_buttons()
 	_build_stat_grid()
 	_connect_signals()
 	_setup_patch_f_gang_crew_drawer()
 	_setup_patch_b_cash_sinks_and_codex()
 	_setup_swap_picker_modal()
+	_setup_single_part_reroll_modal()
 	_setup_help_buttons()
 	refresh_all()
+
+
+func _process(delta: float) -> void:
+	if _broken_timer_entries.is_empty():
+		return
+	_broken_timer_accum += delta
+	if _broken_timer_accum < 1.0:
+		return
+	_broken_timer_accum = 0.0
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var any_expired: bool = false
+	for entry in _broken_timer_entries:
+		var lbl: Label = entry.get("label", null) as Label
+		var until_ts: int = int(entry.get("until_ts", 0))
+		if lbl == null or not is_instance_valid(lbl):
+			continue
+		var rem: int = maxi(until_ts - now_ts, 0)
+		if rem <= 0:
+			any_expired = true
+			lbl.text = "[ซ่อมเสร็จแล้ว!]"
+		else:
+			lbl.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem)
+	if any_expired:
+		_refresh_equipment_and_inventory()
+
+
+func _format_duration_hms(sec: int) -> String:
+	var s: int = maxi(sec, 0)
+	var h: int = int(floor(float(s) / 3600.0))
+	var m: int = int(floor(float(s % 3600) / 60.0))
+	var r: int = s % 60
+	return "%02d:%02d:%02d" % [h, m, r]
 
 
 func _setup_help_buttons() -> void:
@@ -120,19 +166,29 @@ func _setup_help_buttons() -> void:
 			btn_s.pressed.connect(func() -> void: info_script.call("show_topic", self, "stats"))
 			hdr.add_child(btn_s)
 
-	# [?] Help button for อุปกรณ์ / หิ้งพระ
+	# [?] Help button + Black Market quick entry for อุปกรณ์ / หิ้งพระ
 	if equip_title_label != null and equip_title_label.get_parent() != null:
 		var ep: Node = equip_title_label.get_parent()
 		if ep.get_node_or_null("EquipHeaderRow") == null:
 			var idx: int = equip_title_label.get_index()
 			var row := HBoxContainer.new()
 			row.name = "EquipHeaderRow"
-			row.add_theme_constant_override("separation", 8)
+			row.add_theme_constant_override("separation", 6)
 			ep.add_child(row)
 			ep.move_child(row, idx)
 			ep.remove_child(equip_title_label)
 			equip_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(equip_title_label)
+
+			var btn_bm := Button.new()
+			btn_bm.name = "BtnOpenBlackMarket"
+			btn_bm.text = "ตลาดมืด"
+			btn_bm.custom_minimum_size = Vector2(78, 36)
+			btn_bm.add_theme_font_size_override("font_size", 12)
+			_style_button(btn_bm, Color("#581c87"), Color("#FACC15"), COLOR_CREAM)
+			btn_bm.pressed.connect(func() -> void: EventBus.open_black_market_requested.emit())
+			row.add_child(btn_bm)
+
 			var btn_e := Button.new()
 			btn_e.name = "BtnHelpEquip"
 			btn_e.text = "?"
@@ -154,6 +210,49 @@ func _setup_forge_slot_options() -> void:
 		forge_slot_option.set_item_metadata(i, cid)
 	if forge_slot_option.item_count > 0:
 		forge_slot_option.select(0)
+	if forge_slot_label != null:
+		forge_slot_label.text = "เลือกหมวดหลอม (4 หมวด):"
+
+
+func _setup_patch_g_shard_tier_buttons() -> void:
+	if btn_forge_s == null or btn_forge_s.get_parent() == null:
+		return
+	var forge_row: Node = btn_forge_s.get_parent()
+	var shards_vbox: Node = forge_row.get_parent()
+	if shards_vbox == null or shards_vbox.get_node_or_null("ForgeButtonsLowRow") != null:
+		return
+	var low_row := HBoxContainer.new()
+	low_row.name = "ForgeButtonsLowRow"
+	low_row.add_theme_constant_override("separation", 6)
+	shards_vbox.add_child(low_row)
+	shards_vbox.move_child(low_row, forge_row.get_index())
+
+	_btn_forge_c = Button.new()
+	_btn_forge_c.name = "BtnForgeC"
+	_btn_forge_c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_forge_c.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_c.add_theme_font_size_override("font_size", 12)
+	_style_button(_btn_forge_c, Color("#4b5563"), COLOR_GOLD, COLOR_CREAM)
+	_btn_forge_c.pressed.connect(_on_forge_shard_pressed.bind("C"))
+	low_row.add_child(_btn_forge_c)
+
+	_btn_forge_b = Button.new()
+	_btn_forge_b.name = "BtnForgeB"
+	_btn_forge_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_forge_b.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_b.add_theme_font_size_override("font_size", 12)
+	_style_button(_btn_forge_b, Color("#15803d"), COLOR_GOLD, COLOR_CREAM)
+	_btn_forge_b.pressed.connect(_on_forge_shard_pressed.bind("B"))
+	low_row.add_child(_btn_forge_b)
+
+	_btn_forge_a = Button.new()
+	_btn_forge_a.name = "BtnForgeA"
+	_btn_forge_a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_forge_a.custom_minimum_size = Vector2(0, 42)
+	_btn_forge_a.add_theme_font_size_override("font_size", 12)
+	_style_button(_btn_forge_a, Color("#1d4ed8"), COLOR_GOLD, COLOR_CREAM)
+	_btn_forge_a.pressed.connect(_on_forge_shard_pressed.bind("A"))
+	low_row.add_child(_btn_forge_a)
 
 
 func _apply_theme() -> void:
@@ -396,12 +495,12 @@ func _refresh_avatar_and_stats() -> void:
 				bar.max_value = float(sreq)
 				bar.value = clampf(float(sexp), 0.0, float(sreq))
 
-	var drop_pct: float = float(stats.get("item_drop_rate", 0.01)) * 100.0
-	var min_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01)) * 100.0
-	var max_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.10)) * 100.0
+	var drop_pct: float = float(stats.get("item_drop_rate", 0.025)) * 100.0
+	var min_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.025)) * 100.0
+	var max_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.05)) * 100.0
 	var steal_cd: float = float(stats.get("steal_cooldown_sec", float(tier_data.get("steal_cooldown_sec", 60.0))))
 	var max_hp_val: int = SaveManager.get_player_max_hp()
-	derived_stats_label.text = "HP สูงสุด: %d  |  ดรอปไอเทม: %.2f%% (%.0f%%–%.0f%%)  |  CD ล้วง: %.1f วิ" % [
+	derived_stats_label.text = "HP สูงสุด: %d  |  ดรอปไอเทมเต็ม: %.1f%% (%.1f%%–%.1f%%)  |  CD ล้วง: %.1f วิ" % [
 		max_hp_val,
 		drop_pct,
 		min_pct,
@@ -539,11 +638,20 @@ func _refresh_inspection_roll() -> void:
 			info_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		hbox.add_child(info_lbl)
 
+		if is_unlocked:
+			var single_btn := Button.new()
+			single_btn.custom_minimum_size = Vector2(72, 30)
+			single_btn.add_theme_font_size_override("font_size", 11)
+			single_btn.text = "สุ่มชิ้นนี้"
+			_style_button(single_btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			single_btn.pressed.connect(_open_single_part_reroll_modal.bind(slot_id))
+			hbox.add_child(single_btn)
+
 		var lock_btn := Button.new()
-		lock_btn.custom_minimum_size = Vector2(78, 30)
-		lock_btn.add_theme_font_size_override("font_size", 12)
+		lock_btn.custom_minimum_size = Vector2(70, 30)
+		lock_btn.add_theme_font_size_override("font_size", 11)
 		if is_unlocked and has_part:
-			lock_btn.text = "[ล็อก] ล็อค" if is_locked else "[เปิด] ปลด"
+			lock_btn.text = "[ล็อก]" if is_locked else "[เปิด]"
 			_style_button(
 				lock_btn,
 				COLOR_CRIMSON if is_locked else COLOR_DARK,
@@ -563,19 +671,20 @@ func _refresh_inspection_roll() -> void:
 	var cur_gems: int = int(SaveManager.state.get("gems", 0))
 
 	if all_locked:
-		roll_status_label.text = "ล็อคครบทุกช่องที่เปิดอยู่แล้ว — กรุณาปลดล็อคอย่างน้อย 1 ช่องก่อนสุ่ม"
+		roll_status_label.text = "ล็อคครบทุกช่องที่เปิดอยู่แล้ว — กรุณาปลดล็อคอย่างน้อย 1 ช่องก่อนสุ่ม หรือกด [สุ่มชิ้นนี้] รายจุด"
 		roll_status_label.add_theme_color_override("font_color", COLOR_WARN)
 		btn_roll_parts.text = "ปลดล็อคอย่างน้อย 1 ช่องเพื่อสุ่ม"
 		btn_roll_parts.disabled = true
 	else:
-		roll_status_label.text = "ปลดล็อก %d/6 ช่อง | ล็อคอยู่ %d ช่อง | ค่ารีโรล %d Gems (มี %d Gems)" % [
+		roll_status_label.text = "ปลดล็อก %d/6 ช่อง | ล็อค %d | รีโรลรวม %d Gems | หรือแตะ [สุ่มชิ้นนี้] ด้วย Cash (%d$) / Gems (%d)" % [
 			unlocked_ids.size(),
 			locked_count,
 			reroll_cost,
-			cur_gems,
+			SaveManager.get_single_part_cash_reroll_cost(),
+			SaveManager.get_single_part_gem_reroll_cost(),
 		]
 		roll_status_label.add_theme_color_override("font_color", COLOR_OK if cur_gems >= reroll_cost else COLOR_WARN)
-		btn_roll_parts.text = "สุ่มตรวจร่างกาย (ใช้ %d Gems)" % reroll_cost
+		btn_roll_parts.text = "สุ่มตรวจร่างกายรวม (ใช้ %d Gems)" % reroll_cost
 		btn_roll_parts.disabled = cur_gems < reroll_cost
 
 
@@ -584,13 +693,15 @@ func _refresh_equipment_and_inventory() -> void:
 		child.queue_free()
 	for child in inventory_list.get_children():
 		child.queue_free()
+	_broken_timer_entries.clear()
 
+	var now_ts: int = int(Time.get_unix_time_from_system())
 	var max_slots: int = ConfigManager.get_max_equipped_slots()
 	var equipped_list: Array[Dictionary] = SaveManager.get_equipped_items_list()
 	var equipped_map: Dictionary = SaveManager.state.get("equipment", {})
 	equip_title_label.text = "อุปกรณ์สวมใส่ (%d / %d ช่อง — เลือกได้ 3 จาก 4 หมวด)"% [equipped_list.size(), max_slots]
 
-	# Top bar: 3 Active Loadout Slots (tap to unequip)
+	# Top bar: 3 Active Loadout Slots (tap to unequip / repair if broken)
 	var active_row := HBoxContainer.new()
 	active_row.add_theme_constant_override("separation", 6)
 	equip_slots_list.add_child(active_row)
@@ -600,10 +711,20 @@ func _refresh_equipment_and_inventory() -> void:
 		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var has_item: bool = slot_idx < equipped_list.size()
 		var border_c: Color = COLOR_MUTED
+		var bg_c: Color = COLOR_CREAM
 		if has_item:
-			var r_str: String = str(equipped_list[slot_idx].get("rarity", "C"))
-			border_c = ConfigManager.get_rarity_color(r_str)
-		slot_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, border_c, 8, 2))
+			var eq_i: Dictionary = equipped_list[slot_idx]
+			var eq_broken: bool = SaveManager.is_item_broken(eq_i, now_ts)
+			var eq_star: int = int(eq_i.get("star", 1))
+			var r_str: String = str(eq_i.get("rarity", "C"))
+			if eq_broken:
+				border_c = COLOR_WARN
+				bg_c = Color("#fee2e2")
+			elif eq_star >= 2:
+				border_c = ConfigManager.get_star_aura_color(eq_star)
+			else:
+				border_c = ConfigManager.get_rarity_color(r_str)
+		slot_card.add_theme_stylebox_override("panel", _make_box(bg_c, border_c, 8, 3 if has_item and int(equipped_list[slot_idx].get("star", 1)) >= 3 else 2))
 		active_row.add_child(slot_card)
 
 		var sm := MarginContainer.new()
@@ -617,24 +738,31 @@ func _refresh_equipment_and_inventory() -> void:
 
 		if has_item:
 			var eq_item: Dictionary = equipped_list[slot_idx]
+			var eq_uid: String = str(eq_item.get("uid", ""))
 			var cat_id: String = str(eq_item.get("category", eq_item.get("slot_id", "weapon")))
-			var rar: String = str(eq_item.get("rarity", "C"))
+			var rar: String = str(eq_item.get("rarity", "C")).to_upper()
+			var eq_star: int = int(eq_item.get("star", 1))
+			var eq_enh: int = int(eq_item.get("enhance", 0))
+			var eq_broken: bool = SaveManager.is_item_broken(eq_item, now_ts)
 			var icon: String = ConfigManager.get_equipment_category_icon(cat_id)
 			var hdr := Label.new()
-			hdr.text = "%s [%s]" % [icon, rar]
+			var enh_s: String = " +%d" % eq_enh if eq_enh > 0 else ""
+			hdr.text = "%s [%s] %d★%s" % [icon, rar, eq_star, enh_s]
 			hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			hdr.add_theme_font_size_override("font_size", 11)
-			hdr.add_theme_color_override("font_color", ConfigManager.get_rarity_color(rar).darkened(0.2))
+			hdr.add_theme_color_override("font_color", COLOR_WARN if eq_broken else (ConfigManager.get_star_aura_color(eq_star).darkened(0.15) if eq_star >= 2 else ConfigManager.get_rarity_color(rar).darkened(0.2)))
 			sv.add_child(hdr)
 
 			var eq_tex: Texture2D = _load_item_icon_texture(eq_item)
 			if eq_tex != null:
 				var icon_rect := TextureRect.new()
 				icon_rect.texture = eq_tex
-				icon_rect.custom_minimum_size = Vector2(56, 56)
+				icon_rect.custom_minimum_size = Vector2(52, 52)
 				icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				icon_rect.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				if eq_broken:
+					icon_rect.modulate = Color(1.0, 0.45, 0.45, 0.85)
 				sv.add_child(icon_rect)
 
 			var nm := Label.new()
@@ -645,9 +773,28 @@ func _refresh_equipment_and_inventory() -> void:
 			nm.add_theme_color_override("font_color", COLOR_DARK)
 			sv.add_child(nm)
 
+			if eq_broken:
+				var rem_sec: int = SaveManager.get_item_break_remaining_sec(eq_item, now_ts)
+				var br_lbl := Label.new()
+				br_lbl.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem_sec)
+				br_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				br_lbl.add_theme_font_size_override("font_size", 10)
+				br_lbl.add_theme_color_override("font_color", COLOR_WARN)
+				sv.add_child(br_lbl)
+				_broken_timer_entries.append({"label": br_lbl, "until_ts": int(eq_item.get("broken_until_ts", 0))})
+
+				var rep_cost: int = int(ConfigManager.get_break_repair_info(rar).get("repair_gems", 10))
+				var btn_rep := Button.new()
+				btn_rep.text = "ซ่อมด่วน %dG" % rep_cost
+				btn_rep.custom_minimum_size = Vector2(0, 28)
+				btn_rep.add_theme_font_size_override("font_size", 10)
+				_style_button(btn_rep, COLOR_WARN, Color("#fde047"), COLOR_CREAM)
+				btn_rep.pressed.connect(_on_repair_item_pressed.bind(eq_uid))
+				sv.add_child(btn_rep)
+
 			var btn_un := Button.new()
 			btn_un.text = "ถอด"
-			btn_un.custom_minimum_size = Vector2(0, 26)
+			btn_un.custom_minimum_size = Vector2(0, 24)
 			btn_un.add_theme_font_size_override("font_size", 10)
 			_style_button(btn_un, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 			btn_un.pressed.connect(_on_unequip_slot_pressed.bind(cat_id))
@@ -663,6 +810,9 @@ func _refresh_equipment_and_inventory() -> void:
 	# Live Stat + Active Passives Summary
 	var passive_lines: PackedStringArray = PackedStringArray()
 	for eq_item in equipped_list:
+		if SaveManager.is_item_broken(eq_item, now_ts):
+			passive_lines.append("• [ชำรุด — ไม่แสดงผล] %s" % str(eq_item.get("name_th", eq_item.get("name", ""))))
+			continue
 		var pdesc: String = str(eq_item.get("passive_desc_th", "")).strip_edges()
 		if not pdesc.is_empty():
 			passive_lines.append("• %s: %s" % [str(eq_item.get("name_th", eq_item.get("name", ""))), pdesc])
@@ -711,7 +861,7 @@ func _refresh_equipment_and_inventory() -> void:
 	for i in range(inv.size() - 1, -1, -1):
 		var item_entry: Variant = inv[i]
 		if item_entry is Dictionary:
-			var item_d: Dictionary = item_entry as Dictionary
+			var item_d: Dictionary = SaveManager.normalize_equipment_instance(item_entry as Dictionary)
 			var item_cat: String = ConfigManager.normalize_equipment_category(str(item_d.get("category", item_d.get("slot_id", ""))))
 			if item_cat == _selected_equip_category:
 				filtered.append(item_d)
@@ -724,7 +874,7 @@ func _refresh_equipment_and_inventory() -> void:
 
 	if filtered.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "ยังไม่มีไอเทมในหมวด%s (ล้วงกระเป๋า / ตีซอย / หลอม Shard เพื่อสุ่มรับ)" % _slot_short_name(_selected_equip_category)
+		empty_lbl.text = "ยังไม่มีไอเทมในหมวด%s (ล้วงกระเป๋าด้วยมือ / หลอม Shard / ซื้อจากตลาดมืด)" % _slot_short_name(_selected_equip_category)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		empty_lbl.add_theme_font_size_override("font_size", 12)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
@@ -734,56 +884,100 @@ func _refresh_equipment_and_inventory() -> void:
 	for item in filtered:
 		var uid: String = str(item.get("uid", ""))
 		var cat_id: String = ConfigManager.normalize_equipment_category(str(item.get("category", item.get("slot_id", ""))))
-		var rarity: String = str(item.get("rarity", "C"))
+		var rarity: String = str(item.get("rarity", "C")).to_upper()
+		var star_lv: int = int(item.get("star", 1))
+		var enh_lv: int = int(item.get("enhance", 0))
+		var is_broken: bool = SaveManager.is_item_broken(item, now_ts)
 		var item_name: String = str(item.get("name_th", item.get("name", "")))
 		var equipped_entry: Dictionary = equipped_map.get(cat_id, {})
 		var is_equipped: bool = str(equipped_entry.get("uid", "")) == uid
 		var is_dupe: bool = SaveManager.is_duplicate_inventory_item(uid)
+		var merge_cands: Array[Dictionary] = SaveManager.find_merge_candidates(uid)
 
 		var item_panel := PanelContainer.new()
-		var border_col: Color = ConfigManager.get_rarity_color(rarity)
-		item_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, border_col, 6, 2))
+		var border_col: Color = COLOR_WARN if is_broken else (ConfigManager.get_star_aura_color(star_lv) if star_lv >= 2 else ConfigManager.get_rarity_color(rarity))
+		var card_bg: Color = Color("#fee2e2") if is_broken else COLOR_CREAM
+		item_panel.add_theme_stylebox_override("panel", _make_box(card_bg, border_col, 8, 3 if star_lv >= 3 or is_broken else 2))
 		inventory_list.add_child(item_panel)
 
 		var item_margin := MarginContainer.new()
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			item_margin.add_theme_constant_override(side, 6)
+			item_margin.add_theme_constant_override(side, 7)
 		item_panel.add_child(item_margin)
 
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 6)
-		item_margin.add_child(hbox)
+		var card_vb := VBoxContainer.new()
+		card_vb.add_theme_constant_override("separation", 6)
+		item_margin.add_child(card_vb)
+
+		var top_hb := HBoxContainer.new()
+		top_hb.add_theme_constant_override("separation", 6)
+		card_vb.add_child(top_hb)
 
 		var item_tex: Texture2D = _load_item_icon_texture(item)
 		if item_tex != null:
 			var icon_rect := TextureRect.new()
 			icon_rect.texture = item_tex
-			icon_rect.custom_minimum_size = Vector2(52, 52)
+			icon_rect.custom_minimum_size = Vector2(50, 50)
 			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			hbox.add_child(icon_rect)
+			if is_broken:
+				icon_rect.modulate = Color(1.0, 0.45, 0.45, 0.85)
+			top_hb.add_child(icon_rect)
 
+		var aura_info: Dictionary = ConfigManager.get_star_aura_info(star_lv)
+		var enh_tag: String = " +%d" % enh_lv if enh_lv > 0 else ""
 		var dupe_tag: String = " [ซ้ำ]" if is_dupe else ""
+		var eff_stats: Dictionary = ConfigManager.compute_equipment_effective_stats(item)
 		var pdesc: String = str(item.get("passive_desc_th", "")).strip_edges()
-		var p_line: String = ("\n %s"% pdesc) if not pdesc.is_empty() else ""
+		var p_line: String = ("\n%s" % pdesc) if not pdesc.is_empty() else ""
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_lbl.add_theme_font_size_override("font_size", 12)
-		info_lbl.text = "[%s] %s%s\n%s%s" % [
+		info_lbl.text = "[%s] %s%s %s%s\n%s%s" % [
 			rarity,
+			str(aura_info.get("name_th", "%d★" % star_lv)),
+			enh_tag,
 			item_name,
 			dupe_tag,
-			_format_mod_summary(item.get("mod", item.get("stats", {}))),
+			_format_mod_summary(eff_stats),
 			p_line,
 		]
 		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
-		hbox.add_child(info_lbl)
+		top_hb.add_child(info_lbl)
+
+		if is_broken:
+			var rem_sec: int = SaveManager.get_item_break_remaining_sec(item, now_ts)
+			var rep_gems: int = int(ConfigManager.get_break_repair_info(rarity).get("repair_gems", 10))
+			var br_row := HBoxContainer.new()
+			br_row.add_theme_constant_override("separation", 6)
+			card_vb.add_child(br_row)
+
+			var br_badge := Label.new()
+			br_badge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			br_badge.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem_sec)
+			br_badge.add_theme_font_size_override("font_size", 12)
+			br_badge.add_theme_color_override("font_color", COLOR_WARN)
+			br_row.add_child(br_badge)
+			_broken_timer_entries.append({"label": br_badge, "until_ts": int(item.get("broken_until_ts", 0))})
+
+			var btn_repair := Button.new()
+			btn_repair.custom_minimum_size = Vector2(150, 40)
+			btn_repair.add_theme_font_size_override("font_size", 13)
+			btn_repair.text = "ซ่อมด่วน %d Gems" % rep_gems
+			_style_button(btn_repair, COLOR_WARN, Color("#fde047"), COLOR_CREAM)
+			btn_repair.pressed.connect(_on_repair_item_pressed.bind(uid))
+			br_row.add_child(btn_repair)
+
+		var act_row := HBoxContainer.new()
+		act_row.add_theme_constant_override("separation", 4)
+		card_vb.add_child(act_row)
 
 		var equip_btn := Button.new()
-		equip_btn.custom_minimum_size = Vector2(96, 48)
-		equip_btn.add_theme_font_size_override("font_size", 16)
+		equip_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		equip_btn.custom_minimum_size = Vector2(0, 38)
+		equip_btn.add_theme_font_size_override("font_size", 12)
 		if is_equipped:
 			equip_btn.text = "ใส่อยู่"
 			equip_btn.disabled = true
@@ -792,16 +986,41 @@ func _refresh_equipment_and_inventory() -> void:
 			equip_btn.text = "สวมใส่"
 			_style_button(equip_btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 			equip_btn.pressed.connect(_on_equip_item_pressed.bind(uid))
-		hbox.add_child(equip_btn)
+		act_row.add_child(equip_btn)
+
+		if not is_broken and enh_lv < 10:
+			var next_enh: int = enh_lv + 1
+			var ecost: Dictionary = ConfigManager.get_enhance_cost(rarity, next_enh)
+			var enh_btn := Button.new()
+			enh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			enh_btn.custom_minimum_size = Vector2(0, 38)
+			enh_btn.add_theme_font_size_override("font_size", 11)
+			enh_btn.text = "ตีบวก +%d (%d%%)" % [next_enh, int(round(float(ecost["success_rate"]) * 100.0))]
+			_style_button(enh_btn, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+			enh_btn.pressed.connect(_on_enhance_item_pressed.bind(uid))
+			act_row.add_child(enh_btn)
+
+		if not is_broken and star_lv < 5 and not merge_cands.is_empty():
+			var next_star: int = star_lv + 1
+			var merge_fee: int = ConfigManager.get_star_merge_cash_fee(next_star, rarity)
+			var cand_uid: String = str(merge_cands[0].get("uid", ""))
+			var merge_btn := Button.new()
+			merge_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			merge_btn.custom_minimum_size = Vector2(0, 38)
+			merge_btn.add_theme_font_size_override("font_size", 11)
+			merge_btn.text = "ผสม %d★ (%d$)" % [next_star, merge_fee]
+			_style_button(merge_btn, ConfigManager.get_star_aura_color(next_star).darkened(0.25), ConfigManager.get_star_aura_color(next_star), COLOR_CREAM)
+			merge_btn.pressed.connect(_on_merge_star_pressed.bind(uid, cand_uid))
+			act_row.add_child(merge_btn)
 
 		if not is_equipped and not ConfigManager.get_duplicate_salvage_reward(rarity).is_empty():
 			var salvage_btn := Button.new()
-			salvage_btn.custom_minimum_size = Vector2(72, 48)
-			salvage_btn.add_theme_font_size_override("font_size", 15)
+			salvage_btn.custom_minimum_size = Vector2(56, 38)
+			salvage_btn.add_theme_font_size_override("font_size", 12)
 			salvage_btn.text = "ย่อย"
 			_style_button(salvage_btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 			salvage_btn.pressed.connect(_on_salvage_item_pressed.bind(uid))
-			hbox.add_child(salvage_btn)
+			act_row.add_child(salvage_btn)
 
 
 static var _item_tex_cache: Dictionary = {}
@@ -1224,16 +1443,39 @@ func _on_pick_new_gender_pressed(new_gender: String) -> void:
 
 func _refresh_shards_section() -> void:
 	var shards: Dictionary = SaveManager.get_shards()
+	var c_cnt: int = int(shards.get("C", 0))
+	var b_cnt: int = int(shards.get("B", 0))
+	var a_cnt: int = int(shards.get("A", 0))
 	var s_cnt: int = int(shards.get("S", 0))
 	var l_cnt: int = int(shards.get("LEGEND", 0))
 	var m_cnt: int = int(shards.get("MYTHIC", 0))
 	var cur_cash: int = int(SaveManager.state.get("cash", 0))
-	shards_summary_label.text = "เศษ Shard: S %d | LEGEND %d | MYTHIC %d" % [s_cnt, l_cnt, m_cnt]
+	shards_summary_label.text = "Shard: C %d | B %d | A %d | S %d | L %d | M %d" % [c_cnt, b_cnt, a_cnt, s_cnt, l_cnt, m_cnt]
 	_ensure_shard_icons_row()
 
+	var rec_c: Dictionary = ConfigManager.get_shard_craft_recipe("C")
+	var rec_b: Dictionary = ConfigManager.get_shard_craft_recipe("B")
+	var rec_a: Dictionary = ConfigManager.get_shard_craft_recipe("A")
 	var rec_s: Dictionary = ConfigManager.get_shard_craft_recipe("S")
 	var rec_l: Dictionary = ConfigManager.get_shard_craft_recipe("LEGEND")
 	var rec_m: Dictionary = ConfigManager.get_shard_craft_recipe("MYTHIC")
+
+	if _btn_forge_c != null:
+		var need_c: int = int(rec_c.get("shards_req", 10))
+		var cash_c: int = int(rec_c.get("cash_fee", 1000))
+		_btn_forge_c.text = "หลอม C (%d/%d • %dk)" % [c_cnt, need_c, maxi(int(round(float(cash_c) / 1000.0)), 1)]
+		_btn_forge_c.disabled = c_cnt < need_c or cur_cash < cash_c
+	if _btn_forge_b != null:
+		var need_b: int = int(rec_b.get("shards_req", 15))
+		var cash_b: int = int(rec_b.get("cash_fee", 3500))
+		_btn_forge_b.text = "หลอม B (%d/%d • %.1fk)" % [b_cnt, need_b, float(cash_b) / 1000.0]
+		_btn_forge_b.disabled = b_cnt < need_b or cur_cash < cash_b
+	if _btn_forge_a != null:
+		var need_a: int = int(rec_a.get("shards_req", 20))
+		var cash_a: int = int(rec_a.get("cash_fee", 12000))
+		_btn_forge_a.text = "หลอม A (%d/%d • %dk)" % [a_cnt, need_a, int(cash_a / 1000)]
+		_btn_forge_a.disabled = a_cnt < need_a or cur_cash < cash_a
+
 	var need_s: int = int(rec_s.get("shards_req", rec_s.get("shards_required", 30)))
 	var cash_s: int = int(rec_s.get("cash_fee", 50000))
 	var need_l: int = int(rec_l.get("shards_req", rec_l.get("shards_required", 50)))
@@ -1712,3 +1954,198 @@ func _format_crew_effect_text(info: Dictionary) -> String:
 		"crit_shard_boost":
 			return "Crit +%.1f%% | Shard +%.1f%%" % [eff * 100.0, sec * 100.0]
 	return ""
+
+
+# --- Patch G: Single-Part Body Reroll Modal (Cash vs. Gems) & Star Merge / Enhance / Repair Handlers ---
+
+
+func _setup_single_part_reroll_modal() -> void:
+	_single_reroll_overlay = ColorRect.new()
+	_single_reroll_overlay.name = "SinglePartRerollOverlay"
+	_single_reroll_overlay.visible = false
+	_single_reroll_overlay.z_index = 90
+	_single_reroll_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_single_reroll_overlay.color = Color(0.05, 0.03, 0.04, 0.78)
+	add_child(_single_reroll_overlay)
+
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_single_reroll_overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(430, 290)
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
+	center.add_child(card)
+
+	var m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		m.add_theme_constant_override(side, 14)
+	card.add_child(m)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	m.add_child(vb)
+
+	_single_reroll_title = Label.new()
+	_single_reroll_title.text = "รีโรลเฉพาะจุด"
+	_single_reroll_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_single_reroll_title.add_theme_font_size_override("font_size", 17)
+	_single_reroll_title.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vb.add_child(_single_reroll_title)
+
+	_single_reroll_info = Label.new()
+	_single_reroll_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_single_reroll_info.add_theme_font_size_override("font_size", 12)
+	_single_reroll_info.add_theme_color_override("font_color", COLOR_DARK)
+	vb.add_child(_single_reroll_info)
+
+	_single_reroll_btn_cash = Button.new()
+	_single_reroll_btn_cash.custom_minimum_size = Vector2(0, 44)
+	_single_reroll_btn_cash.add_theme_font_size_override("font_size", 13)
+	_style_button(_single_reroll_btn_cash, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
+	_single_reroll_btn_cash.pressed.connect(func() -> void: _execute_single_part_reroll("cash"))
+	vb.add_child(_single_reroll_btn_cash)
+
+	_single_reroll_btn_gems = Button.new()
+	_single_reroll_btn_gems.custom_minimum_size = Vector2(0, 44)
+	_single_reroll_btn_gems.add_theme_font_size_override("font_size", 13)
+	_style_button(_single_reroll_btn_gems, Color("#7e22ce"), Color("#FACC15"), COLOR_CREAM)
+	_single_reroll_btn_gems.pressed.connect(func() -> void: _execute_single_part_reroll("gems"))
+	vb.add_child(_single_reroll_btn_gems)
+
+	_single_reroll_feedback = Label.new()
+	_single_reroll_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_single_reroll_feedback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_single_reroll_feedback.add_theme_font_size_override("font_size", 12)
+	_single_reroll_feedback.add_theme_color_override("font_color", COLOR_WARN)
+	vb.add_child(_single_reroll_feedback)
+
+	var btn_close := Button.new()
+	btn_close.text = "ปิดหน้าต่าง"
+	btn_close.custom_minimum_size = Vector2(0, 36)
+	_style_button(btn_close, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	btn_close.pressed.connect(func() -> void: _single_reroll_overlay.visible = false)
+	vb.add_child(btn_close)
+
+
+func _open_single_part_reroll_modal(slot_id: String) -> void:
+	if _single_reroll_overlay == null:
+		return
+	_single_reroll_slot_id = slot_id
+	_refresh_single_part_reroll_modal()
+	_single_reroll_feedback.text = ""
+	_single_reroll_overlay.visible = true
+
+
+func _refresh_single_part_reroll_modal() -> void:
+	if _single_reroll_slot_id.is_empty():
+		return
+	var slot_cfg: Dictionary = ConfigManager.get_body_part_slot_data(_single_reroll_slot_id)
+	var slot_name: String = str(slot_cfg.get("name", _single_reroll_slot_id))
+	var stat_key: String = str(slot_cfg.get("stat", ""))
+	var cash_cost: int = SaveManager.get_single_part_cash_reroll_cost()
+	var rolls_today: int = SaveManager.get_single_part_cash_reroll_count_today()
+	var gem_cost: int = SaveManager.get_single_part_gem_reroll_cost()
+	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+	var cur_gems: int = int(SaveManager.state.get("gems", 0))
+	var pity_cur: int = int(SaveManager.state.get("pity_counter", 0))
+
+	_single_reroll_title.text = "รีโรลเฉพาะจุด: %s (%s)" % [slot_name, stat_key]
+	_single_reroll_info.text = "• สุ่มด้วย Cash (ครั้งที่ %d วันนี้ • รีเซ็ตเที่ยงคืน): เกรด C/B/A + โอกาส 1.5%% เกรด S\n• สุ่มด้วย Gems: เรต S/LEGEND สูง + นับ Pity (%d/50)" % [
+		rolls_today + 1,
+		pity_cur,
+	]
+	_single_reroll_btn_cash.text = "สุ่มด้วย Cash (%d$ • มี %d$)" % [cash_cost, cur_cash]
+	_single_reroll_btn_cash.disabled = cur_cash < cash_cost
+	_single_reroll_btn_gems.text = "สุ่มด้วย Gems (%d Gems • มี %d Gems)" % [gem_cost, cur_gems]
+	_single_reroll_btn_gems.disabled = cur_gems < gem_cost
+
+
+func _execute_single_part_reroll(currency: String) -> void:
+	var res: Dictionary = NetworkService.reroll_single_body_part(_single_reroll_slot_id, currency)
+	if not bool(res.get("ok", false)):
+		_single_reroll_feedback.text = "สุ่มไม่สำเร็จ: %s" % str(res.get("reason", "error"))
+		_refresh_single_part_reroll_modal()
+		return
+	var rar: String = str(res.get("rarity", "C")).to_upper()
+	var part_d: Dictionary = res.get("part", {}) as Dictionary
+	var slot_name: String = str(res.get("slot_name", _single_reroll_slot_id))
+	var stat_k: String = ConfigManager.get_body_part_stat_key(_single_reroll_slot_id)
+	var b_int: int = maxi(int(round(float(part_d.get("bonus_pct", 0.0)))), 1)
+	var pity_hit: String = str(res.get("pity_triggered", ""))
+	_single_reroll_overlay.visible = false
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("open_reveal_cutscene"):
+		vfx.call("open_reveal_cutscene", {
+			"source": "body_reroll",
+			"rarity": rar,
+			"title": "รีโรล %s → เกรด %s!%s" % [slot_name, rar, (" (Pity %s!)" % pity_hit) if not pity_hit.is_empty() else ""],
+			"detail": "%s +%d %s (%s)" % [slot_name, b_int, stat_k, "Cash" if currency == "cash" else "Gems"],
+		})
+	refresh_all()
+
+
+func _on_merge_star_pressed(uid_a: String, uid_b: String) -> void:
+	var res: Dictionary = NetworkService.merge_equipment_stars(uid_a, uid_b)
+	if bool(res.get("ok", false)):
+		var upgraded: Dictionary = res.get("item", {}) as Dictionary
+		var old_s: int = int(res.get("old_star", 1))
+		var new_s: int = int(res.get("new_star", 2))
+		shards_feedback_label.text = "ผสมดาวสำเร็จ! %s → %d★ (+%d คงระดับตีบวก!)" % [
+			str(upgraded.get("name_th", upgraded.get("name", ""))),
+			new_s,
+			int(res.get("enhance", 0)),
+		]
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("play_merge_cutscene"):
+			vfx.call("play_merge_cutscene", upgraded, old_s, new_s)
+		refresh_all()
+	else:
+		shards_feedback_label.text = "ผสมดาวไม่ได้: %s" % str(res.get("reason", "error"))
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+
+
+func _on_enhance_item_pressed(item_uid: String) -> void:
+	var res: Dictionary = NetworkService.enhance_equipment(item_uid)
+	if bool(res.get("ok", false)):
+		var item_d: Dictionary = res.get("item", {}) as Dictionary
+		var vfx: Node = get_node_or_null("/root/VfxManager")
+		if vfx != null and vfx.has_method("play_enhance_animation"):
+			vfx.call("play_enhance_animation", item_d, res)
+		if bool(res.get("success", false)):
+			shards_feedback_label.text = "ตีบวกติด! %s → +%d!" % [str(item_d.get("name_th", "")), int(res.get("new_enhance", 0))]
+			shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+		elif bool(res.get("broke", false)):
+			shards_feedback_label.text = "ตีบวกพลาด! %s ชำรุดชั่วคราว (คงระดับ +%d • กดซ่อมด่วน %d Gems)" % [
+				str(item_d.get("name_th", "")),
+				int(res.get("new_enhance", 0)),
+				int(res.get("repair_gems", 10)),
+			]
+			shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+		else:
+			shards_feedback_label.text = "ตีบวกพลาดแต่ปลอดภัย! %s คงระดับ +%d ไม่ชำรุด" % [str(item_d.get("name_th", "")), int(res.get("new_enhance", 0))]
+			shards_feedback_label.add_theme_color_override("font_color", COLOR_GOLD)
+		refresh_all()
+	else:
+		shards_feedback_label.text = "ตีบวกไม่ได้: %s" % str(res.get("reason", "error"))
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+
+
+func _on_repair_item_pressed(item_uid: String) -> void:
+	var res: Dictionary = NetworkService.repair_equipment(item_uid)
+	if bool(res.get("ok", false)):
+		var item_d: Dictionary = res.get("item", {}) as Dictionary
+		shards_feedback_label.text = "ซ่อมด่วนสำเร็จ! %s กลับมาใช้งานได้ 100%% (-%d Gems)" % [
+			str(item_d.get("name_th", "")),
+			int(res.get("gems_spent", 0)),
+		]
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
+		refresh_all()
+	else:
+		shards_feedback_label.text = "ซ่อมไม่ได้: %s (ต้องใช้ %d Gems)" % [
+			str(res.get("reason", "error")),
+			int(res.get("repair_gems", 0)),
+		]
+		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
+

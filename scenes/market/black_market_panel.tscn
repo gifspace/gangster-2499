@@ -1,0 +1,133 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scenes/market/black_market_panel.gd" id="1_bm"]
+
+[node name="BlackMarketPanel" type="Control"]
+z_index = 88
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_bm")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.06, 0.04, 0.06, 0.8)
+
+[node name="OuterMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 20
+
+[node name="ModalCard" type="PanelContainer" parent="OuterMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="CardMargin" type="MarginContainer" parent="OuterMargin/ModalCard"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="MainVBox" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="HeaderRow" type="HBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleCol" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="TitleLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow/TitleCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 19
+text = "ตลาดมืด 2499"
+
+[node name="SubtitleLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow/TitleCol"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "Closed-Loop Gems เท่านั้น • ภาษีตลาด 10% • ห้ามแลกเงินจริง"
+autowrap_mode = 3
+
+[node name="BtnClose" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 38)
+layout_mode = 2
+theme_override_font_sizes/font_size = 15
+text = "X"
+
+[node name="WalletBar" type="PanelContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="WalletMargin" type="MarginContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="WalletLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox/WalletBar/WalletMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Gems: 0 | ปลดล็อกที่ Tier 2 / Lv.10"
+
+[node name="TabsRow" type="HBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="BtnTabBrowse" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/TabsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ซื้อของในตลาดมืด"
+
+[node name="BtnTabSell" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/TabsRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
+text = "ลงขายของฉัน"
+
+[node name="FeedbackLabel" type="Label" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "เลือกซื้อหรือลงขายอุปกรณ์ด้วย Gems (ระบบปิดในเกม 100%)"
+autowrap_mode = 3
+
+[node name="ContentScroll" type="ScrollContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ContentVBox" type="VBoxContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox/ContentScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8

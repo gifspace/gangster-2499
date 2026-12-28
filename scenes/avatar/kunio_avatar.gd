@@ -51,6 +51,8 @@ var _amulet_tween: Tween
 var _current_anim: String = "idle"
 var _current_tier: int = 1
 var _highest_rarity: String = "C"
+var _highest_equipped_star: int = 1
+var _star_spark_particles: CPUParticles2D = null
 var _current_gender: String = "male"
 var _base_face_id: String = "face_base_01"
 var _base_hair_id: String = "hair_base_01"
@@ -182,6 +184,24 @@ func _setup_sprite_defaults() -> void:
 		_flex_prop_sprite.scale = Vector2(0.36, 0.36)
 		_flex_prop_sprite.visible = false
 		layer_flex_aura_bodyguard.add_child(_flex_prop_sprite)
+	if _star_spark_particles == null and layer_flex_aura_bodyguard != null:
+		_star_spark_particles = CPUParticles2D.new()
+		_star_spark_particles.name = "StarAuraSparks"
+		_star_spark_particles.position = Vector2(0, -14)
+		_star_spark_particles.emitting = false
+		_star_spark_particles.amount = 14
+		_star_spark_particles.lifetime = 0.85
+		_star_spark_particles.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+		_star_spark_particles.emission_sphere_radius = 44.0
+		_star_spark_particles.direction = Vector2(0, -1)
+		_star_spark_particles.spread = 110.0
+		_star_spark_particles.gravity = Vector2(0, -25)
+		_star_spark_particles.initial_velocity_min = 12.0
+		_star_spark_particles.initial_velocity_max = 36.0
+		_star_spark_particles.scale_amount_min = 2.0
+		_star_spark_particles.scale_amount_max = 4.5
+		_star_spark_particles.color = Color("#38BDF8")
+		layer_flex_aura_bodyguard.add_child(_star_spark_particles)
 
 
 func get_gender() -> String:
@@ -279,6 +299,8 @@ func apply_from_state(player_state: Dictionary) -> void:
 
 	var equip_var: Variant = player_state.get("equipment", {})
 	var equip_dict: Dictionary = equip_var as Dictionary if equip_var is Dictionary else {}
+	var max_star: int = 1
+	var now_ts: int = int(Time.get_unix_time_from_system())
 	for slot_id in ["weapon", "amulet", "drip", "flex"]:
 		var item_entry: Variant = equip_dict.get(slot_id, {})
 		if slot_id == "amulet" and (not (item_entry is Dictionary) or (item_entry as Dictionary).is_empty()):
@@ -286,11 +308,16 @@ func apply_from_state(player_state: Dictionary) -> void:
 		if item_entry is Dictionary and not (item_entry as Dictionary).is_empty():
 			var item_dict: Dictionary = item_entry
 			set_equipment(slot_id, item_dict)
-			var r: String = str(item_dict.get("rarity", "C"))
-			var rank: int = _rarity_rank(r)
-			if rank > max_rank:
-				max_rank = rank
-				max_rarity = r
+			var is_broken: bool = int(item_dict.get("broken_until_ts", 0)) > now_ts
+			if not is_broken:
+				var star_lv: int = clampi(int(item_dict.get("star", 1)), 1, 5)
+				if star_lv > max_star:
+					max_star = star_lv
+				var r: String = str(item_dict.get("rarity", "C"))
+				var rank: int = _rarity_rank(r)
+				if rank > max_rank:
+					max_rank = rank
+					max_rarity = r
 		else:
 			set_equipment(slot_id, {})
 
@@ -302,6 +329,7 @@ func apply_from_state(player_state: Dictionary) -> void:
 	_apply_body_texture()
 	_apply_appearance_textures()
 	_highest_rarity = max_rarity
+	_highest_equipped_star = max_star
 	_update_global_aura()
 
 
@@ -525,12 +553,80 @@ func _reset_rig_pose() -> void:
 	layer_weapon.scale = Vector2.ONE
 
 
+func get_highest_equipped_star() -> int:
+	return _highest_equipped_star
+
+
+func get_star_aura_color() -> Color:
+	return ConfigManager.get_star_aura_color(_highest_equipped_star)
+
+
 func _update_global_aura() -> void:
 	if _aura_tween != null and _aura_tween.is_valid():
 		_aura_tween.kill()
 	_aura_tween = null
 
 	if boss_aura_glow == null:
+		return
+
+	if _star_spark_particles != null:
+		_star_spark_particles.emitting = false
+
+	# Patch G: 2★–5★ Star Aura Ladder takes visual priority on KunioAvatar (CharacterTab + Street Scene)
+	if _highest_equipped_star >= 2:
+		var aura_info: Dictionary = ConfigManager.get_star_aura_info(_highest_equipped_star)
+		var star_col: Color = Color(str(aura_info.get("color", "#22C55E")))
+		var has_sparks: bool = bool(aura_info.get("spark_particles", false))
+		var has_pulse: bool = bool(aura_info.get("pulsing_glow", false))
+		var has_rainbow: bool = bool(aura_info.get("radiant_rainbow", false))
+
+		boss_aura_glow.visible = true
+		if _star_spark_particles != null and has_sparks:
+			_star_spark_particles.color = star_col
+			_star_spark_particles.amount = 24 if _highest_equipped_star >= 5 else (16 if _highest_equipped_star >= 4 else 12)
+			_star_spark_particles.emitting = true
+
+		if has_rainbow:
+			# 5★ Imperial Gold/Rainbow Shimmer full radiant aura
+			var c_gold := Color("#FACC15", 0.82)
+			var c_rose := Color("#F472B6", 0.78)
+			var c_cyan := Color("#38BDF8", 0.80)
+			var c_purple := Color("#A855F7", 0.82)
+			boss_aura_glow.modulate = c_gold
+			boss_aura_glow.scale = Vector2(2.05, 2.15)
+			_aura_tween = create_tween().set_loops()
+			_aura_tween.tween_property(boss_aura_glow, "modulate", c_rose, 0.35)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(2.28, 2.38), 0.35)
+			_aura_tween.tween_property(boss_aura_glow, "modulate", c_cyan, 0.35)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(2.00, 2.10), 0.35)
+			_aura_tween.tween_property(boss_aura_glow, "modulate", c_purple, 0.35)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(2.26, 2.36), 0.35)
+			_aura_tween.tween_property(boss_aura_glow, "modulate", c_gold, 0.35)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(2.05, 2.15), 0.35)
+		elif has_pulse:
+			# 4★ Gangster Purple pulsing glow
+			var base_c := Color(star_col.r, star_col.g, star_col.b, 0.48)
+			var peak_c := Color(star_col.lightened(0.25).r, star_col.lightened(0.25).g, star_col.lightened(0.25).b, 0.86)
+			boss_aura_glow.modulate = base_c
+			boss_aura_glow.scale = Vector2(1.82, 1.92)
+			_aura_tween = create_tween().set_loops()
+			_aura_tween.tween_property(boss_aura_glow, "modulate", peak_c, 0.42)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(2.08, 2.18), 0.42)
+			_aura_tween.tween_property(boss_aura_glow, "modulate", base_c, 0.42)
+			_aura_tween.parallel().tween_property(boss_aura_glow, "scale", Vector2(1.78, 1.88), 0.42)
+		elif has_sparks:
+			# 3★ Electric Blue aura + spark particles
+			var base_c := Color(star_col.r, star_col.g, star_col.b, 0.46)
+			var peak_c := Color(star_col.lightened(0.2).r, star_col.lightened(0.2).g, star_col.lightened(0.2).b, 0.72)
+			boss_aura_glow.modulate = base_c
+			boss_aura_glow.scale = Vector2(1.72, 1.82)
+			_aura_tween = create_tween().set_loops()
+			_aura_tween.tween_property(boss_aura_glow, "modulate", peak_c, 0.58)
+			_aura_tween.tween_property(boss_aura_glow, "modulate", base_c, 0.58)
+		else:
+			# 2★ Emerald Green subtle aura
+			boss_aura_glow.modulate = Color(star_col.r, star_col.g, star_col.b, 0.45)
+			boss_aura_glow.scale = Vector2(1.58, 1.68)
 		return
 
 	var rank: int = _rarity_rank(_highest_rarity)

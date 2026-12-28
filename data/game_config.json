@@ -19,8 +19,92 @@
       "exponent": 1.35,
       "note": "exp_to_next = round(150 * pow(level, 1.35))"
     },
-    "steal_item_drop_rate_min": 0.01,
-    "steal_item_drop_rate_max": 0.1,
+    "steal_item_drop_rate_min": 0.025,
+    "steal_item_drop_rate_max": 0.05,
+    "steal_manual_only": true,
+    "steal_shard_drop_range": [
+      1,
+      3
+    ],
+    "steal_gold_shard_mult": 2,
+    "steal_stage_brackets": [
+      {
+        "min_stage": 1,
+        "max_stage": 10,
+        "label": "Stage 1-10",
+        "primary_shard": "C",
+        "shard_weights": {
+          "C": 1.0
+        },
+        "full_item_rate": 0.025,
+        "full_item_weights": {
+          "C": 0.7,
+          "B": 0.3
+        }
+      },
+      {
+        "min_stage": 11,
+        "max_stage": 20,
+        "label": "Stage 11-20",
+        "primary_shard": "B",
+        "shard_weights": {
+          "C": 0.45,
+          "B": 0.55
+        },
+        "full_item_rate": 0.03,
+        "full_item_weights": {
+          "B": 0.7,
+          "A": 0.3
+        }
+      },
+      {
+        "min_stage": 21,
+        "max_stage": 30,
+        "label": "Stage 21-30",
+        "primary_shard": "A",
+        "shard_weights": {
+          "B": 0.45,
+          "A": 0.55
+        },
+        "full_item_rate": 0.035,
+        "full_item_weights": {
+          "A": 0.72,
+          "S": 0.28
+        }
+      },
+      {
+        "min_stage": 31,
+        "max_stage": 45,
+        "label": "Stage 31-45",
+        "primary_shard": "S",
+        "shard_weights": {
+          "A": 0.45,
+          "S": 0.55
+        },
+        "full_item_rate": 0.04,
+        "full_item_weights": {
+          "S": 0.78,
+          "LEGEND": 0.22
+        }
+      },
+      {
+        "min_stage": 46,
+        "max_stage": 9999,
+        "label": "Stage 46+",
+        "primary_shard": "LEGEND",
+        "shard_weights": {
+          "S": 0.52,
+          "LEGEND": 0.42,
+          "MYTHIC": 0.06
+        },
+        "full_item_rate": 0.05,
+        "full_item_weights": {
+          "S": 0.55,
+          "LEGEND": 0.35,
+          "MYTHIC": 0.1
+        }
+      }
+    ],
     "counter_steal_window_sec": 300,
     "bidding_window_min": 60,
     "free_envelope_interval_sec": 14400,
@@ -44,17 +128,13 @@
       "guarantee_legend_or_mythic": false
     },
     "idle_offline": {
-      "drop_rate_mult": 0.3,
+      "allow_item_drops": false,
+      "drop_rate_mult": 0.0,
       "cooldown_mult": 5,
       "max_offline_sec_free": 28800,
       "max_offline_sec_pass": 43200,
-      "max_items_per_claim": 3,
-      "allowed_rarities": [
-        "C",
-        "B",
-        "A",
-        "S"
-      ],
+      "max_items_per_claim": 0,
+      "allowed_rarities": [],
       "allow_legend_or_mythic": false,
       "welcome_back_min_sec": 1800,
       "double_claim_gems_cost": 20,
@@ -236,6 +316,24 @@
   ],
   "body_parts": {
     "total_assets": 66,
+    "single_part_reroll": {
+      "cash_base_cost": 1000,
+      "cash_cost_mult": 1.6,
+      "cash_rarity_weights": {
+        "C": 0.5,
+        "B": 0.32,
+        "A": 0.165,
+        "S": 0.015
+      },
+      "gem_cost": 15,
+      "gem_rarity_weights": {
+        "C": 0.25,
+        "B": 0.3,
+        "A": 0.27,
+        "S": 0.14,
+        "LEGEND": 0.04
+      }
+    },
     "rarity_weights": {
       "C": 0.45,
       "B": 0.3,
@@ -283,7 +381,7 @@
         "id": "hand",
         "name": "มือ / นิ้ว",
         "stat": "DEX",
-        "role": "โอกาสขโมยสำเร็จ & เรตดรอปไอเทม (เพดาน 10%)"
+        "role": "โอกาสขโมยสำเร็จ & เรตดรอปไอเทม (เพดาน 5%)"
       },
       {
         "id": "leg",
@@ -315,7 +413,148 @@
     "total_assets": 52,
     "max_equipped_slots": 3,
     "max_per_category": 1,
-    "obtain_method": "steal_and_war_loot_and_shard_craft",
+    "obtain_method": "manual_steal_and_shard_craft_and_black_market",
+    "star_merge": {
+      "max_star": 5,
+      "copies_required": 2,
+      "cash_fee_by_target_star": {
+        "2": 1500,
+        "3": 6000,
+        "4": 25000,
+        "5": 100000
+      },
+      "auras": {
+        "1": {
+          "star": 1,
+          "name_th": "1★ ธรรมดา",
+          "stat_bonus_pct": 0.0,
+          "color": "#9CA3AF",
+          "has_aura": false,
+          "spark_particles": false,
+          "pulsing_glow": false,
+          "radiant_rainbow": false
+        },
+        "2": {
+          "star": 2,
+          "name_th": "2★ ออร่ามรกต",
+          "stat_bonus_pct": 0.2,
+          "color": "#22C55E",
+          "has_aura": true,
+          "spark_particles": false,
+          "pulsing_glow": false,
+          "radiant_rainbow": false
+        },
+        "3": {
+          "star": 3,
+          "name_th": "3★ สายฟ้าคราม",
+          "stat_bonus_pct": 0.45,
+          "color": "#38BDF8",
+          "has_aura": true,
+          "spark_particles": true,
+          "pulsing_glow": false,
+          "radiant_rainbow": false
+        },
+        "4": {
+          "star": 4,
+          "name_th": "4★ ม่วงนักเลง",
+          "stat_bonus_pct": 0.8,
+          "color": "#A855F7",
+          "has_aura": true,
+          "spark_particles": true,
+          "pulsing_glow": true,
+          "radiant_rainbow": false
+        },
+        "5": {
+          "star": 5,
+          "name_th": "5★ ออร่าจักรพรรดิ",
+          "stat_bonus_pct": 1.3,
+          "color": "#FACC15",
+          "has_aura": true,
+          "spark_particles": true,
+          "pulsing_glow": true,
+          "radiant_rainbow": true
+        }
+      }
+    },
+    "enhancement": {
+      "max_enhance": 10,
+      "stat_bonus_per_level": 0.12,
+      "break_min_target_level": 6,
+      "broadcast_levels": [
+        7,
+        10
+      ],
+      "success_rates": {
+        "1": 1.0,
+        "2": 1.0,
+        "3": 1.0,
+        "4": 0.75,
+        "5": 0.6,
+        "6": 0.45,
+        "7": 0.35,
+        "8": 0.25,
+        "9": 0.15,
+        "10": 0.1
+      },
+      "base_cash_by_target_level": {
+        "1": 300,
+        "2": 600,
+        "3": 1200,
+        "4": 2500,
+        "5": 5000,
+        "6": 10000,
+        "7": 20000,
+        "8": 40000,
+        "9": 80000,
+        "10": 150000
+      },
+      "rarity_cash_mult": {
+        "C": 1.0,
+        "B": 1.5,
+        "A": 2.5,
+        "S": 4.0,
+        "LEGEND": 7.0,
+        "MYTHIC": 12.0
+      },
+      "shards_by_target_level": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "4": 2,
+        "5": 3,
+        "6": 4,
+        "7": 5,
+        "8": 6,
+        "9": 8,
+        "10": 10
+      },
+      "break_by_rarity": {
+        "C": {
+          "duration_sec": 3600,
+          "repair_gems": 10
+        },
+        "B": {
+          "duration_sec": 7200,
+          "repair_gems": 20
+        },
+        "A": {
+          "duration_sec": 14400,
+          "repair_gems": 35
+        },
+        "S": {
+          "duration_sec": 28800,
+          "repair_gems": 60
+        },
+        "LEGEND": {
+          "duration_sec": 57600,
+          "repair_gems": 100
+        },
+        "MYTHIC": {
+          "duration_sec": 86400,
+          "repair_gems": 150
+        }
+      }
+    },
     "rarity_weights": {
       "C": 0.48,
       "B": 0.3,
@@ -1305,6 +1544,21 @@
   },
   "item_shards": {
     "craft_recipes": {
+      "C": {
+        "shards_req": 10,
+        "cash_fee": 1000,
+        "choose_slot": true
+      },
+      "B": {
+        "shards_req": 15,
+        "cash_fee": 3500,
+        "choose_slot": true
+      },
+      "A": {
+        "shards_req": 20,
+        "cash_fee": 12000,
+        "choose_slot": true
+      },
       "S": {
         "shards_req": 30,
         "cash_fee": 50000,
@@ -1940,15 +2194,27 @@
     "daily_quest_chests": [
       {
         "points": 30,
-        "reward": "cash + exp"
+        "gems": 5,
+        "cash": 1500,
+        "stage_shards": 0,
+        "oliang_energy": 0,
+        "reward": "5 Gems + 1,500 Cash"
       },
       {
         "points": 60,
-        "reward": "oliang_refill + arena_ticket"
+        "gems": 10,
+        "cash": 0,
+        "stage_shards": 5,
+        "oliang_energy": 0,
+        "reward": "10 Gems + 5 Stage Shards"
       },
       {
         "points": 100,
-        "reward": "gems + 2 S_shards + secret_warehouse_steal_1"
+        "gems": 15,
+        "cash": 0,
+        "stage_shards": 10,
+        "oliang_energy": 1,
+        "reward": "15 Gems + 1 Oliang Energy + 10 Stage Shards"
       }
     ]
   },
@@ -2580,6 +2846,88 @@
         "shard_per_level": 0.005,
         "tint": "#a855f7",
         "short_tag": "หมอดู"
+      }
+    ]
+  },
+  "black_market": {
+    "title_th": "ตลาดมืด 2499",
+    "currency": "gems",
+    "closed_loop": true,
+    "allow_real_money_cashout": false,
+    "unlock_tier": 2,
+    "unlock_level": 10,
+    "tax_pct": 0.1,
+    "price_bands_by_rarity": {
+      "C": {
+        "min_gems": 10,
+        "max_gems": 50
+      },
+      "B": {
+        "min_gems": 25,
+        "max_gems": 150
+      },
+      "A": {
+        "min_gems": 60,
+        "max_gems": 400
+      },
+      "S": {
+        "min_gems": 150,
+        "max_gems": 1200
+      },
+      "LEGEND": {
+        "min_gems": 400,
+        "max_gems": 3500
+      },
+      "MYTHIC": {
+        "min_gems": 1000,
+        "max_gems": 10000
+      }
+    },
+    "mock_listings": [
+      {
+        "listing_id": "bm_mock_01",
+        "seller_name": "เฮียกวงเยาวราช",
+        "seller_soi": "ซอย 3 (พระนคร)",
+        "item_id": "wp_iron_pipe",
+        "star": 2,
+        "enhance": 3,
+        "price_gems": 45
+      },
+      {
+        "listing_id": "bm_mock_02",
+        "seller_name": "เจ๊แหม่มบางลำพู",
+        "seller_soi": "ซอย 5 (พระนคร)",
+        "item_id": "am_silver_naga_2499",
+        "star": 3,
+        "enhance": 5,
+        "price_gems": 160
+      },
+      {
+        "listing_id": "bm_mock_03",
+        "seller_name": "แดงไบเล่ย์",
+        "seller_soi": "ซอย 1 (พระนคร)",
+        "item_id": "wp_gold_sandal",
+        "star": 4,
+        "enhance": 7,
+        "price_gems": 480
+      },
+      {
+        "listing_id": "bm_mock_04",
+        "seller_name": "เจ้าสัวท่าเรือ",
+        "seller_soi": "ซอย 8 (ธนบุรี)",
+        "item_id": "wp_gold_guitar",
+        "star": 5,
+        "enhance": 8,
+        "price_gems": 1800
+      },
+      {
+        "listing_id": "bm_mock_05",
+        "seller_name": "เสือดำปากตลาด",
+        "seller_soi": "ซอย 2 (พระนคร)",
+        "item_id": "am_wooden_salika",
+        "star": 2,
+        "enhance": 2,
+        "price_gems": 40
       }
     ]
   }

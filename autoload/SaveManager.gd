@@ -123,7 +123,11 @@ func _create_default_state() -> Dictionary:
 		"tutorial_guarantee_claimed": false,
 		"tutorial_first_steal_done": false,
 		"tier_guarantees_claimed": [],
-		"shards": {"S": 0, "LEGEND": 0, "MYTHIC": 0},
+		"shards": {"C": 0, "B": 0, "A": 0, "S": 0, "LEGEND": 0, "MYTHIC": 0},
+		"single_part_cash_reroll": {"day": "", "count": 0},
+		"black_market_listings": [],
+		"black_market_sales_history": [],
+		"black_market_seeded": false,
 		"last_claim_ts": now_ts,
 		"pending_idle_reward": {},
 		"active_exp": 0.0,
@@ -472,6 +476,7 @@ func _process_active_tick(delta_sec: float) -> void:
 		_emit_stamina_sync()
 	_tick_flash_hot_time(now_ts)
 	_prune_pending_counters(now_ts)
+	_check_expired_broken_equipment(now_ts)
 
 	var active_mult: float = float(computed_stats.get("active_exp_mult", _get_base_active_exp_multiplier()))
 	state["active_seconds_played"] = float(state.get("active_seconds_played", 0.0)) + delta_sec
@@ -546,9 +551,11 @@ func _get_max_active_exp_multiplier() -> float:
 func recalculate_stats() -> Dictionary:
 	var tier_num: int = int(state.get("tier", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
-	var min_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01))
-	var max_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.10))
-	var base_drop: float = float(tier_data.get("base_item_drop_rate", min_drop))
+	var cur_stage: int = maxi(int(state.get("current_stage", 1)), 1)
+	var stage_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
+	var min_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.025))
+	var max_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.05))
+	var base_drop: float = clampf(float(stage_bracket.get("full_item_rate", min_drop)), min_drop, max_drop)
 
 	var stats: Dictionary = {
 		"PWR": 0.0,
@@ -599,16 +606,20 @@ func recalculate_stats() -> Dictionary:
 				stats[stat_key] = float(stats[stat_key]) + bonus_pct
 
 	# 2. Equipment bonuses (4 categories: weapon, amulet, drip, flex; max 3 active slots)
+	# Patch G: Apply 1★–5★ Star Aura & +1..+10 Enhance stat multipliers; broken items grant ZERO stats/passives!
 	var equip_all_stats_pct: float = 0.0
 	var equip_anti_steal_pct: float = 0.0
 	var equip_dict: Dictionary = state.get("equipment", {})
+	var now_stat_ts: int = int(Time.get_unix_time_from_system())
 	for slot_id in equip_dict.keys():
 		var item_entry: Variant = equip_dict[slot_id]
 		if item_entry is Dictionary and not (item_entry as Dictionary).is_empty():
 			var item_dict: Dictionary = item_entry
-			var mods: Variant = item_dict.get("mod", item_dict.get("stats", item_dict.get("stat_mods", {})))
-			if mods is Dictionary:
-				_apply_mod_dict(stats, mods as Dictionary)
+			if is_item_broken(item_dict, now_stat_ts):
+				continue
+			var eff_mods: Dictionary = ConfigManager.compute_equipment_effective_stats(item_dict)
+			if not eff_mods.is_empty():
+				_apply_mod_dict(stats, eff_mods)
 			var ptype: String = str(item_dict.get("passive_type", "none"))
 			var pval: float = float(item_dict.get("passive_value", 0.0))
 			match ptype:
@@ -834,10 +845,8 @@ func recalculate_stats() -> Dictionary:
 	stats["cash_bonus_pct"] = float(total_cha) * 0.02 + float(stats["crew_cash_mult"])
 	stats["move_gauge_bonus_pct"] = float(total_aura) * 0.015
 
-	# 6. Derive item_drop_rate (1 DEX = +0.1% drop) and enforce hard cap [0.01, 0.10]
-	var dex_drop_bonus: float = float(total_dex) * 0.001
-	var final_drop_rate: float = clampf(float(stats["item_drop_rate"]) + dex_drop_bonus, min_drop, max_drop)
-	stats["item_drop_rate"] = final_drop_rate
+	# 6. Patch G: Stage-gated halved full-item drop rate (2.5%-5.0% hard cap to protect Black Market value)
+	stats["item_drop_rate"] = clampf(base_drop, min_drop, max_drop)
 
 	# 7. Derive effective steal_cooldown_sec (AGI + cooldown_reduce_pct)
 	var base_steal_cd: float = float(tier_data.get("steal_cooldown_sec", 60.0))
@@ -1252,7 +1261,7 @@ func unlock_equipment_slot(slot_id: String) -> Dictionary:
 func add_item_to_inventory(item_data: Dictionary) -> void:
 	if item_data.is_empty():
 		return
-	var item_copy: Dictionary = item_data.duplicate(true)
+	var item_copy: Dictionary = normalize_equipment_instance(item_data)
 	var cat_id: String = ConfigManager.normalize_equipment_category(str(item_copy.get("category", item_copy.get("slot_id", ""))))
 	if not cat_id.is_empty():
 		item_copy["category"] = cat_id
@@ -1261,7 +1270,7 @@ func add_item_to_inventory(item_data: Dictionary) -> void:
 	inv.append(item_copy)
 	state["inventory"] = inv
 
-	var cid: String = str(item_copy.get("id", item_copy.get("catalog_id", item_copy.get("name", ""))))
+	var cid: String = str(item_copy.get("item_id", item_copy.get("id", item_copy.get("catalog_id", item_copy.get("name", "")))))
 	if not cid.is_empty():
 		register_codex_unlock("items", cid)
 		if cat_id == "amulet":
@@ -1292,7 +1301,7 @@ func get_equipped_items_list() -> Array[Dictionary]:
 	for cat_id in ["weapon", "amulet", "drip", "flex"]:
 		var entry: Variant = equip_dict.get(cat_id, {})
 		if entry is Dictionary and not (entry as Dictionary).is_empty():
-			var d: Dictionary = (entry as Dictionary).duplicate(true)
+			var d: Dictionary = normalize_equipment_instance(entry as Dictionary)
 			d["category"] = cat_id
 			d["slot_id"] = cat_id
 			result.append(d)
@@ -1334,7 +1343,10 @@ func get_equipped_passives() -> Dictionary:
 		"flirt_mult": 1.0,
 		"golden_aura": false,
 	}
+	var now_ts: int = int(Time.get_unix_time_from_system())
 	for item in get_equipped_items_list():
+		if is_item_broken(item, now_ts):
+			continue
 		var cat_id: String = str(item.get("category", ""))
 		var rarity: String = str(item.get("rarity", "C")).to_upper()
 		if cat_id == "amulet" and rarity in ["S", "LEGEND", "MYTHIC"]:
@@ -1544,10 +1556,12 @@ func get_steal_cooldown_remaining() -> float:
 	return maxf(0.0, end_ts - now_sec)
 
 
-func get_steal_item_drop_rate() -> float:
-	var min_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.01))
-	var max_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.10))
-	var raw_rate: float = float(computed_stats.get("item_drop_rate", min_drop))
+func get_steal_item_drop_rate(stage_override: int = -1) -> float:
+	var st: int = maxi(stage_override if stage_override > 0 else int(state.get("current_stage", 1)), 1)
+	var bracket: Dictionary = ConfigManager.get_steal_stage_bracket(st)
+	var min_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.025))
+	var max_drop: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.05))
+	var raw_rate: float = float(bracket.get("full_item_rate", min_drop))
 	return clampf(raw_rate, min_drop, max_drop)
 
 
@@ -1607,6 +1621,7 @@ func create_first_steal_tutorial_weapon() -> Dictionary:
 	var stats_dict: Dictionary = {"PWR": 8, "DEX": 3}
 	return {
 		"uid": uid,
+		"item_id": "wp_taped_bat_2499",
 		"id": "wp_taped_bat_2499",
 		"catalog_id": "wp_taped_bat_2499",
 		"category": "weapon",
@@ -1614,6 +1629,10 @@ func create_first_steal_tutorial_weapon() -> Dictionary:
 		"name": "ไม้เบสบอลพันเทป 2499",
 		"name_th": "ไม้เบสบอลพันเทป 2499",
 		"rarity": "B",
+		"star": 1,
+		"enhance": 0,
+		"broken_until_ts": 0,
+		"bound": false,
 		"frame_style": "bronze_trim",
 		"stats": stats_dict.duplicate(true),
 		"mod": stats_dict,
@@ -1653,6 +1672,8 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 	if not is_first_steal_ftue:
 		state["steal_cooldown_end_ts"] = Time.get_unix_time_from_system() + eff_cd
 
+	var cur_stage: int = maxi(int(state.get("current_stage", 1)), 1)
+	var stage_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
 	var target_name: String = str(target_data.get("name", "ขาจรในซอย"))
 	var target_type: String = str(target_data.get("type", "npc"))
 	var target_tier: int = maxi(int(target_data.get("tier", 1)), 1)
@@ -1661,16 +1682,20 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 	var anti_steal_info: Dictionary = NetworkService.calculate_steal_chance(base_success_chance, target_data)
 	var success_chance: float = 1.0 if is_first_steal_ftue else float(anti_steal_info.get("effective_chance", base_success_chance))
 	var target_anti_steal_pct: float = float(anti_steal_info.get("anti_steal_pct", 0.0))
-	var base_drop_rate: float = get_steal_item_drop_rate()
+	var base_drop_rate: float = get_steal_item_drop_rate(cur_stage)
+	var max_hard_cap: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.05))
 	var clean_zone: String = timing_zone.strip_edges().to_lower()
 	var drop_mult: float = 1.5 if clean_zone == "gold" else 1.0
-	var drop_rate: float = 1.0 if is_first_steal_ftue else clampf(base_drop_rate * drop_mult, 0.01, 0.15)
+	var drop_rate: float = 1.0 if is_first_steal_ftue else clampf(base_drop_rate * drop_mult, 0.025, max_hard_cap)
 	var stats_dict: Dictionary = state.get("user_activity_stats", {})
 	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
 
 	var result: Dictionary = {
 		"ok": true,
 		"success": false,
+		"manual_only": true,
+		"stage": cur_stage,
+		"stage_bracket": str(stage_bracket.get("label", "Stage 1-10")),
 		"timing_zone": clean_zone,
 		"counter_slapped": false,
 		"gold_bonus_applied": clean_zone == "gold",
@@ -1680,9 +1705,11 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"target_tier": target_tier,
 		"success_chance": success_chance,
 		"target_anti_steal_pct": target_anti_steal_pct,
+		"base_drop_rate": base_drop_rate,
 		"drop_rate": drop_rate,
 		"cash_gained": 0,
 		"fine_paid": 0,
+		"shards_gained": {},
 		"dropped_item": {},
 		"is_rare_celebration": false,
 		"pending_counter": {},
@@ -1721,6 +1748,26 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		stats_dict["steal_success"] = int(stats_dict.get("steal_success", 0)) + 1
 		state["user_activity_stats"] = stats_dict
 
+		# Patch G: 100% Guaranteed Stage-Gated Shard Drop (1-3 Shards; Gold Sweet Spot = 2x Shards!)
+		var shard_range_var: Variant = ConfigManager.get_constant("steal_shard_drop_range", [1, 3])
+		var sh_min: int = int((shard_range_var as Array)[0]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 1) else 1
+		var sh_max: int = int((shard_range_var as Array)[1]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 2) else 3
+		var base_shard_cnt: int = randi_range(maxi(sh_min, 1), maxi(sh_max, sh_min))
+		var gold_shard_mult: int = maxi(int(ConfigManager.get_constant("steal_gold_shard_mult", 2)), 1) if clean_zone == "gold" else 1
+		var shard_amt: int = base_shard_cnt * gold_shard_mult
+		var shard_weights: Dictionary = stage_bracket.get("shard_weights", {"C": 1.0}) as Dictionary
+		var shard_rarity: String = ConfigManager.roll_weighted(shard_weights)
+		if shard_rarity.is_empty():
+			shard_rarity = str(stage_bracket.get("primary_shard", "C"))
+		add_shards(shard_rarity, shard_amt)
+		result["shards_gained"] = {
+			"type": shard_rarity,
+			"amount": shard_amt,
+			"base_amount": base_shard_cnt,
+			"gold_mult": gold_shard_mult,
+			"stage_bracket": str(stage_bracket.get("label", "Stage 1-10")),
+		}
+
 		# Track consecutive steals -> 3 in a row posts a Wanted Poster via NetworkService!
 		var streak: int = int(state.get("steal_consecutive_count", 0)) + 1
 		state["steal_consecutive_count"] = streak
@@ -1743,7 +1790,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 				result["wanted_triggered"] = true
 				result["wanted_poster"] = wanted_res.get("poster", {})
 
-		# Stage 2: Steal-Only Item Drop roll (guaranteed Grade B weapon on first steal; Gold Sweet Spot gives x1.5 drop)
+		# Stage 2: Manual Steal-Only Full-Item Drop roll (Stage-gated 2.5% - 5.0% hard cap; Gold boosts roll up to 5.0% cap)
 		var dropped_item: Dictionary = {}
 		if is_first_steal_ftue:
 			state["tutorial_first_steal_done"] = true
@@ -1751,17 +1798,21 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 			add_item_to_inventory(dropped_item)
 			result["dropped_item"] = dropped_item
 			EventBus.post_auto_log(
-				"ล้วงครั้งแรกปังมาก! %s ฉก [%s] %s (+8 PWR) จาก %s!" % [
+				"ล้วงครั้งแรกปังมาก! %s ฉก [%s] %s (+8 PWR) + %d เศษ %s Shard จาก %s!" % [
 					player_name,
 					str(dropped_item.get("rarity", "B")),
 					str(dropped_item.get("name", "")),
+					shard_amt,
+					shard_rarity,
 					target_name,
 				],
 				"steal"
 			)
 		elif randf() < drop_rate:
 			var pref_slot: String = "amulet" if (clean_zone == "gold" and randf() < 0.45) else ""
-			dropped_item = ConfigManager.generate_random_equipment_item(pref_slot)
+			var item_weights: Dictionary = stage_bracket.get("full_item_weights", {"C": 0.7, "B": 0.3}) as Dictionary
+			var rolled_item_rarity: String = ConfigManager.roll_weighted(item_weights)
+			dropped_item = ConfigManager.generate_random_equipment_item(pref_slot, rolled_item_rarity)
 			if not dropped_item.is_empty():
 				add_item_to_inventory(dropped_item)
 				result["dropped_item"] = dropped_item
@@ -1769,20 +1820,24 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 				if RARE_DROP_RARITIES.has(rarity_str):
 					result["is_rare_celebration"] = true
 					EventBus.post_auto_log(
-						"แตกแตนทั้งซอย! %s ล้วงได้ [%s] %s จาก %s!"% [
+						"แตกแตนทั้งซอย! %s ล้วงได้ [%s] %s + %d %s Shards จาก %s!"% [
 							player_name,
 							rarity_str,
 							str(dropped_item.get("name", "")),
+							shard_amt,
+							shard_rarity,
 							target_name,
 						],
 						"rare_drop"
 					)
 				else:
 					EventBus.post_auto_log(
-						"%s ล้วงกระเป๋า %s ได้เงิน +%d Cash และหยิบติดมือ [%s] %s"% [
+						"%s ล้วงกระเป๋า %s ได้ +%d Cash + %d %s Shards และหยิบ [%s] %s"% [
 							player_name,
 							target_name,
 							cash_loot,
+							shard_amt,
+							shard_rarity,
 							rarity_str,
 							str(dropped_item.get("name", "")),
 						],
@@ -1815,11 +1870,13 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 				var hide_name: bool = has_combo("silent_thief") and randf() < 0.35
 				var actor_txt: String = "มือดีนิรนาม" if hide_name else player_name
 				EventBus.post_auto_log(
-					"%s แอบล้วง %s (ผู้เล่น T%d) ได้ +%d Cash — รอลุ้นจับคาหนังคาเขา %d นาที!"% [
+					"%s แอบล้วง %s (ผู้เล่น T%d) ได้ +%d Cash + %d %s Shards — รอลุ้นจับคาหนังคาเขา %d นาที!"% [
 						actor_txt,
 						target_name,
 						target_tier,
 						cash_loot,
+						shard_amt,
+						shard_rarity,
 						int(round(float(window_sec) / 60.0)),
 					],
 					"steal"
@@ -1827,13 +1884,13 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		else:
 			if dropped_item.is_empty():
 				var role_suffix: String = " (%s)" % target_role if not target_role.is_empty() else ""
-				var gold_suffix: String = " [จังหวะทอง x1.5!]" if clean_zone == "gold" else ""
+				var gold_suffix: String = " [จังหวะทอง Shards x2!]" if clean_zone == "gold" else ""
 				EventBus.post_auto_log(
-					"%s ล้วง %s%s สำเร็จทันที! รับ +%d Cash%s"% [player_name, target_name, role_suffix, cash_loot, gold_suffix],
+					"%s ล้วง %s%s สำเร็จ! รับ +%d Cash + %d %s Shards%s"% [player_name, target_name, role_suffix, cash_loot, shard_amt, shard_rarity, gold_suffix],
 					"steal"
 				)
 	else:
-		# Failed steal -> NEVER drops item, resets consecutive streak, increments steal_caught, public shaming
+		# Failed steal -> NEVER drops item or shards, resets consecutive streak, increments steal_caught, public shaming
 		state["steal_consecutive_count"] = 0
 		result["steal_consecutive"] = 0
 		result["counter_slapped"] = (clean_zone == "red")
@@ -3994,50 +4051,8 @@ func calculate_idle_offline_reward(override_elapsed_sec: float = -1.0) -> Dictio
 	var cash_earned: int = maxi(int(round(cash_per_min * elapsed_min)), 1)
 	var exp_earned: int = maxi(int(round(exp_per_min * elapsed_min)), 1)
 
-	# O(1) Idle item drop calculation: drop rate x0.30 (-70%), cooldown x5.0, max 3 items, NO Legend/Mythic
-	var drop_rate_mult: float = float(idle_cfg.get("drop_rate_mult", 0.30))
-	var cd_mult: float = maxf(float(idle_cfg.get("cooldown_mult", 5.0)), 1.0)
-	var max_items: int = maxi(int(idle_cfg.get("max_items_per_claim", 3)), 0)
-	var allow_lm: bool = bool(idle_cfg.get("allow_legend_or_mythic", false))
-	var allowed_raw: Variant = idle_cfg.get("allowed_rarities", ["C", "B", "A", "S"])
-	var allowed_rarities: Array[String] = []
-	if allowed_raw is Array:
-		for r_entry in (allowed_raw as Array):
-			var r_str: String = str(r_entry).strip_edges().to_upper()
-			if not allow_lm and (r_str == "LEGEND" or r_str == "MYTHIC"):
-				continue
-			if not r_str.is_empty():
-				allowed_rarities.append(r_str)
-	if allowed_rarities.is_empty():
-		allowed_rarities = ["C", "B", "A", "S"]
-
-	var base_cd: float = maxf(float(computed_stats.get("steal_cooldown_sec", 60.0)), 5.0)
-	var idle_cd: float = base_cd * cd_mult
-	var idle_cycles: float = floor(elapsed_sec / idle_cd)
-	var base_drop: float = clampf(float(computed_stats.get("item_drop_rate", 0.01)), 0.01, 0.10)
-	var idle_drop_rate: float = base_drop * drop_rate_mult
-	var expected_drops: float = idle_cycles * idle_drop_rate
-	var guaranteed_whole: int = int(floor(expected_drops))
-	var fractional: float = expected_drops - float(guaranteed_whole)
-	var item_count: int = guaranteed_whole + (1 if randf() < fractional else 0)
-	item_count = clampi(item_count, 0, max_items)
-
-	var base_weights: Dictionary = ConfigManager.get_equipment_rarity_weights()
-	var idle_weights: Dictionary = {}
-	for r_key in allowed_rarities:
-		if base_weights.has(r_key):
-			idle_weights[r_key] = float(base_weights[r_key])
-		else:
-			idle_weights[r_key] = 0.1
-
+	# Patch G: Offline idle grants Cash/EXP ONLY — zero automated pickpocket item/shard drops!
 	var items: Array[Dictionary] = []
-	for _i in range(item_count):
-		var rolled_r: String = ConfigManager.roll_weighted(idle_weights)
-		if rolled_r.is_empty() or (not allow_lm and (rolled_r == "LEGEND" or rolled_r == "MYTHIC")):
-			rolled_r = "C"
-		var it: Dictionary = ConfigManager.generate_random_equipment_item("", rolled_r)
-		if not it.is_empty():
-			items.append(it)
 
 	return {
 		"ready": elapsed_sec >= min_sec or override_elapsed_sec >= 0.0,
@@ -4047,9 +4062,10 @@ func calculate_idle_offline_reward(override_elapsed_sec: float = -1.0) -> Dictio
 		"cash": cash_earned,
 		"exp": exp_earned,
 		"items": items,
-		"drop_rate_mult": drop_rate_mult,
-		"cooldown_mult": cd_mult,
-		"max_items_per_claim": max_items,
+		"automated_steal_disabled": true,
+		"drop_rate_mult": 0.0,
+		"cooldown_mult": float(idle_cfg.get("cooldown_mult", 5.0)),
+		"max_items_per_claim": 0,
 		"double_claim_gems_cost": int(idle_cfg.get("double_claim_gems_cost", 20)),
 		"double_claim_allow_share": bool(idle_cfg.get("double_claim_allow_share", true)),
 	}
@@ -4102,14 +4118,8 @@ func claim_idle_offline_reward(mode: String = "normal") -> Dictionary:
 	add_cash(final_cash)
 	add_exp(final_exp, true)
 
+	# Patch G: Offline idle grants Cash/EXP only (manual pickpocket required for items/shards)
 	var granted_items: Array[Dictionary] = []
-	var raw_items: Variant = pending.get("items", [])
-	if raw_items is Array:
-		for entry in (raw_items as Array):
-			if entry is Dictionary:
-				var it_copy: Dictionary = (entry as Dictionary).duplicate(true)
-				add_item_to_inventory(it_copy)
-				granted_items.append(it_copy)
 
 	state["last_claim_ts"] = int(Time.get_unix_time_from_system())
 	state["pending_idle_reward"] = {}
@@ -4126,11 +4136,10 @@ func claim_idle_offline_reward(mode: String = "normal") -> Dictionary:
 	}
 	EventBus.idle_reward_claimed.emit(result, doubled)
 	EventBus.post_auto_log(
-		"ตื่นมาซอยเป็นไงบ้าง? รับ%s Cash +%d | EXP +%d | ไอเทม %d ชิ้น"% [
+		"ตื่นมาซอยเป็นไงบ้าง? รับ%s Cash +%d | EXP +%d (ไอเทม/Shard ดรอปจากการกดล้วงมือเท่านั้น)"% [
 			" x2! " if doubled else " ",
 			final_cash,
 			final_exp,
-			granted_items.size(),
 		],
 		"idle"
 	)
@@ -4141,6 +4150,9 @@ func get_shards() -> Dictionary:
 	var raw: Variant = state.get("shards", {})
 	var d: Dictionary = raw as Dictionary if raw is Dictionary else {}
 	return {
+		"C": maxi(int(d.get("C", 0)), 0),
+		"B": maxi(int(d.get("B", 0)), 0),
+		"A": maxi(int(d.get("A", 0)), 0),
 		"S": maxi(int(d.get("S", 0)), 0),
 		"LEGEND": maxi(int(d.get("LEGEND", 0)), 0),
 		"MYTHIC": maxi(int(d.get("MYTHIC", 0)), 0),
@@ -4149,7 +4161,7 @@ func get_shards() -> Dictionary:
 
 func add_shards(shard_type: String, amount: int) -> void:
 	var key: String = shard_type.strip_edges().to_upper()
-	if not (key in ["S", "LEGEND", "MYTHIC"]):
+	if not (key in ["C", "B", "A", "S", "LEGEND", "MYTHIC"]):
 		return
 	var shards: Dictionary = get_shards()
 	shards[key] = maxi(int(shards.get(key, 0)) + amount, 0)
@@ -5357,43 +5369,54 @@ func claim_daily_quest_chest(chest_points: int) -> Dictionary:
 	if claimed.has(chest_points):
 		return {"ok": false, "reason": "already_claimed"}
 
+	var chest_cfg: Dictionary = {}
+	for ch in ConfigManager.get_daily_quest_chests_config():
+		if int(ch.get("points", 0)) == chest_points:
+			chest_cfg = ch
+			break
+	if chest_cfg.is_empty():
+		return {"ok": false, "reason": "invalid_chest"}
+
 	claimed.append(chest_points)
 	dq["claimed_chests"] = claimed
 	state["daily_quests"] = dq
 
+	var cur_stage: int = get_current_stage()
+	var stage_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
+	var stage_shard_type: String = str(stage_bracket.get("primary_shard", "C"))
+	var gems_gain: int = maxi(int(chest_cfg.get("gems", 0)), 0)
+	var cash_gain: int = maxi(int(chest_cfg.get("cash", 0)), 0)
+	var shards_gain: int = maxi(int(chest_cfg.get("stage_shards", 0)), 0)
+	var oliang_gain: int = maxi(int(chest_cfg.get("oliang_energy", 0)), 0)
+
 	var reward_summary: Dictionary = {}
-	match chest_points:
-		30:
-			add_cash(1500)
-			add_exp(500, false)
-			reward_summary = {"cash": 1500, "exp": 500}
-		60:
-			var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
-			var stam_dict: Dictionary = state.get("stamina", {})
-			stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 3))
-			state["stamina"] = stam_dict
-			ensure_arena_daily_reset()
-			var arena: Dictionary = state.get("boxing_arena", {}) as Dictionary
-			arena["pvp_tickets"] = int(arena.get("pvp_tickets", 0)) + 1
-			state["boxing_arena"] = arena
-			_emit_stamina_sync()
-			reward_summary = {"oliang_refill": 1, "arena_ticket": 1}
-		100:
-			add_gems(30)
-			add_shards("S", 2)
-			var tw_var: Variant = state.get("territory_war", {})
-			var tw: Dictionary = tw_var as Dictionary if tw_var is Dictionary else {}
-			tw["warehouse_loot_charges"] = int(tw.get("warehouse_loot_charges", 0)) + 1
-			state["territory_war"] = tw
-			reward_summary = {"gems": 30, "s_shards": 2, "warehouse_loot_charges": 1}
-		_:
-			return {"ok": false, "reason": "invalid_chest"}
+	if gems_gain > 0:
+		add_gems(gems_gain)
+		reward_summary["gems"] = gems_gain
+	if cash_gain > 0:
+		add_cash(cash_gain)
+		reward_summary["cash"] = cash_gain
+	if shards_gain > 0:
+		add_shards(stage_shard_type, shards_gain)
+		reward_summary["shard_type"] = stage_shard_type
+		reward_summary["shards"] = shards_gain
+	if oliang_gain > 0:
+		var now_ts: int = int(Time.get_unix_time_from_system())
+		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
+		var steal_max: int = int(stam_cfg.get("steal_max", 3))
+		var stam_dict: Dictionary = state.get("stamina", {})
+		stam_dict["steal_current"] = steal_max
+		stam_dict["steal_last_ts"] = now_ts
+		state["stamina"] = stam_dict
+		state["steal_cooldown_end_ts"] = 0.0
+		_emit_stamina_sync()
+		reward_summary["oliang_energy"] = oliang_gain
 
 	state["battle_pass_xp"] = int(state.get("battle_pass_xp", 0)) + chest_points
 	state["battle_pass_level"] = clampi(1 + int(floor(float(state["battle_pass_xp"]) / 100.0)), 1, 30)
 	save_game()
 	EventBus.daily_quests_updated.emit(total_pts)
-	EventBus.post_auto_log("เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ!"% chest_points, "quest")
+	EventBus.post_auto_log("เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ! (+%d Gems)" % [chest_points, gems_gain], "quest")
 	return {"ok": true, "chest_points": chest_points, "rewards": reward_summary}
 
 
@@ -5504,15 +5527,17 @@ func get_current_stage() -> int:
 func advance_stage() -> int:
 	var next_stage: int = get_current_stage() + 1
 	state["current_stage"] = next_stage
+	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(next_stage)
-	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle เพิ่มขึ้น!)"% next_stage, "stage")
+	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle & เรต Shard เพิ่มขึ้น!)"% next_stage, "stage")
 	return next_stage
 
 
 func set_current_stage(stage_num: int) -> int:
 	var target: int = maxi(stage_num, 1)
 	state["current_stage"] = target
+	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(target)
 	return target
@@ -6137,3 +6162,727 @@ func claim_passing_cart_reward(reward_type: String, stage_num: int = -1, doubled
 	EventBus.passing_cart_claimed.emit(res)
 	EventBus.post_auto_log("%s — %s" % [str(res["title"]), str(res["summary"])], "patrol")
 	return res
+
+
+# ==============================================================================
+# PATCH G: Deep Item Economy (1★–5★ Star Merge, +1..+10 Enhance & Repair,
+#          Single-Part Cash/Gem Reroll, Closed-Loop Black Market Mock)
+# ==============================================================================
+
+
+func normalize_equipment_instance(item_data: Dictionary) -> Dictionary:
+	var d: Dictionary = item_data.duplicate(true)
+	var iid: String = str(d.get("item_id", d.get("id", d.get("catalog_id", "")))).strip_edges()
+	if not iid.is_empty():
+		d["item_id"] = iid
+		d["id"] = iid
+		d["catalog_id"] = iid
+	if str(d.get("uid", "")).strip_edges().is_empty():
+		var cat_fallback: String = str(d.get("category", d.get("slot_id", "weapon")))
+		d["uid"] = "eq_%s_%d_%d" % [cat_fallback, Time.get_ticks_usec(), randi_range(100, 999)]
+	d["star"] = clampi(int(d.get("star", 1)), 1, 5)
+	d["enhance"] = clampi(int(d.get("enhance", 0)), 0, 10)
+	d["broken_until_ts"] = maxi(int(d.get("broken_until_ts", 0)), 0)
+	d["bound"] = bool(d.get("bound", false))
+	return d
+
+
+func is_item_broken(item_data: Dictionary, now_ts: int = -1) -> bool:
+	var cur_ts: int = now_ts if now_ts >= 0 else int(Time.get_unix_time_from_system())
+	return int(item_data.get("broken_until_ts", 0)) > cur_ts
+
+
+func get_item_break_remaining_sec(item_data: Dictionary, now_ts: int = -1) -> int:
+	var cur_ts: int = now_ts if now_ts >= 0 else int(Time.get_unix_time_from_system())
+	return maxi(int(item_data.get("broken_until_ts", 0)) - cur_ts, 0)
+
+
+func _check_expired_broken_equipment(now_ts: int) -> void:
+	var changed_any: bool = false
+	var inv: Array = state.get("inventory", [])
+	for i in range(inv.size()):
+		if inv[i] is Dictionary:
+			var it: Dictionary = inv[i] as Dictionary
+			var bts: int = int(it.get("broken_until_ts", 0))
+			if bts > 0 and bts <= now_ts:
+				it["broken_until_ts"] = 0
+				inv[i] = it
+				changed_any = true
+
+	var equip_changed_flag: bool = false
+	var equip_dict: Dictionary = state.get("equipment", {})
+	for cat_id in equip_dict.keys():
+		var eq_entry: Variant = equip_dict[cat_id]
+		if eq_entry is Dictionary and not (eq_entry as Dictionary).is_empty():
+			var eq_d: Dictionary = eq_entry as Dictionary
+			var bts: int = int(eq_d.get("broken_until_ts", 0))
+			if bts > 0 and bts <= now_ts:
+				eq_d["broken_until_ts"] = 0
+				equip_dict[cat_id] = eq_d
+				equip_changed_flag = true
+				changed_any = true
+
+	if changed_any:
+		state["inventory"] = inv
+		state["equipment"] = equip_dict
+		recalculate_stats()
+		save_game()
+		EventBus.inventory_changed.emit(inv)
+		if equip_changed_flag:
+			EventBus.equipment_changed.emit(equip_dict)
+
+
+func _find_inventory_index_by_uid(item_uid: String) -> int:
+	var inv: Array = state.get("inventory", [])
+	for i in range(inv.size()):
+		if inv[i] is Dictionary and str((inv[i] as Dictionary).get("uid", "")) == item_uid:
+			return i
+	return -1
+
+
+func _sync_inventory_item_to_equipped(updated_item: Dictionary) -> void:
+	var uid: String = str(updated_item.get("uid", ""))
+	if uid.is_empty():
+		return
+	var equip_dict: Dictionary = state.get("equipment", {})
+	var synced: bool = false
+	for cat_id in equip_dict.keys():
+		var entry: Variant = equip_dict[cat_id]
+		if entry is Dictionary and str((entry as Dictionary).get("uid", "")) == uid:
+			equip_dict[cat_id] = updated_item.duplicate(true)
+			synced = true
+	if synced:
+		state["equipment"] = equip_dict
+		EventBus.equipment_changed.emit(equip_dict)
+
+
+# --- 1. 1★–5★ Star Merge System ---
+
+
+func find_merge_candidates(item_uid: String) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var idx: int = _find_inventory_index_by_uid(item_uid)
+	if idx < 0:
+		return result
+	var inv: Array = state.get("inventory", [])
+	var base_item: Dictionary = normalize_equipment_instance(inv[idx] as Dictionary)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	if is_item_broken(base_item, now_ts):
+		return result
+	var base_id: String = str(base_item.get("item_id", ""))
+	var base_star: int = int(base_item.get("star", 1))
+	var max_star: int = int(ConfigManager.get_star_merge_config().get("max_star", 5))
+	if base_id.is_empty() or base_star >= max_star:
+		return result
+	for i in range(inv.size()):
+		if i == idx or not (inv[i] is Dictionary):
+			continue
+		var cand: Dictionary = normalize_equipment_instance(inv[i] as Dictionary)
+		if is_item_broken(cand, now_ts):
+			continue
+		if str(cand.get("item_id", "")) == base_id and int(cand.get("star", 1)) == base_star:
+			result.append(cand)
+	return result
+
+
+func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
+	if uid_a.is_empty() or uid_b.is_empty() or uid_a == uid_b:
+		return {"ok": false, "reason": "invalid_uids"}
+	var inv: Array = state.get("inventory", [])
+	var idx_a: int = _find_inventory_index_by_uid(uid_a)
+	var idx_b: int = _find_inventory_index_by_uid(uid_b)
+	if idx_a < 0 or idx_b < 0:
+		return {"ok": false, "reason": "not_found"}
+
+	var item_a: Dictionary = normalize_equipment_instance(inv[idx_a] as Dictionary)
+	var item_b: Dictionary = normalize_equipment_instance(inv[idx_b] as Dictionary)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	if is_item_broken(item_a, now_ts) or is_item_broken(item_b, now_ts):
+		return {"ok": false, "reason": "item_broken"}
+
+	var id_a: String = str(item_a.get("item_id", ""))
+	var id_b: String = str(item_b.get("item_id", ""))
+	if id_a.is_empty() or id_a != id_b:
+		return {"ok": false, "reason": "item_id_mismatch"}
+
+	var star_a: int = int(item_a.get("star", 1))
+	var star_b: int = int(item_b.get("star", 1))
+	if star_a != star_b:
+		return {"ok": false, "reason": "star_mismatch"}
+
+	var max_star: int = int(ConfigManager.get_star_merge_config().get("max_star", 5))
+	if star_a >= max_star:
+		return {"ok": false, "reason": "max_star_reached"}
+
+	var new_star: int = star_a + 1
+	var rarity: String = str(item_a.get("rarity", "C")).strip_edges().to_upper()
+	var cash_fee: int = ConfigManager.get_star_merge_cash_fee(new_star, rarity)
+	if int(state.get("cash", 0)) < cash_fee:
+		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee}
+
+	add_cash(-cash_fee)
+
+	var was_b_equipped: bool = is_item_equipped(uid_b)
+	var was_a_equipped: bool = is_item_equipped(uid_a)
+	var kept_enhance: int = maxi(int(item_a.get("enhance", 0)), int(item_b.get("enhance", 0)))
+	item_a["star"] = new_star
+	item_a["enhance"] = kept_enhance
+	item_a["bound"] = bool(item_a.get("bound", false)) or bool(item_b.get("bound", false))
+	inv[idx_a] = item_a
+	inv.remove_at(idx_b)
+	state["inventory"] = inv
+
+	if was_b_equipped and not was_a_equipped:
+		var equip_dict: Dictionary = state.get("equipment", {})
+		for cat_id in equip_dict.keys():
+			var eq_entry: Variant = equip_dict[cat_id]
+			if eq_entry is Dictionary and str((eq_entry as Dictionary).get("uid", "")) == uid_b:
+				equip_dict[cat_id] = item_a.duplicate(true)
+		state["equipment"] = equip_dict
+		EventBus.equipment_changed.emit(equip_dict)
+	else:
+		_sync_inventory_item_to_equipped(item_a)
+
+	recalculate_stats()
+	save_game()
+	EventBus.inventory_changed.emit(inv)
+	EventBus.item_star_merged.emit(item_a, new_star)
+
+	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
+	var item_name: String = str(item_a.get("name_th", item_a.get("name", id_a)))
+	var aura_info: Dictionary = ConfigManager.get_star_aura_info(new_star)
+	var broadcast_msg: String = ""
+	if new_star == 5:
+		broadcast_msg = "%s ผสมติด [%s 5★] ออร่าจักรพรรดิ!" % [player_name, item_name]
+		EventBus.post_auto_log(broadcast_msg, "star_merge_5")
+	else:
+		EventBus.post_auto_log(
+			"%s ผสมดาวสำเร็จ! %s → %d★ (%s • +%d%% Stat)" % [
+				player_name,
+				item_name,
+				new_star,
+				str(aura_info.get("name_th", "%d★" % new_star)),
+				int(round(float(aura_info.get("stat_bonus_pct", 0.0)) * 100.0)),
+			],
+			"equipment"
+		)
+
+	return {
+		"ok": true,
+		"item": item_a.duplicate(true),
+		"old_star": star_a,
+		"new_star": new_star,
+		"enhance": kept_enhance,
+		"cash_fee": cash_fee,
+		"aura_info": aura_info,
+		"broadcast_message": broadcast_msg,
+	}
+
+
+# --- 2. Item Enhancement (+1 to +10) with Temporary Break & Instant Gem Repair ---
+
+
+func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Dictionary:
+	var idx: int = _find_inventory_index_by_uid(item_uid)
+	if idx < 0:
+		return {"ok": false, "reason": "not_found"}
+
+	var inv: Array = state.get("inventory", [])
+	var item: Dictionary = normalize_equipment_instance(inv[idx] as Dictionary)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	if is_item_broken(item, now_ts):
+		return {
+			"ok": false,
+			"reason": "item_broken",
+			"broken_until_ts": int(item.get("broken_until_ts", 0)),
+			"remaining_sec": get_item_break_remaining_sec(item, now_ts),
+		}
+
+	var enh_cfg: Dictionary = ConfigManager.get_enhancement_config()
+	var max_enh: int = int(enh_cfg.get("max_enhance", 10))
+	var cur_enh: int = int(item.get("enhance", 0))
+	if cur_enh >= max_enh:
+		return {"ok": false, "reason": "max_enhance_reached"}
+
+	var target_lv: int = cur_enh + 1
+	var rarity: String = str(item.get("rarity", "C")).strip_edges().to_upper()
+	var cost_info: Dictionary = ConfigManager.get_enhance_cost(rarity, target_lv)
+	var cash_cost: int = int(cost_info["cash_cost"])
+	var shard_type: String = str(cost_info["shard_type"])
+	var shards_cost: int = int(cost_info["shards_cost"])
+	var success_rate: float = float(cost_info["success_rate"])
+	var can_break: bool = bool(cost_info["can_break"])
+
+	if int(state.get("cash", 0)) < cash_cost:
+		return {"ok": false, "reason": "not_enough_cash", "cash_cost": cash_cost}
+	var shards: Dictionary = get_shards()
+	if int(shards.get(shard_type, 0)) < shards_cost:
+		return {"ok": false, "reason": "not_enough_shards", "shard_type": shard_type, "shards_cost": shards_cost}
+
+	add_cash(-cash_cost)
+	add_shards(shard_type, -shards_cost)
+
+	var roll_val: float = randf()
+	if override_roll >= 0.0 and DisplayServer.get_name() == "headless":
+		roll_val = override_roll
+
+	var succeeded: bool = roll_val < success_rate
+	var broke: bool = false
+	var broken_until_ts: int = 0
+	var repair_gems: int = 0
+	var broadcast_msg: String = ""
+	var player_name: String = str(state.get("player_name", "ไอ้หนุ่มซอย 1"))
+	var item_name: String = str(item.get("name_th", item.get("name", "")))
+
+	if succeeded:
+		item["enhance"] = target_lv
+		var b_levels_var: Variant = enh_cfg.get("broadcast_levels", [7, 10])
+		var should_broadcast: bool = false
+		if b_levels_var is Array:
+			for blv in (b_levels_var as Array):
+				if int(blv) == target_lv:
+					should_broadcast = true
+					break
+		if should_broadcast:
+			broadcast_msg = "เสียงค้อนสนั่นซอย! %s ตีบวก [%s +%d] สำเร็จ!" % [player_name, item_name, target_lv]
+			EventBus.post_auto_log(broadcast_msg, "enhance_milestone")
+		else:
+			EventBus.post_auto_log("%s ตีบวก %s สำเร็จ! → +%d" % [player_name, item_name, target_lv], "equipment")
+	else:
+		# Never vanishes and never drops level!
+		if can_break:
+			broke = true
+			var br_info: Dictionary = ConfigManager.get_break_repair_info(rarity)
+			var dur_sec: int = maxi(int(br_info.get("duration_sec", 3600)), 60)
+			repair_gems = maxi(int(br_info.get("repair_gems", 10)), 1)
+			broken_until_ts = now_ts + dur_sec
+			item["broken_until_ts"] = broken_until_ts
+			EventBus.post_auto_log(
+				"%s ตีบวก %s (+%d→+%d) พลาด! อาวุธชำรุดชั่วคราว (คงระดับ +%d • ซ่อมด่วน %d Gems)" % [
+					player_name,
+					item_name,
+					cur_enh,
+					target_lv,
+					cur_enh,
+					repair_gems,
+				],
+				"equipment"
+			)
+		else:
+			EventBus.post_auto_log(
+				"%s ตีบวก %s (+%d→+%d) พลาดแต่ปลอดภัย! (คงระดับ +%d ไม่ชำรุด)" % [
+					player_name,
+					item_name,
+					cur_enh,
+					target_lv,
+					cur_enh,
+				],
+				"equipment"
+			)
+
+	inv[idx] = item
+	state["inventory"] = inv
+	_sync_inventory_item_to_equipped(item)
+	recalculate_stats()
+	save_game()
+	EventBus.inventory_changed.emit(inv)
+
+	var res: Dictionary = {
+		"ok": true,
+		"success": succeeded,
+		"broke": broke,
+		"old_enhance": cur_enh,
+		"new_enhance": int(item["enhance"]),
+		"target_level": target_lv,
+		"success_rate": success_rate,
+		"cash_spent": cash_cost,
+		"shard_type": shard_type,
+		"shards_spent": shards_cost,
+		"broken_until_ts": broken_until_ts,
+		"repair_gems": repair_gems,
+		"broadcast_message": broadcast_msg,
+		"item": item.duplicate(true),
+	}
+	EventBus.item_enhanced.emit(item, res)
+	return res
+
+
+func repair_equipment_with_gems(item_uid: String) -> Dictionary:
+	var idx: int = _find_inventory_index_by_uid(item_uid)
+	if idx < 0:
+		return {"ok": false, "reason": "not_found"}
+
+	var inv: Array = state.get("inventory", [])
+	var item: Dictionary = normalize_equipment_instance(inv[idx] as Dictionary)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	if not is_item_broken(item, now_ts):
+		return {"ok": false, "reason": "not_broken"}
+
+	var rarity: String = str(item.get("rarity", "C")).strip_edges().to_upper()
+	var br_info: Dictionary = ConfigManager.get_break_repair_info(rarity)
+	var repair_gems: int = maxi(int(br_info.get("repair_gems", 10)), 1)
+	if int(state.get("gems", 0)) < repair_gems:
+		return {"ok": false, "reason": "not_enough_gems", "repair_gems": repair_gems}
+
+	add_gems(-repair_gems)
+	item["broken_until_ts"] = 0
+	inv[idx] = item
+	state["inventory"] = inv
+	_sync_inventory_item_to_equipped(item)
+	recalculate_stats()
+	save_game()
+	EventBus.inventory_changed.emit(inv)
+	EventBus.item_repaired.emit(item)
+	EventBus.post_auto_log(
+		"ซ่อมด่วนสำเร็จ! [%s] %s กลับมาใช้งานได้เต็ม 100%% (-%d Gems)" % [rarity, str(item.get("name_th", item.get("name", ""))), repair_gems],
+		"equipment"
+	)
+	return {
+		"ok": true,
+		"gems_spent": repair_gems,
+		"item": item.duplicate(true),
+	}
+
+
+# --- 3. Single-Part Body Reroll (Cash vs. Gems) ---
+
+
+func _ensure_single_part_cash_reroll_today() -> Dictionary:
+	var today: String = _get_today_key()
+	var raw: Variant = state.get("single_part_cash_reroll", {})
+	var rec: Dictionary = raw as Dictionary if raw is Dictionary else {}
+	if str(rec.get("day", "")) != today:
+		rec = {"day": today, "count": 0}
+		state["single_part_cash_reroll"] = rec
+	return rec
+
+
+func get_single_part_cash_reroll_count_today() -> int:
+	var rec: Dictionary = _ensure_single_part_cash_reroll_today()
+	return maxi(int(rec.get("count", 0)), 0)
+
+
+func get_single_part_cash_reroll_cost() -> int:
+	var cfg: Dictionary = ConfigManager.get_single_part_reroll_config()
+	var base_cost: float = float(cfg.get("cash_base_cost", 1000))
+	var mult: float = float(cfg.get("cash_cost_mult", 1.6))
+	var rolls_today: int = get_single_part_cash_reroll_count_today()
+	return maxi(int(round(base_cost * pow(mult, float(rolls_today)))), 100)
+
+
+func get_single_part_gem_reroll_cost() -> int:
+	var cfg: Dictionary = ConfigManager.get_single_part_reroll_config()
+	return maxi(int(cfg.get("gem_cost", 15)), 1)
+
+
+func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dictionary:
+	var clean_slot: String = slot_id.strip_edges().to_lower()
+	var unlocked_ids: Array[String] = get_unlocked_body_slot_ids()
+	if not unlocked_ids.has(clean_slot):
+		return {"ok": false, "reason": "slot_locked", "slot_id": clean_slot}
+
+	var clean_curr: String = currency.strip_edges().to_lower()
+	var cfg: Dictionary = ConfigManager.get_single_part_reroll_config()
+	var cost: int = 0
+	var rolled_rarity: String = "C"
+	var pity_triggered: String = ""
+	var pity_cur: int = int(state.get("pity_counter", 0))
+
+	if clean_curr == "cash":
+		cost = get_single_part_cash_reroll_cost()
+		if int(state.get("cash", 0)) < cost:
+			return {"ok": false, "reason": "not_enough_cash", "cost": cost}
+		add_cash(-cost)
+		var rec: Dictionary = _ensure_single_part_cash_reroll_today()
+		rec["count"] = int(rec.get("count", 0)) + 1
+		state["single_part_cash_reroll"] = rec
+		var cash_weights: Dictionary = cfg.get("cash_rarity_weights", {"C": 0.5, "B": 0.32, "A": 0.165, "S": 0.015}) as Dictionary
+		rolled_rarity = ConfigManager.roll_weighted(cash_weights)
+		if rolled_rarity.is_empty() or not (rolled_rarity in ["C", "B", "A", "S"]):
+			rolled_rarity = "C"
+	elif clean_curr == "gems":
+		cost = get_single_part_gem_reroll_cost()
+		if int(state.get("gems", 0)) < cost:
+			return {"ok": false, "reason": "not_enough_gems", "cost": cost}
+		add_gems(-cost)
+
+		var pity_cfg: Dictionary = ConfigManager.get_pity_config()
+		var pity_a_req: int = int(pity_cfg.get("guarantee_A_plus", 20))
+		var pity_s_req: int = int(pity_cfg.get("guarantee_S_plus", 50))
+		pity_cur += 1
+		if pity_s_req > 0 and pity_cur >= pity_s_req:
+			pity_triggered = "S+"
+			pity_cur = 0
+		elif pity_a_req > 0 and (pity_cur % pity_a_req) == 0:
+			pity_triggered = "A+"
+		state["pity_counter"] = pity_cur
+
+		var gem_weights: Dictionary = cfg.get("gem_rarity_weights", {"C": 0.25, "B": 0.3, "A": 0.27, "S": 0.14, "LEGEND": 0.04}) as Dictionary
+		rolled_rarity = ConfigManager.roll_weighted(gem_weights)
+		if rolled_rarity.is_empty():
+			rolled_rarity = "C"
+		var allow_legend_pity: bool = bool(pity_cfg.get("guarantee_legend_or_mythic", false))
+		if pity_triggered == "S+" and not (rolled_rarity in ["S", "LEGEND"]):
+			if allow_legend_pity:
+				rolled_rarity = ConfigManager.roll_weighted({"S": 0.78, "LEGEND": 0.22})
+			else:
+				rolled_rarity = "S"
+		elif pity_triggered == "A+" and not (rolled_rarity in ["A", "S", "LEGEND"]):
+			rolled_rarity = ConfigManager.roll_weighted({"A": 0.65, "S": 0.35})
+	else:
+		return {"ok": false, "reason": "invalid_currency"}
+
+	var bonus_range: Array = ConfigManager.get_body_part_stat_bonus_range(rolled_rarity)
+	var rolled_bonus: float = float(randi_range(int(bonus_range[0]), int(bonus_range[1])))
+	var body_parts_dict: Dictionary = state.get("body_parts", {})
+	var prev_entry: Variant = body_parts_dict.get(clean_slot, null)
+	var was_locked: bool = (prev_entry is Dictionary and bool((prev_entry as Dictionary).get("locked", false)))
+	var new_part: Dictionary = {
+		"id": "%s_%s_%d" % [clean_slot, rolled_rarity.to_lower(), randi_range(1, 3)],
+		"rarity": rolled_rarity,
+		"bonus_pct": rolled_bonus,
+		"locked": was_locked,
+	}
+	body_parts_dict[clean_slot] = new_part
+	state["body_parts"] = body_parts_dict
+	recalculate_stats()
+	save_game()
+	EventBus.body_parts_changed.emit(body_parts_dict)
+
+	var slot_cfg: Dictionary = ConfigManager.get_body_part_slot_data(clean_slot)
+	var slot_name: String = str(slot_cfg.get("name", clean_slot))
+	var curr_label: String = "Cash" if clean_curr == "cash" else "Gems"
+	EventBus.post_auto_log(
+		"รีโรลเฉพาะจุด [%s] ด้วย %d %s → ได้ระดับ [%s] (+%d %s)%s" % [
+			slot_name,
+			cost,
+			curr_label,
+			rolled_rarity,
+			int(round(rolled_bonus)),
+			str(slot_cfg.get("stat", "")),
+			" (Pity %s!)" % pity_triggered if not pity_triggered.is_empty() else "",
+		],
+		"reroll"
+	)
+
+	return {
+		"ok": true,
+		"slot_id": clean_slot,
+		"slot_name": slot_name,
+		"currency": clean_curr,
+		"cost": cost,
+		"part": new_part.duplicate(true),
+		"rarity": rolled_rarity,
+		"pity_triggered": pity_triggered,
+		"pity_counter": pity_cur,
+		"cash_rolls_today": get_single_part_cash_reroll_count_today(),
+		"next_cash_cost": get_single_part_cash_reroll_cost(),
+	}
+
+
+# --- 4. Closed-Loop Black Market (ตลาดมืด 2499 — Gems Only, 10% Tax, Tier 2 / Lv.10) ---
+
+
+func is_black_market_unlocked() -> bool:
+	var cfg: Dictionary = ConfigManager.get_black_market_config()
+	var req_tier: int = int(cfg.get("unlock_tier", 2))
+	var req_lv: int = int(cfg.get("unlock_level", 10))
+	var cur_tier: int = int(state.get("tier", 1))
+	var cur_lv: int = int(state.get("level", 1))
+	return cur_tier >= req_tier or cur_lv >= req_lv
+
+
+func ensure_black_market_seeded() -> void:
+	var listings_var: Variant = state.get("black_market_listings", [])
+	var listings: Array = listings_var as Array if listings_var is Array else []
+	if bool(state.get("black_market_seeded", false)) and not listings.is_empty():
+		return
+	var cfg: Dictionary = ConfigManager.get_black_market_config()
+	var seeds_var: Variant = cfg.get("mock_listings", [])
+	var seeded: Array = []
+	if seeds_var is Array:
+		for entry in (seeds_var as Array):
+			if not (entry is Dictionary):
+				continue
+			var sd: Dictionary = entry as Dictionary
+			var iid: String = str(sd.get("item_id", ""))
+			var inst: Dictionary = ConfigManager.create_equipment_instance(iid)
+			if inst.is_empty():
+				continue
+			inst["star"] = clampi(int(sd.get("star", 1)), 1, 5)
+			inst["enhance"] = clampi(int(sd.get("enhance", 0)), 0, 10)
+			inst["broken_until_ts"] = 0
+			inst["bound"] = false
+			seeded.append({
+				"listing_id": str(sd.get("listing_id", "bm_%d" % seeded.size())),
+				"seller_name": str(sd.get("seller_name", "ขาใหญ่ซอยข้างเคียง")),
+				"seller_soi": str(sd.get("seller_soi", "ซอย 2 (พระนคร)")),
+				"is_self": false,
+				"price_gems": maxi(int(sd.get("price_gems", 25)), 10),
+				"item": inst,
+			})
+	state["black_market_listings"] = seeded
+	state["black_market_seeded"] = true
+
+
+func get_black_market_listings() -> Array[Dictionary]:
+	ensure_black_market_seeded()
+	var raw_var: Variant = state.get("black_market_listings", [])
+	var out: Array[Dictionary] = []
+	if raw_var is Array:
+		for entry in (raw_var as Array):
+			if entry is Dictionary:
+				out.append((entry as Dictionary).duplicate(true))
+	return out
+
+
+func get_black_market_listings_payload() -> Dictionary:
+	var unlocked: bool = is_black_market_unlocked()
+	var cfg: Dictionary = ConfigManager.get_black_market_config()
+	var listings: Array[Dictionary] = []
+	if unlocked:
+		listings = get_black_market_listings()
+	return {
+		"ok": true,
+		"unlocked": unlocked,
+		"unlock_tier": int(cfg.get("unlock_tier", 2)),
+		"unlock_level": int(cfg.get("unlock_level", 10)),
+		"tax_pct": float(cfg.get("tax_pct", 0.10)),
+		"closed_loop": true,
+		"currency": "gems",
+		"listings": listings,
+	}
+
+
+func buy_black_market_listing(listing_id: String) -> Dictionary:
+	if not is_black_market_unlocked():
+		return {"ok": false, "reason": "market_locked"}
+	ensure_black_market_seeded()
+	var listings: Array = state.get("black_market_listings", []) as Array
+	var found_idx: int = -1
+	var found: Dictionary = {}
+	for i in range(listings.size()):
+		if listings[i] is Dictionary and str((listings[i] as Dictionary).get("listing_id", "")) == listing_id:
+			found_idx = i
+			found = listings[i] as Dictionary
+			break
+	if found_idx < 0:
+		return {"ok": false, "reason": "listing_not_found"}
+
+	var price_gems: int = maxi(int(found.get("price_gems", 0)), 1)
+	if int(state.get("gems", 0)) < price_gems:
+		return {"ok": false, "reason": "not_enough_gems", "price_gems": price_gems}
+
+	var item_var: Variant = found.get("item", {})
+	if not (item_var is Dictionary) or (item_var as Dictionary).is_empty():
+		return {"ok": false, "reason": "invalid_item"}
+
+	var bought_item: Dictionary = normalize_equipment_instance(item_var as Dictionary)
+	bought_item["uid"] = "eq_bm_%d_%d" % [Time.get_ticks_usec(), randi_range(100, 999)]
+	add_gems(-price_gems)
+	listings.remove_at(found_idx)
+	state["black_market_listings"] = listings
+	add_item_to_inventory(bought_item)
+	save_game()
+	EventBus.black_market_updated.emit()
+	EventBus.post_auto_log(
+		"ตลาดมืด 2499: ซื้อ [%s %d★ +%d] %s สำเร็จ (-%d Gems)" % [
+			str(bought_item.get("rarity", "C")),
+			int(bought_item.get("star", 1)),
+			int(bought_item.get("enhance", 0)),
+			str(bought_item.get("name_th", bought_item.get("name", ""))),
+			price_gems,
+		],
+		"market"
+	)
+	return {
+		"ok": true,
+		"listing_id": listing_id,
+		"price_gems": price_gems,
+		"item": bought_item.duplicate(true),
+	}
+
+
+func sell_item_on_black_market(item_uid: String, price_gems: int) -> Dictionary:
+	if not is_black_market_unlocked():
+		return {"ok": false, "reason": "market_locked"}
+	if is_item_equipped(item_uid):
+		return {"ok": false, "reason": "item_equipped"}
+
+	var idx: int = _find_inventory_index_by_uid(item_uid)
+	if idx < 0:
+		return {"ok": false, "reason": "not_found"}
+
+	var inv: Array = state.get("inventory", [])
+	var item: Dictionary = normalize_equipment_instance(inv[idx] as Dictionary)
+	if bool(item.get("bound", false)):
+		return {"ok": false, "reason": "item_bound"}
+	if is_item_broken(item):
+		return {"ok": false, "reason": "item_broken"}
+
+	var rarity: String = str(item.get("rarity", "C")).strip_edges().to_upper()
+	var band: Dictionary = ConfigManager.get_black_market_price_band(rarity)
+	var min_g: int = maxi(int(band.get("min_gems", 10)), 1)
+	var max_g: int = maxi(int(band.get("max_gems", 50)), min_g)
+	if price_gems < min_g or price_gems > max_g:
+		return {
+			"ok": false,
+			"reason": "price_out_of_band",
+			"min_gems": min_g,
+			"max_gems": max_g,
+			"rarity": rarity,
+		}
+
+	var cfg: Dictionary = ConfigManager.get_black_market_config()
+	var tax_pct: float = clampf(float(cfg.get("tax_pct", 0.10)), 0.0, 0.5)
+	var tax_gems: int = int(round(float(price_gems) * tax_pct))
+	var net_gems: int = maxi(price_gems - tax_gems, 0)
+
+	inv.remove_at(idx)
+	state["inventory"] = inv
+	add_gems(net_gems)
+
+	var history_var: Variant = state.get("black_market_sales_history", [])
+	var history: Array = history_var as Array if history_var is Array else []
+	var sale_rec: Dictionary = {
+		"sale_id": "bms_%d_%d" % [Time.get_unix_time_from_system(), randi_range(100, 999)],
+		"item_id": str(item.get("item_id", "")),
+		"name_th": str(item.get("name_th", item.get("name", ""))),
+		"rarity": rarity,
+		"star": int(item.get("star", 1)),
+		"enhance": int(item.get("enhance", 0)),
+		"gross_gems": price_gems,
+		"tax_pct": tax_pct,
+		"tax_gems": tax_gems,
+		"net_gems": net_gems,
+		"ts": int(Time.get_unix_time_from_system()),
+	}
+	history.push_front(sale_rec)
+	if history.size() > 20:
+		history.resize(20)
+	state["black_market_sales_history"] = history
+
+	save_game()
+	EventBus.inventory_changed.emit(inv)
+	EventBus.black_market_updated.emit()
+	EventBus.post_auto_log(
+		"ตลาดมืด 2499: ขาย [%s %d★ +%d] %s ออกแล้ว! รับสุทธิ +%d Gems (หักภาษี %.0f%% = -%d Gems)" % [
+			rarity,
+			int(item.get("star", 1)),
+			int(item.get("enhance", 0)),
+			str(item.get("name_th", item.get("name", ""))),
+			net_gems,
+			tax_pct * 100.0,
+			tax_gems,
+		],
+		"market"
+	)
+	return {
+		"ok": true,
+		"gross_gems": price_gems,
+		"tax_pct": tax_pct,
+		"tax_gems": tax_gems,
+		"net_gems": net_gems,
+		"sale": sale_rec,
+	}
+
