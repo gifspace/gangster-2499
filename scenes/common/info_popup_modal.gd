@@ -35,12 +35,12 @@ const HELP_TOPICS: Dictionary = {
 	},
 	"equipment": {
 		"title": "คู่มือ: กระเป๋าอุปกรณ์ ตีบวก & ผสมดาว",
-		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่องจาก 4 หมวด • ผสมดาว 1★–5★ & ตีบวก +1..+10",
+		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่องจาก 4 หมวด • ผสมดาว 1–5 ดาว & ตีบวก +1..+10",
 		"bullets": [
 			{"icon": "res://assets/items/weapon/wp_iron_pipe.webp", "text": "4 หมวดอุปกรณ์: อาวุธ (PWR/DEX), พระเครื่อง (AURA/LCK), แต่งกาย (AGI/CHA), ของขิง (CHA/AURA)"},
 			{"icon": "res://assets/items/amulet/am_silver_naga_2499.webp", "text": "หิ้งพระ 2499: พระเครื่องระดับ S+ มีพุทธคุณพิเศษ (เหนียว! กันดาเมจ / แคล้วคลาด! รอดตาย) + สะสมครบชุดได้บัฟถาวร +1%/องค์"},
-			{"icon": "res://assets/ui/shard_s.webp", "text": "หลอม Shard 6 เกรด (C/B/A/S/LEGEND/MYTHIC): เก็บ Shard จากการล้วงกระเป๋าในซอย แล้วนำมาหลอมเลือกหมวดหรือตีบวก +1..+10"},
-			{"icon": "res://assets/parts/hand_icon.webp", "text": "ผสมดาว 1★→5★: ใช้ไอเทมชื่อเดียวกันและดาวเท่ากัน 2 ชิ้นเพื่อเลื่อนดาวพร้อมปลดออร่าพิเศษ (คงระดับตีบวกสูงสุดไว้!)"},
+			{"icon": "res://assets/ui/icon_shard_generic.webp", "text": "เศษเฉพาะชิ้น (Item-Specific Shards): ล้วงกระเป๋าในซอยเพื่อสะสมเศษของอาวุธแต่ละชิ้น (C=10, B=15, A=20, S=30, L=50, M=100) แล้วกดหลอมเป็นชิ้นเต็ม 1 ดาวได้ทันที!"},
+			{"icon": "res://assets/ui/icon_star.webp", "text": "ผสมดาว 1→5 ดาว: ใช้ไอเทมชื่อเดียวกันและดาวเท่ากัน 2 ชิ้นเพื่อเลื่อนดาวพร้อมปลดออร่าพิเศษ (คงระดับตีบวกสูงสุดไว้!)"},
 		],
 	},
 	"activities": {
@@ -76,10 +76,12 @@ func _ready() -> void:
 
 
 func _apply_theme() -> void:
-	modal_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD_BRIGHT, 14, 3))
+	UIStyle2499.apply_panel(modal_panel, "modal")
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	title_label.add_theme_font_size_override("font_size", 22)
 	subtitle_label.add_theme_color_override("font_color", COLOR_GOLD)
-	_style_button(btn_close, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	subtitle_label.add_theme_font_size_override("font_size", 15)
+	UIStyle2499.apply_button(btn_close, "crimson", 18)
 
 
 func open_topic(topic_id: String) -> void:

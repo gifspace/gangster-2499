@@ -53,13 +53,17 @@ func open_panel() -> void:
 
 
 func _apply_theme() -> void:
-	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD_BRIGHT, 12, 3))
-	wallet_bar.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 8, 1))
+	UIStyle2499.apply_panel(modal_card, "modal")
+	UIStyle2499.apply_panel(wallet_bar, "wood")
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	title_label.add_theme_font_size_override("font_size", 23)
 	subtitle_label.add_theme_color_override("font_color", COLOR_GOLD)
+	subtitle_label.add_theme_font_size_override("font_size", 15)
 	wallet_label.add_theme_color_override("font_color", COLOR_CREAM)
+	wallet_label.add_theme_font_size_override("font_size", 15)
 	feedback_label.add_theme_color_override("font_color", COLOR_DARK)
-	_style_button(btn_close, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	feedback_label.add_theme_font_size_override("font_size", 15)
+	UIStyle2499.apply_button(btn_close, "dark_wood", 16)
 
 
 func _select_subtab(tab_name: String) -> void:
@@ -79,27 +83,23 @@ func refresh_all() -> void:
 		"เปิดตลาดแล้ว (Closed-Loop)" if unlocked else "ล็อก (ต้อง Tier 2 หรือ Lv.10)",
 	]
 
-	_style_button(btn_tab_browse, COLOR_CRIMSON if _active_subtab == "browse" else COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_tab_sell, COLOR_CRIMSON if _active_subtab == "sell" else COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_tab_browse, "crimson" if _active_subtab == "browse" else "dark_wood", 16)
+	UIStyle2499.apply_button(btn_tab_sell, "crimson" if _active_subtab == "sell" else "dark_wood", 16)
 
 	for ch in content_vbox.get_children():
 		ch.queue_free()
 
 	if not unlocked:
 		var lock_card := PanelContainer.new()
-		lock_card.add_theme_stylebox_override("panel", _make_box(Color("#fef2f2"), COLOR_WARN, 10, 2))
+		UIStyle2499.apply_panel(lock_card, "parchment")
 		content_vbox.add_child(lock_card)
-		var lm := MarginContainer.new()
-		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			lm.add_theme_constant_override(side, 14)
-		lock_card.add_child(lm)
 		var l_lbl := Label.new()
 		l_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l_lbl.add_theme_font_size_override("font_size", 14)
+		l_lbl.add_theme_font_size_override("font_size", 16)
 		l_lbl.add_theme_color_override("font_color", COLOR_WARN)
 		l_lbl.text = "ตลาดมืด 2499 ยังล็อกอยู่!\nปลดล็อกเมื่อเลื่อนขั้นเป็น ขั้น 2 (Tier 2) หรือถึง Lv.10\n• ซื้อขายเฉพาะ Gems ในเกม (Closed-Loop)\n• ห้ามแลกเป็นเงินจริงทุกกรณี"
-		lm.add_child(l_lbl)
+		lock_card.add_child(l_lbl)
 		return
 
 	if _active_subtab == "browse":
@@ -116,6 +116,7 @@ func _build_browse_view() -> void:
 		var empty_lbl := Label.new()
 		empty_lbl.text = "ตอนนี้ยังไม่มีของวางขายในตลาดมืด (ลองลงขายของของคุณในแท็บ 'ลงขายของฉัน')"
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.add_theme_font_size_override("font_size", 16)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		content_vbox.add_child(empty_lbl)
 		return
@@ -131,43 +132,47 @@ func _build_browse_view() -> void:
 		var star_lv: int = clampi(int(item.get("star", 1)), 1, 5)
 		var enh_lv: int = clampi(int(item.get("enhance", 0)), 0, 10)
 		var rarity: String = str(item.get("rarity", "C")).to_upper()
-		var aura_col: Color = ConfigManager.get_star_aura_color(star_lv) if star_lv >= 2 else ConfigManager.get_rarity_color(rarity)
 
 		var card := PanelContainer.new()
-		card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, aura_col, 8, 3 if star_lv >= 3 else 2))
+		UIStyle2499.apply_panel(card, "parchment")
 		content_vbox.add_child(card)
 
-		var m := MarginContainer.new()
-		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			m.add_theme_constant_override(side, 8)
-		card.add_child(m)
-
 		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		m.add_child(hbox)
+		hbox.add_theme_constant_override("separation", 10)
+		card.add_child(hbox)
 
 		var icon_path: String = str(item.get("icon_path", "")).strip_edges()
 		if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
-			var tr := TextureRect.new()
-			tr.texture = load(icon_path) as Texture2D
-			tr.custom_minimum_size = Vector2(52, 52)
-			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			hbox.add_child(tr)
+			var icon_btn := Button.new()
+			icon_btn.custom_minimum_size = Vector2(62, 62)
+			icon_btn.icon = load(icon_path) as Texture2D
+			icon_btn.expand_icon = true
+			icon_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			UIStyle2499.apply_button(icon_btn, "dark_wood", 14)
+			var item_copy: Dictionary = item.duplicate(true)
+			icon_btn.pressed.connect(func() -> void:
+				EventBus.open_item_detail_requested.emit({
+					"item": item_copy,
+					"item_id": str(item_copy.get("item_id", item_copy.get("id", ""))),
+					"read_only": true,
+				})
+			)
+			hbox.add_child(icon_btn)
 
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_col.add_theme_constant_override("separation", 2)
+		info_col.add_theme_constant_override("separation", 3)
 		hbox.add_child(info_col)
 
 		var enh_tag: String = " +%d" % enh_lv if enh_lv > 0 else ""
 		var title := Label.new()
-		title.text = "[%s] %d★%s %s" % [rarity, star_lv, enh_tag, str(item.get("name_th", item.get("name", "")))]
+		title.text = "[%s]%s %s" % [rarity, enh_tag, str(item.get("name_th", item.get("name", "")))]
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.add_theme_font_size_override("font_size", 13)
+		title.add_theme_font_size_override("font_size", 16)
 		title.add_theme_color_override("font_color", COLOR_DARK)
 		info_col.add_child(title)
+
+		info_col.add_child(UIStyle2499.build_star_row(star_lv, 5, 16, false))
 
 		var eff_stats: Dictionary = ConfigManager.compute_equipment_effective_stats(item)
 		var stat_parts: PackedStringArray = PackedStringArray()
@@ -180,16 +185,15 @@ func _build_browse_view() -> void:
 			str(listing.get("seller_soi", "")),
 		]
 		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		stat_lbl.add_theme_font_size_override("font_size", 11)
+		stat_lbl.add_theme_font_size_override("font_size", 14)
 		stat_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		info_col.add_child(stat_lbl)
 
 		var btn_buy := Button.new()
-		btn_buy.custom_minimum_size = Vector2(104, 44)
-		btn_buy.add_theme_font_size_override("font_size", 12)
+		btn_buy.custom_minimum_size = Vector2(106, 52)
 		btn_buy.text = "ซื้อ\n%d Gems" % price_gems
 		btn_buy.disabled = cur_gems < price_gems
-		_style_button(btn_buy, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+		UIStyle2499.apply_button(btn_buy, "crimson", 15)
 		btn_buy.pressed.connect(_on_buy_pressed.bind(lid))
 		hbox.add_child(btn_buy)
 
@@ -200,6 +204,7 @@ func _build_sell_view() -> void:
 		var empty_lbl := Label.new()
 		empty_lbl.text = "คลังไอเทมว่างเปล่า (ล้วงกระเป๋าหรือหลอม Shard เพื่อหาของมาขายในตลาดมืด)"
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		empty_lbl.add_theme_font_size_override("font_size", 16)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		content_vbox.add_child(empty_lbl)
 		return
@@ -221,18 +226,12 @@ func _build_sell_view() -> void:
 		var max_g: int = int(band.get("max_gems", 50))
 
 		var card := PanelContainer.new()
-		var border_col: Color = ConfigManager.get_star_aura_color(star_lv) if star_lv >= 2 else ConfigManager.get_rarity_color(rarity)
-		card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, border_col, 8, 2))
+		UIStyle2499.apply_panel(card, "parchment")
 		content_vbox.add_child(card)
 
-		var m := MarginContainer.new()
-		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			m.add_theme_constant_override(side, 8)
-		card.add_child(m)
-
 		var vb := VBoxContainer.new()
-		vb.add_theme_constant_override("separation", 4)
-		m.add_child(vb)
+		vb.add_theme_constant_override("separation", 6)
+		card.add_child(vb)
 
 		var enh_tag: String = " +%d" % enh_lv if enh_lv > 0 else ""
 		var status_tag: String = ""
@@ -244,9 +243,8 @@ func _build_sell_view() -> void:
 			status_tag = " [ชำรุด]"
 
 		var hdr := Label.new()
-		hdr.text = "[%s] %d★%s %s%s (ช่วงราคา %d–%d Gems)" % [
+		hdr.text = "[%s]%s %s%s (ช่วงราคา %d–%d Gems)" % [
 			rarity,
-			star_lv,
 			enh_tag,
 			str(item.get("name_th", item.get("name", ""))),
 			status_tag,
@@ -254,12 +252,14 @@ func _build_sell_view() -> void:
 			max_g,
 		]
 		hdr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		hdr.add_theme_font_size_override("font_size", 12)
+		hdr.add_theme_font_size_override("font_size", 15)
 		hdr.add_theme_color_override("font_color", COLOR_WARN if (is_bound or is_broken) else COLOR_DARK)
 		vb.add_child(hdr)
 
+		vb.add_child(UIStyle2499.build_star_row(star_lv, 5, 16, false))
+
 		var ctrl_row := HBoxContainer.new()
-		ctrl_row.add_theme_constant_override("separation", 6)
+		ctrl_row.add_theme_constant_override("separation", 8)
 		vb.add_child(ctrl_row)
 
 		var spin := SpinBox.new()
@@ -272,11 +272,10 @@ func _build_sell_view() -> void:
 		ctrl_row.add_child(spin)
 
 		var btn_sell := Button.new()
-		btn_sell.custom_minimum_size = Vector2(126, 36)
-		btn_sell.add_theme_font_size_override("font_size", 12)
+		btn_sell.custom_minimum_size = Vector2(142, 44)
 		btn_sell.text = "ลงขาย (หัก 10%)"
 		btn_sell.disabled = is_eq or is_bound or is_broken
-		_style_button(btn_sell, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+		UIStyle2499.apply_button(btn_sell, "gold", 15)
 		btn_sell.pressed.connect(func() -> void:
 			_on_sell_pressed(uid, int(spin.value))
 		)
@@ -287,7 +286,7 @@ func _on_buy_pressed(listing_id: String) -> void:
 	var res: Dictionary = NetworkService.market_buy(listing_id)
 	if bool(res.get("ok", false)):
 		var it: Dictionary = res.get("item", {}) as Dictionary
-		feedback_label.text = "[สำเร็จ] ซื้อ %s (%d★ +%d) เข้าคลังแล้ว (-%d Gems)" % [
+		feedback_label.text = "[สำเร็จ] ซื้อ %s (%d ดาว +%d) เข้าคลังแล้ว (-%d Gems)" % [
 			str(it.get("name_th", it.get("name", ""))),
 			int(it.get("star", 1)),
 			int(it.get("enhance", 0)),

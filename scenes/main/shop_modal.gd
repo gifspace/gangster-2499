@@ -51,19 +51,25 @@ func _ready() -> void:
 
 
 func _apply_theme() -> void:
-	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
-	wallet_bar.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 8, 1))
+	UIStyle2499.apply_panel(modal_card, "modal")
+	UIStyle2499.apply_panel(wallet_bar, "wood")
 	pending_verify_panel.add_theme_stylebox_override("panel", _make_box(Color("#fef3c7"), COLOR_GOLD_BRIGHT, 8, 2))
 
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	title_label.add_theme_font_size_override("font_size", 22)
 	subtitle_label.add_theme_color_override("font_color", COLOR_GOLD)
+	subtitle_label.add_theme_font_size_override("font_size", 15)
 	wallet_gems_label.add_theme_color_override("font_color", COLOR_CREAM)
+	wallet_gems_label.add_theme_font_size_override("font_size", 16)
 	tg_status_label.add_theme_color_override("font_color", Color("#fde68a"))
+	tg_status_label.add_theme_font_size_override("font_size", 15)
 	status_label.add_theme_color_override("font_color", COLOR_DARK)
+	status_label.add_theme_font_size_override("font_size", 15)
 	pending_info_label.add_theme_color_override("font_color", COLOR_DARK)
+	pending_info_label.add_theme_font_size_override("font_size", 15)
 
-	_style_button(close_button, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_button(pending_verify_btn, COLOR_PROMPTPAY, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(close_button, "crimson", 16)
+	UIStyle2499.apply_button(pending_verify_btn, "gold", 16)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -75,15 +81,15 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	return box
 
 
-func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("disabled", _make_box(Color("#9ca3af"), Color("#6b7280"), 6, 1))
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
-	btn.add_theme_color_override("font_disabled_color", Color("#f3f4f6"))
+func _style_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD or bg == COLOR_GOLD_BRIGHT or bg == COLOR_PROMPTPAY:
+		variant = "gold"
+	elif bg == COLOR_DARK or bg == Color("#4b5563"):
+		variant = "dark_wood"
+	elif bg == COLOR_CREAM or bg == COLOR_CREAM_CARD:
+		variant = "cream"
+	UIStyle2499.apply_button(btn, variant)
 
 
 func refresh_all() -> void:

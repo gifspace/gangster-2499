@@ -111,31 +111,39 @@ func _process(delta: float) -> void:
 
 func _apply_theme() -> void:
 	for card in [free_envelope_card, roll_call_card, occupation_card, wave_control_card]:
-		card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+		UIStyle2499.apply_panel(card, "parchment")
 
-	result_banner_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_CRIMSON, 8, 2))
+	UIStyle2499.apply_panel(result_banner_card, "parchment")
 	fortune_hint_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_SECRET, 6, 1))
 
 	for title_lbl in [envelope_title_label, roll_call_title_label, occ_header_label, wave_header_label]:
 		title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+		title_lbl.add_theme_font_size_override("font_size", 20)
 
 	envelope_ready_badge.add_theme_color_override("font_color", COLOR_OK)
+	envelope_ready_badge.add_theme_font_size_override("font_size", 15)
 	envelope_status_label.add_theme_color_override("font_color", COLOR_DARK)
+	envelope_status_label.add_theme_font_size_override("font_size", 15)
 	roll_call_status_label.add_theme_color_override("font_color", COLOR_DARK)
+	roll_call_status_label.add_theme_font_size_override("font_size", 15)
 	occ_secret_count_label.add_theme_color_override("font_color", COLOR_SECRET)
+	occ_secret_count_label.add_theme_font_size_override("font_size", 15)
+	occ_name_label.add_theme_font_size_override("font_size", 18)
 	occ_buff_label.add_theme_color_override("font_color", COLOR_DARK)
+	occ_buff_label.add_theme_font_size_override("font_size", 15)
 	fortune_hint_label.add_theme_color_override("font_color", COLOR_SECRET)
+	fortune_hint_label.add_theme_font_size_override("font_size", 15)
 	result_banner_label.add_theme_color_override("font_color", COLOR_DARK)
+	result_banner_label.add_theme_font_size_override("font_size", 16)
 
-	_style_button(btn_claim_envelope, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
-	_style_button(btn_roll_call, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_reroll_occ, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_fortune_slip, COLOR_SECRET, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_reset_cd, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_claim_envelope, "gold", 17)
+	UIStyle2499.apply_button(btn_roll_call, "crimson", 17)
+	UIStyle2499.apply_button(btn_reroll_occ, "crimson", 16)
+	UIStyle2499.apply_button(btn_fortune_slip, "gold", 16)
+	UIStyle2499.apply_button(btn_reset_cd, "dark_wood", 15)
 
 	for cta in [btn_claim_envelope, btn_roll_call, btn_reroll_occ, btn_fortune_slip]:
-		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 128.0), 48.0)
-		cta.add_theme_font_size_override("font_size", 16)
+		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 128.0), 50.0)
 
 
 func _connect_signals() -> void:

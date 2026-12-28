@@ -124,6 +124,7 @@ func _create_default_state() -> Dictionary:
 		"tutorial_first_steal_done": false,
 		"tier_guarantees_claimed": [],
 		"shards": {"C": 0, "B": 0, "A": 0, "S": 0, "LEGEND": 0, "MYTHIC": 0},
+		"item_shards": {},
 		"single_part_cash_reroll": {"day": "", "count": 0},
 		"black_market_listings": [],
 		"black_market_sales_history": [],
@@ -255,6 +256,7 @@ func _create_default_state() -> Dictionary:
 		"base_face_id": "face_base_01",
 		"base_hair_id": "hair_base_01",
 		"current_stage": 1,
+		"current_wave": 1,
 		"equipped_moves": ["kunio_rapid_fist", "changdao_boomerang", "kick_2499"],
 		"move_levels": {
 			"kunio_rapid_fist": 1,
@@ -1027,7 +1029,9 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 		state["pending_skill_drafts"] = int(state.get("pending_skill_drafts", 0)) + 1
 
 	# First-time promotion guarantee: strictly Grade S (NEVER Legend/Mythic)
+	# Grants both guaranteed Grade S equipment AND upgrades a body part slot to guaranteed Grade S!
 	var guaranteed_items: Array[Dictionary] = []
+	var guaranteed_slots: Array[String] = []
 	var claimed_tiers: Array = state.get("tier_guarantees_claimed", [])
 	if not claimed_tiers.has(new_tier):
 		var tier_cfg: Dictionary = ConfigManager.get_tier_data(new_tier)
@@ -1044,6 +1048,46 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 				if not g_item.is_empty():
 					add_item_to_inventory(g_item)
 					guaranteed_items.append(g_item)
+
+			# Upgrade 1 unlocked body part to guaranteed Grade S (preferring newly unlocked tattoo on Tier 2)
+			var bp_dict: Dictionary = state.get("body_parts", {}) as Dictionary
+			var unlocked_now: Array[String] = get_unlocked_body_slot_ids()
+			var target_slot: String = ""
+			if new_tier == 2 and unlocked_now.has("tattoo") and (bp_dict.get("tattoo", null) == null):
+				target_slot = "tattoo"
+			else:
+				var rar_rank: Dictionary = {"": 0, "C": 1, "B": 2, "A": 3, "S": 4, "LEGEND": 5}
+				var worst_rank: int = 99
+				for sid in unlocked_now:
+					var entry_v: Variant = bp_dict.get(sid, null)
+					if entry_v == null or not (entry_v is Dictionary) or (entry_v as Dictionary).is_empty():
+						target_slot = sid
+						break
+					var r_str: String = str((entry_v as Dictionary).get("rarity", "C")).to_upper()
+					var rk: int = int(rar_rank.get(r_str, 1))
+					if rk < worst_rank:
+						worst_rank = rk
+						target_slot = sid
+			if not target_slot.is_empty():
+				var s_range: Array = ConfigManager.get_body_part_stat_bonus_range(g_rarity)
+				var s_bonus: float = float(randi_range(int(s_range[0]), int(s_range[1])))
+				var slot_cfg: Dictionary = ConfigManager.get_body_part_slot_data(target_slot)
+				var slot_label: String = str(slot_cfg.get("name", target_slot))
+				var prev_locked: bool = false
+				if bp_dict.get(target_slot, null) is Dictionary:
+					prev_locked = bool((bp_dict[target_slot] as Dictionary).get("locked", false))
+				bp_dict[target_slot] = {
+					"id": "%s_promo_s_t%d" % [target_slot, new_tier],
+					"name": "%sเกรด %s ตำนาน 2499" % [slot_label, g_rarity],
+					"style": "promo_s",
+					"rarity": g_rarity,
+					"bonus_pct": s_bonus,
+					"locked": prev_locked,
+				}
+				state["body_parts"] = bp_dict
+				guaranteed_slots.append(slot_label)
+				register_codex_unlock("body_parts", str(bp_dict[target_slot]["id"]))
+
 		claimed_tiers.append(new_tier)
 		state["tier_guarantees_claimed"] = claimed_tiers
 
@@ -1051,13 +1095,27 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 	save_game()
 	EventBus.currency_changed.emit(int(state["cash"]), int(state.get("gems", 0)))
 	EventBus.exp_changed.emit(float(state.get("exp", 0)), new_tier)
+	if not guaranteed_slots.is_empty():
+		EventBus.body_parts_changed.emit(state.get("body_parts", {}) as Dictionary)
 	EventBus.tier_upgraded.emit(new_tier)
 	var g_note: String = " + การันตีเกรด S x%d ชิ้น" % guaranteed_items.size() if not guaranteed_items.is_empty() else ""
+	var p_note: String = " + อวัยวะ S (%s)" % ", ".join(guaranteed_slots) if not guaranteed_slots.is_empty() else ""
 	var tat_note: String = " + ปลดล็อกช่องรอยสัก (AURA)!" if new_tier == 2 else ""
-	EventBus.post_auto_log("เลื่อนขั้นสำเร็จ! ก้าวสู่ Tier %d: %s%s%s" % [new_tier, next_name, tat_note, g_note], "evolution")
+	EventBus.post_auto_log("เลื่อนขั้นสำเร็จ! ก้าวสู่ Tier %d: %s%s%s%s" % [new_tier, next_name, tat_note, p_note, g_note], "evolution")
 	if new_tier >= 2 and new_tier <= 6:
 		EventBus.skill_draft_requested.emit("tier_upgrade", new_tier)
-	return {"ok": true, "new_tier": new_tier, "tier_name": next_name, "skill_draft_granted": new_tier >= 2, "guaranteed_items": guaranteed_items}
+	return {
+		"ok": true,
+		"new_tier": new_tier,
+		"tier_name": next_name,
+		"cash_spent": cash_req,
+		"skill_draft_granted": new_tier >= 2,
+		"guaranteed_items": guaranteed_items,
+		"promo_guarantee": {
+			"guaranteed_slots": guaranteed_slots,
+			"guaranteed_items": guaranteed_items,
+		},
+	}
 
 
 func get_unlocked_body_slot_ids() -> Array[String]:
@@ -1748,7 +1806,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		stats_dict["steal_success"] = int(stats_dict.get("steal_success", 0)) + 1
 		state["user_activity_stats"] = stats_dict
 
-		# Patch G: 100% Guaranteed Stage-Gated Shard Drop (1-3 Shards; Gold Sweet Spot = 2x Shards!)
+		# Commercial Update: 100% Guaranteed Stage-Gated Item-Specific Shard Drop (1-3 Shards; Gold Sweet Spot = 2x Shards!)
 		var shard_range_var: Variant = ConfigManager.get_constant("steal_shard_drop_range", [1, 3])
 		var sh_min: int = int((shard_range_var as Array)[0]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 1) else 1
 		var sh_max: int = int((shard_range_var as Array)[1]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 2) else 3
@@ -1759,6 +1817,15 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		var shard_rarity: String = ConfigManager.roll_weighted(shard_weights)
 		if shard_rarity.is_empty():
 			shard_rarity = str(stage_bracket.get("primary_shard", "C"))
+		var picked_shard_item: Dictionary = ConfigManager.pick_random_catalog_item_for_rarity(shard_rarity)
+		var picked_item_id: String = str(picked_shard_item.get("id", ""))
+		var picked_item_name: String = str(picked_shard_item.get("name_th", picked_item_id))
+		var picked_item_icon: String = str(picked_shard_item.get("icon_path", ""))
+		var picked_item_cat: String = str(picked_shard_item.get("category", "weapon"))
+		var item_sh_total: int = 0
+		var item_sh_req: int = ConfigManager.get_item_shard_required_count(shard_rarity)
+		if not picked_item_id.is_empty():
+			item_sh_total = add_item_shards(picked_item_id, shard_amt)
 		add_shards(shard_rarity, shard_amt)
 		result["shards_gained"] = {
 			"type": shard_rarity,
@@ -1766,6 +1833,12 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 			"base_amount": base_shard_cnt,
 			"gold_mult": gold_shard_mult,
 			"stage_bracket": str(stage_bracket.get("label", "Stage 1-10")),
+			"item_id": picked_item_id,
+			"item_name_th": picked_item_name,
+			"item_icon_path": picked_item_icon,
+			"item_category": picked_item_cat,
+			"item_shards_total": item_sh_total,
+			"item_shards_req": item_sh_req,
 		}
 
 		# Track consecutive steals -> 3 in a row posts a Wanted Poster via NetworkService!
@@ -4169,6 +4242,95 @@ func add_shards(shard_type: String, amount: int) -> void:
 	EventBus.shards_changed.emit(shards)
 
 
+func get_item_shards() -> Dictionary:
+	var raw: Variant = state.get("item_shards", {})
+	var out: Dictionary = {}
+	if raw is Dictionary:
+		for k in (raw as Dictionary).keys():
+			var cnt: int = maxi(int((raw as Dictionary)[k]), 0)
+			if cnt > 0:
+				out[str(k)] = cnt
+	return out
+
+
+func get_item_shard_count(item_id: String) -> int:
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty():
+		return 0
+	var raw: Variant = state.get("item_shards", {})
+	if raw is Dictionary:
+		return maxi(int((raw as Dictionary).get(clean_id, 0)), 0)
+	return 0
+
+
+func add_item_shards(item_id: String, amount: int) -> int:
+	var clean_id: String = item_id.strip_edges()
+	if clean_id.is_empty():
+		return 0
+	var raw: Variant = state.get("item_shards", {})
+	var d: Dictionary = (raw as Dictionary).duplicate(true) if raw is Dictionary else {}
+	var next_val: int = maxi(int(d.get(clean_id, 0)) + amount, 0)
+	if next_val <= 0:
+		d.erase(clean_id)
+	else:
+		d[clean_id] = next_val
+	state["item_shards"] = d
+	EventBus.item_shards_changed.emit(get_item_shards())
+	EventBus.shards_changed.emit(get_shards())
+	return next_val
+
+
+func can_craft_item_from_item_shards(item_id: String) -> bool:
+	var def: Dictionary = ConfigManager.get_equipment_catalog_item(item_id)
+	if def.is_empty():
+		return false
+	var rar: String = str(def.get("rarity", "C")).to_upper()
+	var req: int = ConfigManager.get_item_shard_required_count(rar)
+	return get_item_shard_count(item_id) >= req
+
+
+func craft_specific_item_from_shards(item_id: String) -> Dictionary:
+	var clean_id: String = item_id.strip_edges()
+	var def: Dictionary = ConfigManager.get_equipment_catalog_item(clean_id)
+	if def.is_empty():
+		return {"ok": false, "reason": "invalid_item_id"}
+	var rar: String = str(def.get("rarity", "C")).to_upper()
+	var req: int = ConfigManager.get_item_shard_required_count(rar)
+	var cur: int = get_item_shard_count(clean_id)
+	if cur < req:
+		return {
+			"ok": false,
+			"reason": "not_enough_item_shards",
+			"item_id": clean_id,
+			"current": cur,
+			"required": req,
+		}
+	add_item_shards(clean_id, -req)
+	var crafted_item: Dictionary = ConfigManager.create_equipment_instance(clean_id)
+	if crafted_item.is_empty():
+		return {"ok": false, "reason": "craft_failed"}
+	add_item_to_inventory(crafted_item)
+	save_game()
+	EventBus.badges_refresh_requested.emit()
+	EventBus.post_auto_log(
+		"หลอมเศษสำเร็จ! ได้ [%s] %s (ใช้เศษเฉพาะชิ้น %d/%d ชิ้น!)" % [
+			rar,
+			str(crafted_item.get("name_th", clean_id)),
+			req,
+			req,
+		],
+		"equipment"
+	)
+	return {
+		"ok": true,
+		"item_id": clean_id,
+		"rarity": rar,
+		"item": crafted_item,
+		"shards_spent": req,
+		"shards_remaining": get_item_shard_count(clean_id),
+	}
+
+
 func is_item_equipped(item_uid: String) -> bool:
 	if item_uid.is_empty():
 		return false
@@ -5524,9 +5686,20 @@ func get_current_stage() -> int:
 	return maxi(int(state.get("current_stage", 1)), 1)
 
 
+func get_current_wave() -> int:
+	return clampi(int(state.get("current_wave", 1)), 1, 10)
+
+
+func set_current_wave(wave_num: int) -> int:
+	var target: int = clampi(wave_num, 1, 10)
+	state["current_wave"] = target
+	return target
+
+
 func advance_stage() -> int:
 	var next_stage: int = get_current_stage() + 1
 	state["current_stage"] = next_stage
+	state["current_wave"] = 1
 	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(next_stage)
@@ -5537,6 +5710,7 @@ func advance_stage() -> int:
 func set_current_stage(stage_num: int) -> int:
 	var target: int = maxi(stage_num, 1)
 	state["current_stage"] = target
+	state["current_wave"] = 1
 	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(target)
@@ -6935,6 +7109,10 @@ func has_mergeable_equipment() -> bool:
 
 
 func has_craftable_shards() -> bool:
+	var item_sh: Dictionary = get_item_shards()
+	for iid in item_sh.keys():
+		if can_craft_item_from_item_shards(str(iid)):
+			return true
 	var shards: Dictionary = get_shards()
 	var cur_cash: int = int(state.get("cash", 0))
 	for tier in ConfigManager.get_all_shard_tiers():

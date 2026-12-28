@@ -130,43 +130,58 @@ func _process(delta: float) -> void:
 
 
 func _apply_theme() -> void:
-	header_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
-	chat_input_bar.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 8, 1))
-	rich_bounty_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
-	revenge_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_CRIMSON, 10, 2))
-	top_value_banner.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD, 10, 2))
-	bid_modal_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
-	profile_modal_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 12, 3))
-	profile_stage.add_theme_stylebox_override("panel", _make_box(COLOR_STAGE_BG, COLOR_CRIMSON, 8, 2))
+	UIStyle2499.apply_panel(header_card, "parchment")
+	UIStyle2499.apply_panel(chat_input_bar, "parchment")
+	UIStyle2499.apply_panel(rich_bounty_card, "parchment")
+	UIStyle2499.apply_panel(revenge_card, "parchment")
+	UIStyle2499.apply_panel(top_value_banner, "wood")
+	UIStyle2499.apply_panel(bid_modal_panel, "modal")
+	UIStyle2499.apply_panel(profile_modal_panel, "modal")
+	UIStyle2499.apply_panel(profile_stage, "wood")
 
 	header_title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	header_title_label.add_theme_font_size_override("font_size", 21)
 	header_sub_label.add_theme_color_override("font_color", COLOR_DARK)
+	header_sub_label.add_theme_font_size_override("font_size", 15)
 	toast_label.add_theme_color_override("font_color", COLOR_OK)
+	toast_label.add_theme_font_size_override("font_size", 15)
 	rich_title_label.add_theme_color_override("font_color", COLOR_GOLD)
+	rich_title_label.add_theme_font_size_override("font_size", 19)
 	rev_title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	rev_title_label.add_theme_font_size_override("font_size", 19)
 	top_value_title.add_theme_color_override("font_color", Color("#fde68a"))
+	top_value_title.add_theme_font_size_override("font_size", 18)
 	top_value_detail.add_theme_color_override("font_color", COLOR_CREAM)
+	top_value_detail.add_theme_font_size_override("font_size", 15)
 
 	bid_modal_title.add_theme_color_override("font_color", COLOR_CRIMSON)
+	bid_modal_title.add_theme_font_size_override("font_size", 21)
 	bid_target_info_label.add_theme_color_override("font_color", COLOR_DARK)
+	bid_target_info_label.add_theme_font_size_override("font_size", 15)
 	cash_offer_label.add_theme_color_override("font_color", COLOR_DARK)
+	cash_offer_label.add_theme_font_size_override("font_size", 15)
 	gems_offer_label.add_theme_color_override("font_color", COLOR_DARK)
+	gems_offer_label.add_theme_font_size_override("font_size", 15)
 	bid_summary_label.add_theme_color_override("font_color", COLOR_GOLD)
+	bid_summary_label.add_theme_font_size_override("font_size", 15)
 	bid_error_label.add_theme_color_override("font_color", COLOR_WARN)
+	bid_error_label.add_theme_font_size_override("font_size", 15)
 
 	profile_title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	profile_title_label.add_theme_font_size_override("font_size", 21)
 	profile_info_label.add_theme_color_override("font_color", COLOR_DARK)
+	profile_info_label.add_theme_font_size_override("font_size", 15)
 
-	_style_button(btn_send_chat, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_open_new_bid, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
-	_style_button(btn_cancel_bid, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
-	_style_button(btn_confirm_bid, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_report_face, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_admin_hide_face, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-	_style_button(btn_profile_bid, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
-	_style_button(btn_close_profile, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_send_chat, "crimson", 16)
+	UIStyle2499.apply_button(btn_open_new_bid, "gold", 16)
+	UIStyle2499.apply_button(btn_cancel_bid, "dark_wood", 16)
+	UIStyle2499.apply_button(btn_confirm_bid, "crimson", 17)
+	UIStyle2499.apply_button(btn_report_face, "crimson", 15)
+	UIStyle2499.apply_button(btn_admin_hide_face, "dark_wood", 15)
+	UIStyle2499.apply_button(btn_profile_bid, "gold", 16)
+	UIStyle2499.apply_button(btn_close_profile, "dark_wood", 16)
 	for cta in [btn_send_chat, btn_open_new_bid, btn_confirm_bid, btn_cancel_bid, btn_profile_bid, btn_close_profile]:
-		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 72.0), 48.0)
+		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 78.0), 48.0)
 	_sync_api_mode_button()
 
 
@@ -179,13 +194,15 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	return box
 
 
-func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
+func _style_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD or bg == Color("#d97706") or bg == Color("#b45309"):
+		variant = "gold"
+	elif bg == COLOR_DARK or bg == Color("#1f2937"):
+		variant = "dark_wood"
+	elif bg == COLOR_CREAM or bg == COLOR_CREAM_CARD:
+		variant = "cream"
+	UIStyle2499.apply_button(btn, variant)
 
 
 func _connect_signals() -> void:
@@ -403,11 +420,14 @@ func _build_chat_card(msg: Dictionary) -> PanelContainer:
 		]
 		p_row.add_child(p_info)
 
-	var body_lbl := Label.new()
-	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body_lbl.add_theme_font_size_override("font_size", 13)
-	body_lbl.add_theme_color_override("font_color", COLOR_DARK)
-	body_lbl.text = str(msg.get("text", ""))
+	var body_lbl := RichTextLabel.new()
+	body_lbl.bbcode_enabled = true
+	body_lbl.fit_content = true
+	body_lbl.scroll_active = false
+	body_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_lbl.add_theme_font_size_override("normal_font_size", 15)
+	body_lbl.add_theme_color_override("default_color", COLOR_DARK)
+	body_lbl.text = UIStyle2499.bbcode_replace_stars(str(msg.get("text", "")), 16)
 	vbox.add_child(body_lbl)
 
 	var action_type: String = str(msg.get("action_type", ""))

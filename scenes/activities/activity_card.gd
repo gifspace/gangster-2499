@@ -82,23 +82,32 @@ func refresh_state(force: bool = false) -> void:
 		cooldown_label.text = "คูลดาวน์: %s • พร้อมทำทันที" % _format_mm_ss(base_cd_sec)
 		cooldown_label.add_theme_color_override("font_color", COLOR_READY_BG)
 		action_button.text = "[ทำเลย!]"
-		add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 8, 2))
+		UIStyle2499.apply_panel(self, "parchment")
+		UIStyle2499.apply_button(action_button, "crimson", 16)
 	else:
 		var mm_ss: String = _format_mm_ss(display_sec)
 		cooldown_label.text = "เหลือเวลา: %s" % mm_ss
 		cooldown_label.add_theme_color_override("font_color", COLOR_MUTED)
 		action_button.text = mm_ss
 		add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_MUTED, 8, 1))
+		UIStyle2499.apply_button(action_button, "dark_wood", 15)
 
 
 func _apply_base_theme() -> void:
-	add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD, 8, 2))
+	mouse_filter = Control.MOUSE_FILTER_PASS
+	UIStyle2499.apply_panel(self, "parchment")
 	ready_badge_panel.add_theme_stylebox_override("panel", _make_box(COLOR_READY_BG, COLOR_GOLD, 5, 1))
 	ready_badge_label.add_theme_color_override("font_color", COLOR_CREAM)
+	ready_badge_label.add_theme_font_size_override("font_size", 14)
 	wave_badge_label.add_theme_color_override("font_color", COLOR_CREAM)
+	wave_badge_label.add_theme_font_size_override("font_size", 14)
 	activity_name_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	activity_name_label.add_theme_font_size_override("font_size", 17)
 	reward_label.add_theme_color_override("font_color", COLOR_DARK)
-	_style_button(action_button, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	reward_label.add_theme_font_size_override("font_size", 15)
+	cooldown_label.add_theme_font_size_override("font_size", 14)
+	action_button.custom_minimum_size = Vector2(104, 46)
+	UIStyle2499.apply_button(action_button, "crimson", 16)
 
 
 func _apply_activity_data() -> void:

@@ -165,14 +165,14 @@ func _setup_quick_bag_bar() -> void:
 	_quick_bag_btn = Button.new()
 	_quick_bag_btn.name = "BtnQuickBag"
 	_quick_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quick_bag_btn.custom_minimum_size = Vector2(0, 48)
-	_quick_bag_btn.add_theme_font_size_override("font_size", 15)
-	_quick_bag_btn.text = "กระเป๋า & ตีบวก / ผสมดาว"
-	if ResourceLoader.exists("res://assets/items/weapon/wp_iron_pipe.webp"):
-		_quick_bag_btn.icon = load("res://assets/items/weapon/wp_iron_pipe.webp") as Texture2D
+	_quick_bag_btn.custom_minimum_size = Vector2(0, 50)
+	_quick_bag_btn.text = "กระเป๋า"
+	var bag_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_NAV_BAG)
+	if bag_tex != null:
+		_quick_bag_btn.icon = bag_tex
 		_quick_bag_btn.expand_icon = true
-		_quick_bag_btn.add_theme_constant_override("icon_max_width", 26)
-	_style_button(_quick_bag_btn, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+		_quick_bag_btn.add_theme_constant_override("icon_max_width", 28)
+	UIStyle2499.apply_button(_quick_bag_btn, "crimson", 16)
 	_quick_bag_btn.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		EventBus.open_character_subtab_requested.emit("bag")
@@ -195,12 +195,28 @@ func _setup_quick_bag_bar() -> void:
 	_quick_bag_btn.add_child(_quick_bag_dot)
 	row.add_child(_quick_bag_btn)
 
+	var btn_codex := Button.new()
+	btn_codex.name = "BtnQuickCodex"
+	btn_codex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_codex.custom_minimum_size = Vector2(0, 50)
+	btn_codex.text = "สมุด 52 ชิ้น"
+	var cdx_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_CODEX)
+	if cdx_tex != null:
+		btn_codex.icon = cdx_tex
+		btn_codex.expand_icon = true
+		btn_codex.add_theme_constant_override("icon_max_width", 26)
+	UIStyle2499.apply_button(btn_codex, "gold", 15)
+	btn_codex.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		EventBus.open_codex_encyclopedia_requested.emit("weapon")
+	)
+	row.add_child(btn_codex)
+
 	var btn_bm := Button.new()
 	btn_bm.name = "BtnQuickMarket"
-	btn_bm.custom_minimum_size = Vector2(106, 48)
-	btn_bm.add_theme_font_size_override("font_size", 14)
+	btn_bm.custom_minimum_size = Vector2(104, 50)
 	btn_bm.text = "ตลาดมืด"
-	_style_button(btn_bm, Color("#581c87"), Color("#facc15"), COLOR_CREAM)
+	UIStyle2499.apply_button(btn_bm, "dark_wood", 15)
 	btn_bm.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		EventBus.open_black_market_requested.emit()
@@ -209,10 +225,9 @@ func _setup_quick_bag_bar() -> void:
 
 	var btn_help_q := Button.new()
 	btn_help_q.name = "BtnQuickHelpPatrol"
-	btn_help_q.custom_minimum_size = Vector2(48, 48)
-	btn_help_q.add_theme_font_size_override("font_size", 18)
+	btn_help_q.custom_minimum_size = Vector2(48, 50)
 	btn_help_q.text = "?"
-	_style_button(btn_help_q, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_help_q, "cream", 18)
 	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
 	btn_help_q.pressed.connect(func() -> void: info_script.call("show_topic", self, "patrol"))
 	row.add_child(btn_help_q)
@@ -241,56 +256,64 @@ func _process(delta: float) -> void:
 
 
 func _apply_theme() -> void:
-	hot_time_banner.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD_BRIGHT, 8, 2))
+	UIStyle2499.apply_panel(hot_time_banner, "wood")
 	hot_time_title_label.add_theme_color_override("font_color", COLOR_GOLD_BRIGHT)
+	hot_time_title_label.add_theme_font_size_override("font_size", 15)
 	hot_time_desc_label.add_theme_color_override("font_color", COLOR_CREAM)
 
 	patrol_stage_panel.add_theme_stylebox_override("panel", _make_box(Color("#d9c29c"), COLOR_CRIMSON, 10, 2))
-	active_badge_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD_BRIGHT, 6, 1))
+	active_badge_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD_BRIGHT, 8, 2))
 	active_badge_label.add_theme_color_override("font_color", COLOR_CREAM)
-	soi_count_badge.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 6, 1))
+	active_badge_label.add_theme_font_size_override("font_size", 14)
+	soi_count_badge.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 8, 2))
 	soi_count_label.add_theme_color_override("font_color", COLOR_CREAM)
-	passerby_info_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.11, 0.16, 0.62), Color(0.96, 0.62, 0.04, 0.65), 6, 1))
+	soi_count_label.add_theme_font_size_override("font_size", 14)
+	passerby_info_panel.add_theme_stylebox_override("panel", _make_box(Color(0.08, 0.11, 0.16, 0.72), Color(0.96, 0.62, 0.04, 0.80), 8, 1))
 	passerby_info_label.add_theme_color_override("font_color", COLOR_CREAM)
-	counter_alert_banner.add_theme_stylebox_override("panel", _make_box(COLOR_WARN, COLOR_GOLD_BRIGHT, 6, 2))
+	passerby_info_label.add_theme_font_size_override("font_size", 14)
+	counter_alert_banner.add_theme_stylebox_override("panel", _make_box(COLOR_WARN, COLOR_GOLD_BRIGHT, 8, 2))
 	counter_alert_label.add_theme_color_override("font_color", COLOR_CREAM)
+	counter_alert_label.add_theme_font_size_override("font_size", 15)
 
-	steal_control_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
-	soi_status_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
-	celebration_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD_BRIGHT, 12, 3))
+	UIStyle2499.apply_panel(steal_control_card, "parchment")
+	UIStyle2499.apply_panel(soi_status_card, "parchment")
+	UIStyle2499.apply_panel(celebration_modal, "modal")
 
 	cooldown_status_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	cooldown_status_label.add_theme_font_size_override("font_size", 16)
 	stamina_status_label.add_theme_color_override("font_color", COLOR_DARK)
+	stamina_status_label.add_theme_font_size_override("font_size", 15)
 	steal_odds_label.add_theme_color_override("font_color", COLOR_DARK)
+	steal_odds_label.add_theme_font_size_override("font_size", 15)
 	soi_pool_summary_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	soi_pool_summary_label.add_theme_font_size_override("font_size", 16)
 	recent_log_label.add_theme_color_override("font_color", COLOR_DARK)
+	recent_log_label.add_theme_font_size_override("font_size", 14)
 	celebration_title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	celebration_title_label.add_theme_font_size_override("font_size", 22)
 	celebration_body_label.add_theme_color_override("font_color", COLOR_DARK)
+	celebration_body_label.add_theme_font_size_override("font_size", 16)
 
-	cooldown_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
-	cooldown_bar.add_theme_stylebox_override("fill", _make_box(COLOR_GOLD_BRIGHT, COLOR_CREAM, 4, 0))
+	cooldown_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 6, 1))
+	cooldown_bar.add_theme_stylebox_override("fill", _make_box(COLOR_GOLD_BRIGHT, COLOR_CREAM, 5, 0))
 
-	_style_button(btn_debug_hot_time, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_debug_hot_time, "crimson", 14)
 	btn_debug_hot_time.visible = false
-	_style_button(steal_popup_button, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
-	steal_popup_button.custom_minimum_size = Vector2(152, 48)
-	steal_popup_button.add_theme_font_size_override("font_size", 16)
-	_style_button(active_event_button, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
-	active_event_button.custom_minimum_size = Vector2(220, 48)
-	active_event_button.add_theme_font_size_override("font_size", 15)
-	_style_button(btn_oliang, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
-	btn_oliang.custom_minimum_size = Vector2(0, 48)
-	btn_oliang.add_theme_font_size_override("font_size", 15)
-	_style_button(btn_test_popup, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(steal_popup_button, "crimson", 18)
+	steal_popup_button.custom_minimum_size = Vector2(158, 52)
+	UIStyle2499.apply_button(active_event_button, "gold", 16)
+	active_event_button.custom_minimum_size = Vector2(228, 50)
+	UIStyle2499.apply_button(btn_oliang, "gold", 17)
+	btn_oliang.custom_minimum_size = Vector2(0, 52)
+	UIStyle2499.apply_button(btn_test_popup, "dark_wood", 14)
 	btn_test_popup.visible = false
-	_style_button(btn_sim_counter_alert, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(btn_sim_counter_alert, "crimson", 14)
 	btn_sim_counter_alert.visible = false
-	_style_button(btn_close_celebration, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
-	btn_close_celebration.custom_minimum_size = Vector2(0, 52)
-	btn_close_celebration.add_theme_font_size_override("font_size", 17)
+	UIStyle2499.apply_button(btn_close_celebration, "crimson", 18)
+	btn_close_celebration.custom_minimum_size = Vector2(0, 54)
 	var btn_help: Button = get_node_or_null("%BtnHelpPatrol") as Button
 	if btn_help != null:
-		_style_button(btn_help, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
+		UIStyle2499.apply_button(btn_help, "gold", 16)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -306,15 +329,15 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	return box
 
 
-func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
-	btn.add_theme_stylebox_override("disabled", _make_box(Color("#9ca3af"), Color("#6b7280"), 8, 1))
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
-	btn.add_theme_color_override("font_disabled_color", Color("#f3f4f6"))
+func _style_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD or bg == Color("#d97706") or bg == Color("#b45309"):
+		variant = "gold"
+	elif bg == COLOR_DARK or bg == Color("#1f2937"):
+		variant = "dark_wood"
+	elif bg == COLOR_CREAM or bg == COLOR_CREAM_CARD:
+		variant = "cream"
+	UIStyle2499.apply_button(btn, variant)
 
 
 func _connect_signals() -> void:
@@ -1195,6 +1218,7 @@ var _shake_timer: float = 0.0
 var _shake_strength: float = 0.0
 
 var _current_wave: int = 1
+var _wave_generation: int = 0
 var _wave_quota: int = 3
 var _wave_spawned_count: int = 0
 var _wave_killed_count: int = 0
@@ -1271,15 +1295,15 @@ func _setup_patch_c_idle_combat() -> void:
 	_build_knockout_overlay()
 
 	_combat_card = PanelContainer.new()
-	_combat_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_CRIMSON, 10, 2))
+	UIStyle2499.apply_panel(_combat_card, "parchment")
 	parent_vbox.add_child(_combat_card)
 	parent_vbox.move_child(_combat_card, patrol_stage_panel.get_index() + 1)
 
 	var margin := MarginContainer.new()
-	margin.add_theme_constant_override("margin_left", 8)
-	margin.add_theme_constant_override("margin_right", 8)
-	margin.add_theme_constant_override("margin_top", 6)
-	margin.add_theme_constant_override("margin_bottom", 6)
+	margin.add_theme_constant_override("margin_left", 6)
+	margin.add_theme_constant_override("margin_right", 6)
+	margin.add_theme_constant_override("margin_top", 4)
+	margin.add_theme_constant_override("margin_bottom", 4)
 	_combat_card.add_child(margin)
 
 	var vbox := VBoxContainer.new()
@@ -1290,30 +1314,30 @@ func _setup_patch_c_idle_combat() -> void:
 	vbox.add_child(hdr_row)
 	_combat_header_lbl = Label.new()
 	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_combat_header_lbl.add_theme_font_size_override("font_size", 14)
+	_combat_header_lbl.add_theme_font_size_override("font_size", 18)
 	_combat_header_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
 	hdr_row.add_child(_combat_header_lbl)
 
 	_combat_boss_timer_lbl = Label.new()
-	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 14)
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 17)
 	_combat_boss_timer_lbl.add_theme_color_override("font_color", COLOR_WARN)
 	hdr_row.add_child(_combat_boss_timer_lbl)
 
 	_combat_enemy_name_lbl = Label.new()
-	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 13)
+	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 16)
 	_combat_enemy_name_lbl.add_theme_color_override("font_color", COLOR_DARK)
 	_combat_enemy_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_enemy_name_lbl)
 
 	_combat_enemy_hp_bar = ProgressBar.new()
-	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 12)
+	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 14)
 	_combat_enemy_hp_bar.show_percentage = false
-	_combat_enemy_hp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 4, 1))
+	_combat_enemy_hp_bar.add_theme_stylebox_override("background", _make_box(COLOR_DARK, COLOR_GOLD, 5, 1))
 	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#dc2626"), COLOR_CREAM, 4, 0))
 	vbox.add_child(_combat_enemy_hp_bar)
 
 	_combat_log_lbl = Label.new()
-	_combat_log_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_log_lbl.add_theme_font_size_override("font_size", 15)
 	_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 	_combat_log_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	vbox.add_child(_combat_log_lbl)
@@ -1406,7 +1430,7 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_sync_sidekick_visual()
 	_refresh_player_max_hp(true)
-	_spawn_wave(1)
+	_spawn_wave(SaveManager.get_current_wave())
 
 
 func _build_player_overhead_ui() -> void:
@@ -1828,7 +1852,9 @@ func _spawn_death_flyoff_and_orbs(ent: Dictionary) -> void:
 
 
 func _spawn_wave(wave_num: int) -> void:
+	_wave_generation += 1
 	_current_wave = clampi(wave_num, 1, 10)
+	SaveManager.set_current_wave(_current_wave)
 	_clear_active_enemies()
 	var stage_num: int = SaveManager.get_current_stage()
 	_enemy_stun_sec = 0.0
@@ -1907,8 +1933,23 @@ func _spawn_wave(wave_num: int) -> void:
 	_refresh_combat_ui()
 
 
+func _is_steal_popup_blocking_combat() -> bool:
+	if _steal_timing_modal != null and is_instance_valid(_steal_timing_modal) and _steal_timing_modal.visible:
+		return true
+	if _ftue_equip_overlay != null and is_instance_valid(_ftue_equip_overlay) and _ftue_equip_overlay.visible:
+		return true
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("is_steal_popup_open") and bool(vfx.call("is_steal_popup_open")):
+		return true
+	return false
+
+
 func _tick_patch_c_idle_combat(delta: float) -> void:
 	if _combat_card == null:
+		return
+
+	# Pause active battle ticks while Pickpocket Timing / Steal Reward popup is open so waves never glitch or KO mid-steal!
+	if _is_steal_popup_blocking_combat():
 		return
 
 	# Update brief screen shake
@@ -1949,6 +1990,42 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		_true_hit_sec = maxf(_true_hit_sec - delta, 0.0)
 	if _summon_boys_sec > 0.0:
 		_summon_boys_sec = maxf(_summon_boys_sec - delta, 0.0)
+
+	# Prune any dying/0-HP ghost entries before checking wave progression
+	var cleaned_enemies: Array[Dictionary] = []
+	for ent_c in _active_enemies:
+		if not bool(ent_c.get("dying", false)) and float(ent_c.get("hp", 0.0)) > 0.0:
+			cleaned_enemies.append(ent_c)
+	if cleaned_enemies.size() != _active_enemies.size():
+		_active_enemies = cleaned_enemies
+		_recompute_enemy_stop_positions()
+
+	# Bulletproof Wave Progression Watchdog: guarantees Waves 1-8, 9, and 10 NEVER stall!
+	if _current_wave <= 8:
+		if _wave_killed_count >= _wave_quota:
+			_heal_player_wave_clear()
+			var next_w_wd: int = _current_wave + 1
+			if _boss_farm_mode and next_w_wd >= 9:
+				next_w_wd = 1
+			_spawn_wave(next_w_wd)
+			return
+		elif _active_enemies.is_empty():
+			if _wave_spawned_count >= _wave_quota:
+				_wave_spawned_count = mini(_wave_killed_count, maxi(_wave_quota - 1, 0))
+			_swarm_spawn_timer = _swarm_spawn_interval
+			var nxt_wd: Dictionary = _pick_enemy_for_stage(SaveManager.get_current_stage())
+			if _spawn_swarm_enemy_entity(nxt_wd, false, false):
+				_wave_spawned_count += 1
+				_refresh_combat_ui()
+	elif _current_wave == 9 and _active_enemies.is_empty():
+		if _wave9_defeated:
+			_spawn_wave(10)
+		else:
+			_spawn_wave(9)
+		return
+	elif _current_wave == 10 and _active_enemies.is_empty():
+		_spawn_wave(10)
+		return
 
 	# Continuous swarm spawning on Waves 1–8 (every 3.5s, cap 4 active on screen)
 	if _current_wave <= 8 and _wave_spawned_count < _wave_quota and _active_enemies.size() < _max_active_enemies:
@@ -2386,16 +2463,21 @@ func _apply_aoe_damage(dmg: float, label_text: String, is_heavy: bool = false) -
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null and vfx.has_method("spawn_shockwave_ring") and _enemies_root != null:
 		vfx.call("spawn_shockwave_ring", _enemies_root, Vector2(280.0, FRONT_LANE_Y - 18.0), Color("#fde047") if is_heavy else Color("#fb923c"), 115.0)
+	var gen: int = _wave_generation
 	var snapshot: Array[Dictionary] = []
 	for ent in _active_enemies:
 		if not bool(ent.get("dying", false)):
 			snapshot.append(ent)
 	for ent in snapshot:
+		if _wave_generation != gen:
+			break
+		if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+			continue
 		_apply_damage_to_entity(ent, dmg, label_text, is_heavy, true)
 
 
 func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool) -> void:
-	if bool(ent.get("dying", false)):
+	if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 		return
 	var new_hp: float = maxf(float(ent.get("hp", 0.0)) - dmg, 0.0)
 	ent["hp"] = new_hp
@@ -2731,10 +2813,9 @@ func _setup_patch_f_systems() -> void:
 		_btn_stage_challenge_boss = Button.new()
 		_btn_stage_challenge_boss.name = "BtnStageChallengeBoss"
 		_btn_stage_challenge_boss.visible = false
-		_btn_stage_challenge_boss.custom_minimum_size = Vector2(204, 34)
-		_btn_stage_challenge_boss.position = Vector2(156.0, 6.0)
-		_btn_stage_challenge_boss.add_theme_font_size_override("font_size", 12)
-		_style_button(_btn_stage_challenge_boss, Color("#d97706"), Color("#fde047"), COLOR_CREAM)
+		_btn_stage_challenge_boss.custom_minimum_size = Vector2(216, 40)
+		_btn_stage_challenge_boss.position = Vector2(150.0, 4.0)
+		UIStyle2499.apply_button(_btn_stage_challenge_boss, "gold", 15)
 		_btn_stage_challenge_boss.pressed.connect(challenge_stage_boss)
 		overlay.add_child(_btn_stage_challenge_boss)
 

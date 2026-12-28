@@ -55,6 +55,8 @@ func _ready() -> void:
 
 
 func _on_scene_node_added(node: Node) -> void:
+	if node is ScrollContainer:
+		TouchScrollHelper.attach(node as ScrollContainer)
 	if DisplayServer.get_name() == "headless":
 		return
 	if node is Button:
@@ -447,12 +449,12 @@ func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) ->
 
 	var cfg: Node = get_node_or_null("/root/ConfigManager")
 	var aura_col: Color = Color("#FACC15")
-	var aura_name: String = "%d★" % new_star
+	var aura_name: String = "%d ดาว" % new_star
 	var bonus_pct: int = 0
 	if cfg != null and cfg.has_method("get_star_aura_info"):
 		var ainfo: Dictionary = cfg.call("get_star_aura_info", new_star) as Dictionary
 		aura_col = Color(str(ainfo.get("color", "#FACC15")))
-		aura_name = str(ainfo.get("name_th", aura_name))
+		aura_name = UIStyle2499.strip_star_glyph(str(ainfo.get("name_th", aura_name)))
 		bonus_pct = int(round(float(ainfo.get("stat_bonus_pct", 0.0)) * 100.0))
 
 	var overlay := ColorRect.new()
@@ -467,47 +469,44 @@ func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) ->
 	var item_name: String = str(item_data.get("name_th", item_data.get("name", "ไอเทม")))
 
 	# Two icons slamming together from left and right
-	var left_icon := _make_cutscene_icon_box(tex, "%d★" % old_star, Color("#9ca3af"))
+	var left_icon := _make_cutscene_icon_box(tex, "%d ดาว" % old_star, Color("#9ca3af"))
 	left_icon.position = Vector2(70.0, 390.0)
 	overlay.add_child(left_icon)
 
-	var right_icon := _make_cutscene_icon_box(tex, "%d★" % old_star, Color("#9ca3af"))
+	var right_icon := _make_cutscene_icon_box(tex, "%d ดาว" % old_star, Color("#9ca3af"))
 	right_icon.position = Vector2(374.0, 390.0)
 	overlay.add_child(right_icon)
 
 	var result_card := PanelContainer.new()
 	result_card.visible = false
-	result_card.position = Vector2(70.0, 310.0)
-	result_card.custom_minimum_size = Vector2(400.0, 260.0)
-	var r_style := StyleBoxFlat.new()
-	r_style.bg_color = Color("#1e1b2e") if new_star >= 4 else Color("#faf6ef")
-	r_style.border_color = aura_col
-	r_style.set_corner_radius_all(14)
-	r_style.set_border_width_all(4)
-	result_card.add_theme_stylebox_override("panel", r_style)
+	result_card.position = Vector2(54.0, 290.0)
+	result_card.custom_minimum_size = Vector2(432.0, 280.0)
+	UIStyle2499.apply_panel(result_card, "modal")
 	overlay.add_child(result_card)
 
 	var rm := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		rm.add_theme_constant_override(side, 14)
+		rm.add_theme_constant_override(side, 12)
 	result_card.add_child(rm)
 
 	var rvb := VBoxContainer.new()
 	rvb.alignment = BoxContainer.ALIGNMENT_CENTER
-	rvb.add_theme_constant_override("separation", 6)
+	rvb.add_theme_constant_override("separation", 8)
 	rm.add_child(rvb)
 
 	var star_lbl := Label.new()
-	star_lbl.text = "%s (%d★ → %d★)" % [aura_name, old_star, new_star]
+	star_lbl.text = "%s (%d → %d ดาว!)" % [aura_name, old_star, new_star]
 	star_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	star_lbl.add_theme_font_size_override("font_size", 20)
-	star_lbl.add_theme_color_override("font_color", aura_col)
+	star_lbl.add_theme_font_size_override("font_size", 22)
+	star_lbl.add_theme_color_override("font_color", Color("#8b1e24"))
 	rvb.add_child(star_lbl)
+
+	rvb.add_child(UIStyle2499.build_star_row(new_star, 5, 24, true))
 
 	if tex != null:
 		var r_icon := TextureRect.new()
 		r_icon.texture = tex
-		r_icon.custom_minimum_size = Vector2(88, 88)
+		r_icon.custom_minimum_size = Vector2(96, 96)
 		r_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		r_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		r_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -517,8 +516,8 @@ func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) ->
 	name_lbl.text = "%s (+%d%% Stat Aura)" % [item_name, bonus_pct]
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_lbl.add_theme_font_size_override("font_size", 15)
-	name_lbl.add_theme_color_override("font_color", Color("#faf6ef") if new_star >= 4 else Color("#1f2937"))
+	name_lbl.add_theme_font_size_override("font_size", 17)
+	name_lbl.add_theme_color_override("font_color", Color("#1c1917"))
 	rvb.add_child(name_lbl)
 
 	var btn_ok := Button.new()
@@ -761,6 +760,10 @@ func _get_shard_icon_texture(shard_rarity: String) -> Dictionary:
 	return {"texture": tex, "tint": tint}
 
 
+func is_steal_popup_open() -> bool:
+	return _steal_reward_modal != null and is_instance_valid(_steal_reward_modal) and _steal_reward_modal.visible
+
+
 func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	_steal_popup_count += 1
 	_vfx_spawn_count += 1
@@ -776,14 +779,20 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	var sh_info: Dictionary = steal_result.get("shards_gained", {}) as Dictionary
 	var sh_type: String = str(sh_info.get("type", "C")).to_upper()
 	var sh_amt: int = int(sh_info.get("amount", 0))
+	var sh_item_id: String = str(sh_info.get("item_id", "")).strip_edges()
+	var sh_item_name: String = str(sh_info.get("item_name_th", "")).strip_edges()
+	var sh_item_icon: String = str(sh_info.get("item_icon_path", "")).strip_edges()
+	var sh_item_total: int = int(sh_info.get("item_shards_total", 0))
+	var sh_item_req: int = maxi(int(sh_info.get("item_shards_req", 10)), 1)
 	var stage_bracket: String = str(steal_result.get("stage_bracket", sh_info.get("stage_bracket", "Stage 1-10")))
 	var target_name: String = str(steal_result.get("target_name", "ขาโจ๋ในซอย"))
 	var dropped: Dictionary = steal_result.get("dropped_item", {}) as Dictionary
 
-	var total_shards_now: int = 0
-	if save != null and save.has_method("get_shards"):
+	if sh_item_id.is_empty() and save != null and save.has_method("get_shards"):
 		var all_sh: Dictionary = save.call("get_shards") as Dictionary
-		total_shards_now = int(all_sh.get(sh_type, 0))
+		sh_item_total = int(all_sh.get(sh_type, 0))
+	elif not sh_item_id.is_empty() and save != null and save.has_method("get_item_shard_count"):
+		sh_item_total = int(save.call("get_item_shard_count", sh_item_id))
 
 	var sh_col: Color = Color("#f59e0b")
 	if cfg != null and cfg.has_method("get_rarity_color"):
@@ -802,21 +811,13 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	overlay.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(456, 0)
-	var card_st := StyleBoxFlat.new()
-	card_st.bg_color = Color("#faf6ef")
-	card_st.border_color = Color("#f59e0b") if is_gold else Color("#b45309")
-	card_st.set_corner_radius_all(14)
-	card_st.set_border_width_all(3)
-	card_st.shadow_color = Color(0.08, 0.03, 0.02, 0.45)
-	card_st.shadow_size = 8
-	card_st.shadow_offset = Vector2(0, 4)
-	card.add_theme_stylebox_override("panel", card_st)
+	card.custom_minimum_size = Vector2(468, 0)
+	UIStyle2499.apply_panel(card, "modal")
 	center.add_child(card)
 
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		margin.add_theme_constant_override(side, 16)
+		margin.add_theme_constant_override(side, 12)
 	card.add_child(margin)
 
 	var vb := VBoxContainer.new()
@@ -824,60 +825,55 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	margin.add_child(vb)
 
 	var hdr := Label.new()
-	hdr.text = "ล้วงกระเป๋าจังหวะทอง! (Shard x2!)" if is_gold else "ล้วงกระเป๋าสำเร็จ!"
+	hdr.text = "ล้วงกระเป๋าจังหวะทอง! (เศษ x2!)" if is_gold else "ล้วงกระเป๋าสำเร็จ!"
 	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hdr.add_theme_font_size_override("font_size", 21)
+	hdr.add_theme_font_size_override("font_size", 23)
 	hdr.add_theme_color_override("font_color", Color("#b45309") if is_gold else Color("#8b1e24"))
+	hdr.add_theme_color_override("font_outline_color", Color(1.0, 0.96, 0.86, 0.8))
+	hdr.add_theme_constant_override("outline_size", 2)
 	vb.add_child(hdr)
 
 	var sub := Label.new()
 	sub.text = "เป้าหมาย: %s  •  โซน %s" % [target_name, stage_bracket]
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", Color("#57534e"))
 	vb.add_child(sub)
 
-	# Cash + Shard reward card
+	# Item-Specific Shard + Cash reward card
 	var rw_panel := PanelContainer.new()
-	var rw_st := StyleBoxFlat.new()
-	rw_st.bg_color = Color("#f3ead8")
-	rw_st.border_color = sh_col
-	rw_st.set_corner_radius_all(10)
-	rw_st.set_border_width_all(2)
-	rw_panel.add_theme_stylebox_override("panel", rw_st)
+	UIStyle2499.apply_panel(rw_panel, "parchment")
 	vb.add_child(rw_panel)
 
-	var rw_m := MarginContainer.new()
-	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		rw_m.add_theme_constant_override(side, 10)
-	rw_panel.add_child(rw_m)
-
 	var rw_vb := VBoxContainer.new()
-	rw_vb.add_theme_constant_override("separation", 8)
-	rw_m.add_child(rw_vb)
+	rw_vb.add_theme_constant_override("separation", 10)
+	rw_panel.add_child(rw_vb)
 
-	# Shard row with real WebP icon
+	# Real Item Icon + Item-Specific Shard progress bar
 	var sh_row := HBoxContainer.new()
-	sh_row.add_theme_constant_override("separation", 10)
+	sh_row.add_theme_constant_override("separation", 12)
 	rw_vb.add_child(sh_row)
 
-	var sh_tex_info: Dictionary = _get_shard_icon_texture(sh_type)
 	var sh_icon_box := PanelContainer.new()
-	sh_icon_box.custom_minimum_size = Vector2(56, 56)
+	sh_icon_box.custom_minimum_size = Vector2(72, 72)
 	var sib_st := StyleBoxFlat.new()
-	sib_st.bg_color = Color("#1c1917")
+	sib_st.bg_color = Color("#24150e")
 	sib_st.border_color = sh_col
-	sib_st.set_corner_radius_all(8)
-	sib_st.set_border_width_all(2)
+	sib_st.set_corner_radius_all(10)
+	sib_st.set_border_width_all(3)
 	sh_icon_box.add_theme_stylebox_override("panel", sib_st)
 	sh_row.add_child(sh_icon_box)
 
-	if sh_tex_info.get("texture", null) != null:
+	var item_tex: Texture2D = null
+	if not sh_item_icon.is_empty() and ResourceLoader.exists(sh_item_icon):
+		item_tex = load(sh_item_icon) as Texture2D
+	if item_tex == null:
+		item_tex = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_SHARD)
+	if item_tex != null:
 		var sh_rect := TextureRect.new()
-		sh_rect.texture = sh_tex_info["texture"] as Texture2D
-		sh_rect.modulate = sh_tex_info["tint"] as Color
-		sh_rect.custom_minimum_size = Vector2(44, 44)
+		sh_rect.texture = item_tex
+		sh_rect.custom_minimum_size = Vector2(58, 58)
 		sh_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sh_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		sh_icon_box.add_child(sh_rect)
@@ -885,18 +881,40 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	var sh_text_col := VBoxContainer.new()
 	sh_text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sh_text_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	sh_text_col.add_theme_constant_override("separation", 4)
 	sh_row.add_child(sh_text_col)
 
+	var display_name: String = sh_item_name if not sh_item_name.is_empty() else ("เกรด %s" % sh_type)
 	var sh_title := Label.new()
-	sh_title.text = "+%d เศษ [%s] Shard%s" % [sh_amt, sh_type, "  (x2 ทอง!)" if is_gold else ""]
+	sh_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sh_title.text = "ได้รับ เศษ [%s] x%d (สะสม %d/%d ชิ้น!)" % [display_name, sh_amt, sh_item_total, sh_item_req]
 	sh_title.add_theme_font_size_override("font_size", 16)
-	sh_title.add_theme_color_override("font_color", sh_col.darkened(0.22))
+	sh_title.add_theme_color_override("font_color", sh_col.darkened(0.28))
 	sh_text_col.add_child(sh_title)
 
+	var sh_prog := ProgressBar.new()
+	sh_prog.custom_minimum_size = Vector2(0, 16)
+	sh_prog.max_value = float(sh_item_req)
+	sh_prog.value = clampf(float(sh_item_total), 0.0, float(sh_item_req))
+	sh_prog.show_percentage = false
+	var prog_bg := StyleBoxFlat.new()
+	prog_bg.bg_color = Color("#24150e")
+	prog_bg.border_color = Color("#b45309")
+	prog_bg.set_corner_radius_all(6)
+	prog_bg.set_border_width_all(1)
+	var prog_fill := StyleBoxFlat.new()
+	prog_fill.bg_color = Color("#22c55e") if sh_item_total >= sh_item_req else Color("#f59e0b")
+	prog_fill.border_color = Color("#fde047")
+	prog_fill.set_corner_radius_all(5)
+	prog_fill.set_border_width_all(1)
+	sh_prog.add_theme_stylebox_override("background", prog_bg)
+	sh_prog.add_theme_stylebox_override("fill", prog_fill)
+	sh_text_col.add_child(sh_prog)
+
 	var sh_bank := Label.new()
-	sh_bank.text = "บันทึกเข้าคลังแล้ว • คงเหลือ %s Shard: %d ชิ้น" % [sh_type, total_shards_now]
-	sh_bank.add_theme_font_size_override("font_size", 12)
-	sh_bank.add_theme_color_override("font_color", Color("#15803d"))
+	sh_bank.text = ("ครบแล้ว! พร้อมหลอมชิ้นเต็ม 1 ดาวทันที!" if sh_item_total >= sh_item_req else "เกรด %s • สะสมอีก %d ชิ้นเพื่อหลอมเป็นชิ้นเต็ม" % [sh_type, maxi(sh_item_req - sh_item_total, 0)])
+	sh_bank.add_theme_font_size_override("font_size", 14)
+	sh_bank.add_theme_color_override("font_color", Color("#15803d") if sh_item_total >= sh_item_req else Color("#57534e"))
 	sh_text_col.add_child(sh_bank)
 
 	# Cash row with real icon
@@ -906,13 +924,13 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	if ResourceLoader.exists("res://assets/ui/icon_cash.webp"):
 		var c_rect := TextureRect.new()
 		c_rect.texture = load("res://assets/ui/icon_cash.webp") as Texture2D
-		c_rect.custom_minimum_size = Vector2(26, 26)
+		c_rect.custom_minimum_size = Vector2(28, 28)
 		c_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		c_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		cash_row.add_child(c_rect)
 	var cash_lbl := Label.new()
 	cash_lbl.text = "เงินสด Cash: +%d $" % cash_gained
-	cash_lbl.add_theme_font_size_override("font_size", 15)
+	cash_lbl.add_theme_font_size_override("font_size", 17)
 	cash_lbl.add_theme_color_override("font_color", Color("#1c1917"))
 	cash_row.add_child(cash_lbl)
 
@@ -931,7 +949,7 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 
 		var im := MarginContainer.new()
 		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			im.add_theme_constant_override(side, 8)
+			im.add_theme_constant_override(side, 10)
 		item_panel.add_child(im)
 
 		var i_row := HBoxContainer.new()
@@ -942,7 +960,7 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 		if it_tex != null:
 			var it_rect := TextureRect.new()
 			it_rect.texture = it_tex
-			it_rect.custom_minimum_size = Vector2(56, 56)
+			it_rect.custom_minimum_size = Vector2(60, 60)
 			it_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			it_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			i_row.add_child(it_rect)
@@ -950,34 +968,59 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 		var it_lbl := Label.new()
 		it_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		it_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		it_lbl.add_theme_font_size_override("font_size", 14)
+		it_lbl.add_theme_font_size_override("font_size", 16)
 		it_lbl.add_theme_color_override("font_color", Color("#8b1e24"))
 		it_lbl.text = "แจ็กพอตไอเทมเต็มชิ้น!\n[%s] %s (เก็บเข้ากระเป๋าแล้ว)" % [d_rar, str(dropped.get("name_th", dropped.get("name", "")))]
 		i_row.add_child(it_lbl)
 
 	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 8)
+	btn_row.add_theme_constant_override("separation", 10)
 	vb.add_child(btn_row)
 
-	var btn_bag := Button.new()
-	btn_bag.text = "เปิดกระเป๋า"
-	btn_bag.custom_minimum_size = Vector2(138, 48)
-	btn_bag.add_theme_font_size_override("font_size", 15)
-	btn_bag.pressed.connect(func() -> void:
-		if is_instance_valid(overlay):
-			overlay.queue_free()
-		_steal_reward_modal = null
-		var bus: Node = get_node_or_null("/root/EventBus")
-		if bus != null:
-			bus.emit_signal("open_character_subtab_requested", "bag")
-	)
-	btn_row.add_child(btn_bag)
+	if not sh_item_id.is_empty() and sh_item_total >= sh_item_req:
+		var btn_craft := Button.new()
+		btn_craft.text = "หลอมชิ้นนี้เลย!"
+		btn_craft.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_craft.custom_minimum_size = Vector2(0, 52)
+		UIStyle2499.apply_button(btn_craft, "gold", 18)
+		btn_craft.pressed.connect(func() -> void:
+			var net: Node = get_node_or_null("/root/NetworkService")
+			if net != null and net.has_method("craft_item_from_item_shards"):
+				var cres: Dictionary = net.call("craft_item_from_item_shards", sh_item_id) as Dictionary
+				if bool(cres.get("ok", false)):
+					var c_item: Dictionary = cres.get("item", {}) as Dictionary
+					if is_instance_valid(overlay):
+						overlay.queue_free()
+					_steal_reward_modal = null
+					open_reveal_cutscene({
+						"source": "shard_craft",
+						"rarity": str(c_item.get("rarity", sh_type)),
+						"title": "[%s] %s" % [str(c_item.get("rarity", sh_type)), str(c_item.get("name_th", display_name))],
+						"detail": "หลอมจากเศษเฉพาะชิ้น %d/%d สำเร็จ!" % [sh_item_req, sh_item_req],
+						"icon_path": str(c_item.get("icon_path", sh_item_icon)),
+					})
+		)
+		btn_row.add_child(btn_craft)
+	else:
+		var btn_bag := Button.new()
+		btn_bag.text = "เปิดกระเป๋า"
+		btn_bag.custom_minimum_size = Vector2(146, 52)
+		UIStyle2499.apply_button(btn_bag, "dark_wood", 17)
+		btn_bag.pressed.connect(func() -> void:
+			if is_instance_valid(overlay):
+				overlay.queue_free()
+			_steal_reward_modal = null
+			var bus: Node = get_node_or_null("/root/EventBus")
+			if bus != null:
+				bus.emit_signal("open_character_subtab_requested", "bag")
+		)
+		btn_row.add_child(btn_bag)
 
 	var btn_ok := Button.new()
 	btn_ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_ok.text = "รับของเข้าคลัง!"
-	btn_ok.custom_minimum_size = Vector2(0, 48)
-	btn_ok.add_theme_font_size_override("font_size", 16)
+	btn_ok.custom_minimum_size = Vector2(0, 52)
+	UIStyle2499.apply_button(btn_ok, "crimson", 18)
 	btn_ok.pressed.connect(func() -> void:
 		if is_instance_valid(overlay):
 			overlay.queue_free()

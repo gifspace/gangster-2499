@@ -1776,3 +1776,88 @@ func get_black_market_price_band(rarity: String) -> Dictionary:
 		return ((bands_var as Dictionary)[r_key] as Dictionary).duplicate(true)
 	return {"min_gems": 10, "max_gems": 50}
 
+
+# --- Commercial Update: Item-Specific Shards, Drop Stage Info & 2499 Item Lore ---
+
+const ITEM_SHARD_REQUIRED_BY_RARITY: Dictionary = {
+	"C": 10,
+	"B": 15,
+	"A": 20,
+	"S": 30,
+	"LEGEND": 50,
+	"MYTHIC": 100,
+}
+
+
+func get_item_shard_required_count(rarity: String) -> int:
+	var key: String = rarity.strip_edges().to_upper()
+	return int(ITEM_SHARD_REQUIRED_BY_RARITY.get(key, 10))
+
+
+func get_item_drop_stage_label(rarity: String) -> String:
+	match rarity.strip_edges().to_upper():
+		"C":
+			return "Stage 1–20 (ล้วงกระเป๋าในซอย)"
+		"B":
+			return "Stage 11–30 (ล้วงกระเป๋าในซอย)"
+		"A":
+			return "Stage 21–45 (ล้วงกระเป๋าในซอย)"
+		"S":
+			return "Stage 31+ (ล้วงกระเป๋า / ปราบบอส)"
+		"LEGEND":
+			return "Stage 46+ (ล้วงกระเป๋าระดับสูง)"
+		"MYTHIC":
+			return "Stage 46+ (ล้วงกระเป๋าจังหวะทอง)"
+		_:
+			return "Stage 1+ (ล้วงกระเป๋าในซอย)"
+
+
+func pick_random_catalog_item_for_rarity(rarity: String) -> Dictionary:
+	var r_key: String = rarity.strip_edges().to_upper()
+	var pool: Array[Dictionary] = []
+	for item_def in get_equipment_catalog():
+		if str(item_def.get("rarity", "C")).strip_edges().to_upper() == r_key:
+			pool.append(item_def)
+	if not pool.is_empty():
+		return pool[randi() % pool.size()].duplicate(true)
+	var all_items: Array[Dictionary] = get_equipment_catalog()
+	if not all_items.is_empty():
+		return all_items[randi() % all_items.size()].duplicate(true)
+	return {}
+
+
+func get_item_lore_th(item_id: String) -> String:
+	var def: Dictionary = get_equipment_catalog_item(item_id)
+	if def.is_empty():
+		return "ของดีในตำนานพระนคร พ.ศ. 2499 ที่นักเลงทุกซอยต้องมีติดตัว!"
+	var existing_lore: String = str(def.get("lore_th", "")).strip_edges()
+	if not existing_lore.is_empty():
+		return existing_lore
+	var name_th: String = str(def.get("name_th", item_id))
+	var cat: String = normalize_equipment_category(str(def.get("category", "weapon")))
+	var rar: String = str(def.get("rarity", "C")).to_upper()
+	var prefix: String = ""
+	match rar:
+		"MYTHIC":
+			prefix = "ตำนานลับแห่ง พ.ศ. 2499! แค่ชักออกมาโชว์กลางสภากาแฟ กุ๊ยทั้งตลาดก็เงียบกริบ — "
+		"LEGEND":
+			prefix = "ของแรร์ระดับเจ้าพ่อคุมเมือง! ลือกันว่ามีไม่กี่ชิ้นในพระนคร — "
+		"S":
+			prefix = "ของเด็ดเกรด S ประจำถิ่น! รุ่นพี่ซอยข้างๆ ยังต้องเหลียวหลังมอง — "
+		"A":
+			prefix = "ของเกรด A ตัวตึงปากซอย พกแล้วเดินกร่างได้เต็มซอย — "
+		"B":
+			prefix = "อาวุธคู่ใจขาโจ๋รุ่นใหม่ ผ่านศึกหลังโรงหนังเฉลิมกรุงมาโชกโชน — "
+		_:
+			prefix = "ของบ้านๆ ประจำซอย 2499 แต่ใช้งานจริงโคตรคุ้มเกินราคา — "
+	match cat:
+		"amulet":
+			return "%s'%s' ขึ้นหิ้งบูชาแล้วอุ่นใจ เหนียวแน่นแคล้วคลาดทั่วพระนคร!" % [prefix, name_th]
+		"drip":
+			return "%s'%s' แต่งแล้วหล่อเฟี้ยวสาวกรี๊ด เดินเข้าซอยทีไรคนต้องหลีกทาง!" % [prefix, name_th]
+		"flex":
+			return "%s'%s' พกมาขิงทีไร ขาใหญ่ซอยอื่นถึงกับต้องรีบควักกระเป๋าขอซื้อตัว!" % [prefix, name_th]
+		_:
+			return "%s'%s' หวดทีไรเสียงดังสะเทือนตั้งแต่ปากซอยยันท้ายคลอง!" % [prefix, name_th]
+
+

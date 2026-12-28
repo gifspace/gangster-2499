@@ -501,7 +501,7 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 			title_lbl.text = "[เกรด %s] %s%s" % [
 				rarity,
 				str(SLOT_LABELS.get(slot_id, slot_id)),
-				"  ★ การันตี!" if rarity == "A" else "",
+				"  [การันตี!]" if rarity == "A" else "",
 			]
 			title_lbl.add_theme_font_size_override("font_size", 15)
 			title_lbl.add_theme_color_override("font_color", Color("#1d4ed8") if rarity == "A" else (Color("#15803d") if rarity == "B" else COLOR_DARK))

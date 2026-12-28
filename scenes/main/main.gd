@@ -20,13 +20,16 @@ const SHOP_MODAL_SCENE: PackedScene = preload("res://scenes/main/shop_modal.tscn
 const WELCOME_BACK_MODAL_SCENE: PackedScene = preload("res://scenes/main/welcome_back_modal.tscn")
 const AMULET_INSPECT_MODAL_SCENE: PackedScene = preload("res://scenes/avatar/amulet_inspect_modal.tscn")
 const BLACK_MARKET_PANEL_SCENE: PackedScene = preload("res://scenes/market/black_market_panel.tscn")
+const PROMOTION_CONFIRM_MODAL_SCENE: PackedScene = preload("res://scenes/common/promotion_confirm_modal.tscn")
+const ITEM_DETAIL_MODAL_SCENE: PackedScene = preload("res://scenes/common/item_detail_modal.tscn")
+const CODEX_ENCYCLOPEDIA_SCENE: PackedScene = preload("res://scenes/codex/codex_encyclopedia.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
-	{"id": "soi_patrol", "label": "ซอย", "subtitle": "เดินซอย 2499 • ล้วงกระเป๋า & ลุยเวฟ"},
-	{"id": "avatar", "label": "ตัวละคร", "subtitle": "สถานะ • กระเป๋า & ตีบวก • ลูกน้อง • หิ้งพระ & ตลาดมืด"},
-	{"id": "activities", "label": "งาน", "subtitle": "กิจกรรมประจำซอย • ภารกิจรายวัน • อาชีพ"},
-	{"id": "battle_replay", "label": "ตีกัน", "subtitle": "ยกพวกตี 5v5 • เวทีมวย • สงครามชิงถิ่น"},
-	{"id": "social_chat", "label": "แชต", "subtitle": "แชตซอย • บัญชีแค้น • ตลาดประมูลซื้อตัว"},
+	{"id": "soi_patrol", "label": "ซอย", "icon": "res://assets/ui/nav_soi.webp", "subtitle": "เดินซอย 2499 • ล้วงกระเป๋า & ลุยเวฟ"},
+	{"id": "avatar", "label": "ตัวละคร", "icon": "res://assets/ui/nav_hero.webp", "subtitle": "สถานะ • กระเป๋า & ตีบวก • ลูกน้อง • หิ้งพระ & ตลาดมืด"},
+	{"id": "activities", "label": "งาน", "icon": "res://assets/ui/nav_jobs.webp", "subtitle": "กิจกรรมประจำซอย • ภารกิจรายวัน • อาชีพ"},
+	{"id": "battle_replay", "label": "ตีกัน", "icon": "res://assets/ui/nav_brawl.webp", "subtitle": "ยกพวกตี 5v5 • เวทีมวย • สงครามชิงถิ่น"},
+	{"id": "social_chat", "label": "แชต", "icon": "res://assets/ui/nav_chat.webp", "subtitle": "แชตซอย • บัญชีแค้น • ตลาดประมูลซื้อตัว"},
 ]
 
 @onready var root_bg: ColorRect = %RootBg
@@ -61,6 +64,9 @@ var _shop_modal: Control = null
 var _black_market_panel: Control = null
 var _welcome_back_modal: Control = null
 var _amulet_inspect_modal: Control = null
+var _promotion_modal: Control = null
+var _item_detail_modal: Control = null
+var _codex_encyclopedia: Control = null
 var _nav_buttons: Dictionary = {}
 var _nav_red_dots: Dictionary = {}
 var _evo_ready_banner: Button = null
@@ -94,36 +100,45 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal]:
+	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia]:
 		if modal_ref != null and is_instance_valid(modal_ref):
 			modal_ref.queue_free()
 	_shop_modal = null
 	_black_market_panel = null
 	_welcome_back_modal = null
 	_amulet_inspect_modal = null
+	_promotion_modal = null
+	_item_detail_modal = null
+	_codex_encyclopedia = null
 
 
 func _setup_hud_currency_icons() -> void:
-	_insert_label_icon(cash_label, "res://assets/ui/icon_cash.webp", "CashIcon")
-	_insert_label_icon(gems_label, "res://assets/ui/icon_gem.webp", "GemIcon")
+	_wrap_label_in_hud_pill(cash_label, "cash_pill", "CashPill")
+	_wrap_label_in_hud_pill(gems_label, "gem_pill", "GemPill")
 
 
-func _insert_label_icon(target_lbl: Label, path: String, node_name: String) -> void:
-	if target_lbl == null or target_lbl.get_parent() == null or not ResourceLoader.exists(path):
+func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name: String) -> void:
+	if target_lbl == null or target_lbl.get_parent() == null:
 		return
-	var tex: Texture2D = load(path) as Texture2D
-	if tex == null:
-		return
-	var rect := TextureRect.new()
-	rect.name = node_name
-	rect.texture = tex
-	rect.custom_minimum_size = Vector2(20, 20)
-	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var parent: Node = target_lbl.get_parent()
-	parent.add_child(rect)
-	parent.move_child(rect, target_lbl.get_index())
+	if parent.get_node_or_null(pill_name) != null:
+		return
+	var idx: int = target_lbl.get_index()
+	var pill := PanelContainer.new()
+	pill.name = pill_name
+	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pill.custom_minimum_size = Vector2(0, 38)
+	UIStyle2499.apply_panel(pill, pill_variant)
+	parent.add_child(pill)
+	parent.move_child(pill, idx)
+	parent.remove_child(target_lbl)
+	target_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	target_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	target_lbl.add_theme_font_size_override("font_size", 15)
+	target_lbl.add_theme_color_override("font_color", Color("#fef9c3"))
+	target_lbl.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.02, 0.85))
+	target_lbl.add_theme_constant_override("outline_size", 2)
+	pill.add_child(target_lbl)
 
 
 func _check_and_show_onboarding() -> void:
@@ -183,11 +198,7 @@ func get_onboarding_overlay() -> Control:
 func _apply_retro_theme() -> void:
 	root_bg.color = COLOR_CREAM
 
-	var hud_style := _make_box(COLOR_CRIMSON, COLOR_GOLD, 0, 2)
-	hud_style.border_width_top = 0
-	hud_style.border_width_left = 0
-	hud_style.border_width_right = 0
-	top_hud_panel.add_theme_stylebox_override("panel", hud_style)
+	UIStyle2499.apply_panel(top_hud_panel, "wood")
 
 	var debug_style := _make_box(COLOR_DARK, COLOR_GOLD, 0, 1)
 	debug_style.border_width_top = 0
@@ -195,32 +206,37 @@ func _apply_retro_theme() -> void:
 	debug_style.border_width_right = 0
 	debug_bar_panel.add_theme_stylebox_override("panel", debug_style)
 
-	var nav_style := _make_box(COLOR_DARK, COLOR_GOLD, 0, 2)
-	nav_style.border_width_bottom = 0
-	nav_style.border_width_left = 0
-	nav_style.border_width_right = 0
-	bottom_nav_panel.add_theme_stylebox_override("panel", nav_style)
+	UIStyle2499.apply_panel(bottom_nav_panel, "nav_bar")
 
-	var exp_bg := _make_box(COLOR_DARK, COLOR_GOLD, 4, 1)
-	var exp_fill := _make_box(COLOR_GOLD, COLOR_CREAM, 4, 0)
-	exp_bar.add_theme_stylebox_override("background", exp_bg)
+	exp_bar.custom_minimum_size = Vector2(0, 18)
+	exp_bar.add_theme_stylebox_override("background", UIStyle2499.get_panel_stylebox("hp_bar_bg"))
+	var exp_fill := _make_box(Color("#f59e0b"), Color("#fde047"), 5, 1)
 	exp_bar.add_theme_stylebox_override("fill", exp_fill)
 
-	player_name_label.add_theme_color_override("font_color", COLOR_CREAM)
+	player_name_label.add_theme_color_override("font_color", Color("#fef9c3"))
+	player_name_label.add_theme_font_size_override("font_size", 20)
+	player_name_label.add_theme_color_override("font_outline_color", Color(0.08, 0.03, 0.02, 0.80))
+	player_name_label.add_theme_constant_override("outline_size", 2)
 	location_label.add_theme_color_override("font_color", COLOR_CREAM_CARD)
-	tier_badge_label.add_theme_color_override("font_color", COLOR_CREAM)
+	location_label.add_theme_font_size_override("font_size", 14)
+	tier_badge_label.add_theme_color_override("font_color", Color("#fde047"))
+	tier_badge_label.add_theme_font_size_override("font_size", 14)
 	exp_label.add_theme_color_override("font_color", COLOR_CREAM)
+	exp_label.add_theme_font_size_override("font_size", 14)
 	cash_label.add_theme_color_override("font_color", COLOR_CREAM)
 	gems_label.add_theme_color_override("font_color", COLOR_CREAM)
-	stamina_label.add_theme_color_override("font_color", COLOR_CREAM)
+	stamina_label.add_theme_color_override("font_color", Color("#fef3c7"))
+	stamina_label.add_theme_font_size_override("font_size", 14)
 
-	_style_action_button(shop_button, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
-	_style_action_button(debug_toggle_button, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-	_style_action_button(btn_add_cash, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_action_button(btn_add_gems, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	_style_action_button(btn_add_exp, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
-	_style_action_button(btn_reset_save, COLOR_DARK, COLOR_CRIMSON, COLOR_CREAM)
-	_style_action_button(btn_add_random_item, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	UIStyle2499.apply_button(shop_button, "gold", 15)
+	shop_button.custom_minimum_size = Vector2(76, 38)
+	UIStyle2499.apply_button(debug_toggle_button, "dark_wood", 14)
+	debug_toggle_button.custom_minimum_size = Vector2(54, 38)
+	UIStyle2499.apply_button(btn_add_cash, "crimson", 13)
+	UIStyle2499.apply_button(btn_add_gems, "crimson", 13)
+	UIStyle2499.apply_button(btn_add_exp, "gold", 13)
+	UIStyle2499.apply_button(btn_reset_save, "dark_wood", 13)
+	UIStyle2499.apply_button(btn_add_random_item, "gold", 13)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -232,13 +248,15 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	return box
 
 
-func _style_action_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 6, 1))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 6, 1))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 6, 1))
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
+func _style_action_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD or bg == Color("#d97706"):
+		variant = "gold"
+	elif bg == COLOR_DARK:
+		variant = "dark_wood"
+	elif bg == COLOR_CREAM or bg == COLOR_CREAM_CARD:
+		variant = "cream"
+	UIStyle2499.apply_button(btn, variant)
 
 
 func _setup_audio_toggle_button() -> void:
@@ -247,10 +265,9 @@ func _setup_audio_toggle_button() -> void:
 	var row: Node = shop_button.get_parent()
 	_audio_mute_button = Button.new()
 	_audio_mute_button.name = "AudioToggleButton"
-	_audio_mute_button.custom_minimum_size = Vector2(46, 32)
-	_audio_mute_button.add_theme_font_size_override("font_size", 11)
+	_audio_mute_button.custom_minimum_size = Vector2(54, 38)
 	_sync_audio_toggle_text()
-	_style_action_button(_audio_mute_button, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	UIStyle2499.apply_button(_audio_mute_button, "dark_wood", 14)
 	_audio_mute_button.pressed.connect(func() -> void:
 		var am: Node = get_node_or_null("/root/AudioManager")
 		if am != null and am.has_method("toggle_muted"):
@@ -276,16 +293,20 @@ func _setup_evo_ready_banner() -> void:
 	_evo_ready_banner = Button.new()
 	_evo_ready_banner.name = "EvoReadyBannerButton"
 	_evo_ready_banner.visible = false
-	_evo_ready_banner.custom_minimum_size = Vector2(0, 48)
-	_evo_ready_banner.add_theme_font_size_override("font_size", 15)
-	_evo_ready_banner.text = "★ พร้อมเลื่อนขั้นแล้ว! กดเลย (รับเกรด S ฟรี!)"
-	_style_action_button(_evo_ready_banner, Color("#d97706"), Color("#fef08a"), Color("#1c1917"))
+	_evo_ready_banner.custom_minimum_size = Vector2(0, 52)
+	_evo_ready_banner.text = "พร้อมเลื่อนขั้นแล้ว! กดเลย! (รับเกรด S ฟรี!)"
+	var star_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STAR)
+	if star_tex != null:
+		_evo_ready_banner.icon = star_tex
+		_evo_ready_banner.expand_icon = true
+		_evo_ready_banner.add_theme_constant_override("icon_max_width", 26)
+	UIStyle2499.apply_button(_evo_ready_banner, "gold", 17)
 	var dot := _create_red_dot_badge()
 	dot.visible = true
 	_evo_ready_banner.add_child(dot)
 	_evo_ready_banner.pressed.connect(func() -> void:
 		_play_sfx("gacha_ssr")
-		_on_open_character_subtab_requested("status")
+		open_promotion_confirm_modal()
 	)
 	main_vbox.add_child(_evo_ready_banner)
 	main_vbox.move_child(_evo_ready_banner, sub_scene_container.get_index())
@@ -316,12 +337,12 @@ func _refresh_notification_badges() -> void:
 		var evo: Dictionary = SaveManager.get_evolution_status()
 		var next_t: int = int(evo.get("next_tier", 2))
 		var next_n: String = str(evo.get("next_name", "ขั้น %d" % next_t))
-		_evo_ready_banner.text = "★ พร้อมเลื่อนขั้น %d (%s) แล้ว! กดเลย!" % [next_t, next_n]
+		_evo_ready_banner.text = "พร้อมเลื่อนขั้น %d (%s) แล้ว! กดเลย!" % [next_t, next_n]
 		_evo_ready_banner.visible = can_evo
 		if can_evo and DisplayServer.get_name() != "headless":
 			if _evo_pulse_tween == null or not _evo_pulse_tween.is_valid():
 				_evo_pulse_tween = create_tween().set_loops()
-				_evo_pulse_tween.tween_property(_evo_ready_banner, "modulate", Color(1.18, 1.08, 0.78, 1.0), 0.55).set_trans(Tween.TRANS_SINE)
+				_evo_pulse_tween.tween_property(_evo_ready_banner, "modulate", Color(1.16, 1.08, 0.82, 1.0), 0.55).set_trans(Tween.TRANS_SINE)
 				_evo_pulse_tween.tween_property(_evo_ready_banner, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
 		else:
 			if _evo_pulse_tween != null and _evo_pulse_tween.is_valid():
@@ -346,8 +367,16 @@ func _build_bottom_nav() -> void:
 		var btn := Button.new()
 		btn.text = str(tab_def["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 54)
-		btn.add_theme_font_size_override("font_size", 16)
+		btn.custom_minimum_size = Vector2(0, 74)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		btn.expand_icon = true
+		btn.add_theme_constant_override("icon_max_width", 36)
+		var ic_path: String = str(tab_def.get("icon", ""))
+		var ic_tex: Texture2D = UIStyle2499.load_tex(ic_path)
+		if ic_tex != null:
+			btn.icon = ic_tex
+		UIStyle2499.apply_button(btn, "dark_wood", 15)
 		btn.pressed.connect(_select_tab.bind(tab_id))
 		var dot := _create_red_dot_badge()
 		btn.add_child(dot)
@@ -385,10 +414,14 @@ func _connect_signals() -> void:
 	EventBus.badges_refresh_requested.connect(_refresh_notification_badges)
 	EventBus.inventory_changed.connect(func(_inv: Array) -> void: _refresh_notification_badges())
 	EventBus.shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_notification_badges())
+	EventBus.item_shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_notification_badges())
 	EventBus.daily_quests_updated.connect(func(_pts: int) -> void: _refresh_notification_badges())
 	EventBus.open_shop_requested.connect(_on_open_shop_requested)
 	EventBus.open_black_market_requested.connect(open_black_market_panel)
 	EventBus.amulet_obtained_rare.connect(open_amulet_inspect_modal)
+	EventBus.open_promotion_modal_requested.connect(open_promotion_confirm_modal)
+	EventBus.open_item_detail_requested.connect(open_item_detail_modal)
+	EventBus.open_codex_encyclopedia_requested.connect(open_codex_encyclopedia)
 
 
 func _on_open_character_subtab_requested(subtab_id: String) -> void:
@@ -408,6 +441,61 @@ func _attach_to_modal_layer(modal: Control, z_order: int = 85) -> void:
 		if modal.get_parent() != self:
 			add_child(modal)
 		move_child(modal, get_child_count() - 1)
+
+
+func open_promotion_confirm_modal() -> Control:
+	if _promotion_modal == null or not is_instance_valid(_promotion_modal):
+		_promotion_modal = PROMOTION_CONFIRM_MODAL_SCENE.instantiate() as Control
+		if _promotion_modal.has_signal("promotion_completed"):
+			_promotion_modal.connect("promotion_completed", func(_res: Dictionary) -> void:
+				_refresh_hud()
+				_refresh_notification_badges()
+				if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+					_active_sub_scene.call("refresh_all")
+			)
+	_attach_to_modal_layer(_promotion_modal, 95)
+	if _promotion_modal.has_method("open_modal"):
+		_promotion_modal.call("open_modal")
+	return _promotion_modal
+
+
+func get_promotion_confirm_modal() -> Control:
+	return _promotion_modal
+
+
+func open_item_detail_modal(payload: Dictionary) -> Control:
+	if _item_detail_modal == null or not is_instance_valid(_item_detail_modal):
+		_item_detail_modal = ITEM_DETAIL_MODAL_SCENE.instantiate() as Control
+		if _item_detail_modal.has_signal("item_changed"):
+			_item_detail_modal.connect("item_changed", func() -> void:
+				_refresh_hud()
+				_refresh_notification_badges()
+				if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+					_active_sub_scene.call("refresh_all")
+				if _codex_encyclopedia != null and is_instance_valid(_codex_encyclopedia) and _codex_encyclopedia.visible and _codex_encyclopedia.has_method("refresh"):
+					_codex_encyclopedia.call("refresh")
+			)
+	_attach_to_modal_layer(_item_detail_modal, 96)
+	if _item_detail_modal.has_method("open_for_payload"):
+		_item_detail_modal.call("open_for_payload", payload)
+	return _item_detail_modal
+
+
+func get_item_detail_modal() -> Control:
+	return _item_detail_modal
+
+
+func open_codex_encyclopedia(initial_category: String = "weapon") -> Control:
+	if _codex_encyclopedia == null or not is_instance_valid(_codex_encyclopedia):
+		_codex_encyclopedia = CODEX_ENCYCLOPEDIA_SCENE.instantiate() as Control
+	_attach_to_modal_layer(_codex_encyclopedia, 90)
+	if _codex_encyclopedia.has_method("open_panel"):
+		_codex_encyclopedia.call("open_panel", initial_category)
+	return _codex_encyclopedia
+
+
+func get_codex_encyclopedia() -> Control:
+	return _codex_encyclopedia
 
 
 func open_amulet_inspect_modal(item_data: Dictionary) -> void:
@@ -438,9 +526,9 @@ func _select_tab(tab_id: String) -> void:
 	for key in _nav_buttons.keys():
 		var btn: Button = _nav_buttons[key]
 		if str(key) == tab_id:
-			_style_action_button(btn, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+			UIStyle2499.apply_button(btn, "gold", 15)
 		else:
-			_style_action_button(btn, COLOR_DARK, COLOR_MUTED, COLOR_CREAM_CARD)
+			UIStyle2499.apply_button(btn, "dark_wood", 15)
 
 	for child in sub_scene_container.get_children():
 		child.queue_free()

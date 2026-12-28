@@ -257,14 +257,20 @@ func _update_needle_visual() -> void:
 
 
 func _apply_theme() -> void:
-	modal_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD_BRIGHT, 14, 3))
+	UIStyle2499.apply_panel(modal_card, "modal")
 	bar_track.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD_BRIGHT, 6, 2))
 	title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+	title_label.add_theme_font_size_override("font_size", 22)
 	target_info_label.add_theme_color_override("font_color", COLOR_DARK)
+	target_info_label.add_theme_font_size_override("font_size", 16)
 	stats_hint_label.add_theme_color_override("font_color", COLOR_GOLD)
+	stats_hint_label.add_theme_font_size_override("font_size", 15)
 	result_label.add_theme_color_override("font_color", COLOR_DARK)
-	_style_button(btn_strike, COLOR_CRIMSON, COLOR_GOLD_LIGHT, COLOR_CREAM)
-	_style_button(btn_cancel, COLOR_DARK, Color("#6b7280"), COLOR_CREAM)
+	result_label.add_theme_font_size_override("font_size", 16)
+	btn_strike.custom_minimum_size = Vector2(0, 56)
+	btn_cancel.custom_minimum_size = Vector2(0, 48)
+	UIStyle2499.apply_button(btn_strike, "crimson", 19)
+	UIStyle2499.apply_button(btn_cancel, "dark_wood", 16)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -276,10 +282,10 @@ func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBox
 	return box
 
 
-func _style_button(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
-	btn.add_theme_stylebox_override("normal", _make_box(bg, border, 8, 2))
-	btn.add_theme_stylebox_override("hover", _make_box(bg.lightened(0.12), border, 8, 2))
-	btn.add_theme_stylebox_override("pressed", _make_box(bg.darkened(0.12), border, 8, 2))
-	btn.add_theme_color_override("font_color", text_col)
-	btn.add_theme_color_override("font_hover_color", text_col)
-	btn.add_theme_color_override("font_pressed_color", text_col)
+func _style_button(btn: Button, bg: Color, _border: Color, _text_col: Color) -> void:
+	var variant: String = "crimson"
+	if bg == COLOR_GOLD or bg == COLOR_GOLD_BRIGHT:
+		variant = "gold"
+	elif bg == COLOR_DARK:
+		variant = "dark_wood"
+	UIStyle2499.apply_button(btn, variant)

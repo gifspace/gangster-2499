@@ -66,6 +66,17 @@ func craft_shard_item(target_rarity: String, category_id: String = "", callback:
 	return pending
 
 
+func craft_item_from_item_shards(item_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.craft_specific_item_from_shards(item_id)
+		_finish("shards/craft_item", bool(res.get("ok", false)), res, callback)
+		return res
+
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_id": item_id}
+	_finish("shards/craft_item", false, pending, callback)
+	return pending
+
+
 func salvage_item(item_uid: String, require_duplicate: bool = false, callback: Callable = Callable()) -> Dictionary:
 	if USE_MOCK:
 		var res: Dictionary = SaveManager.salvage_item(item_uid, require_duplicate)

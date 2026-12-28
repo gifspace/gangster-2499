@@ -133,6 +133,14 @@ signal open_black_market_requested()
 signal open_character_subtab_requested(subtab_id: String)
 @warning_ignore("unused_signal")
 signal badges_refresh_requested()
+@warning_ignore("unused_signal")
+signal item_shards_changed(item_shards: Dictionary)
+@warning_ignore("unused_signal")
+signal open_item_detail_requested(payload: Dictionary)
+@warning_ignore("unused_signal")
+signal open_codex_encyclopedia_requested(initial_category: String)
+@warning_ignore("unused_signal")
+signal open_promotion_modal_requested()
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:
