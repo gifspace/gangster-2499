@@ -55,6 +55,19 @@ func _run_tests() -> void:
 			missing_a.append(aid)
 	_assert(missing_a.is_empty(), "All 11 Thai animal IDs present (missing: %s)" % ", ".join(missing_a))
 
+	# Task 3.2: Verify all 11 street animal .webp sprites exist & load as valid Texture2D
+	var missing_tex: Array[String] = []
+	for a in animals:
+		var ad: Dictionary = a as Dictionary
+		var sp: String = str(ad.get("sprite_path", ""))
+		if sp.is_empty() or not ResourceLoader.exists(sp):
+			missing_tex.append(str(ad.get("id", "?")))
+			continue
+		var tex: Texture2D = load(sp) as Texture2D
+		if tex == null or tex.get_width() <= 0 or tex.get_height() <= 0:
+			missing_tex.append(str(ad.get("id", "?")))
+	_assert(missing_tex.is_empty(), "Task 3.2: All 11 street animal sprites load cleanly as Texture2D (missing: %s)" % ", ".join(missing_tex))
+
 	var st1_ids: Array[String] = []
 	for e in (cfg.call("get_idle_enemies_for_stage", 1) as Array):
 		st1_ids.append(str((e as Dictionary).get("id", "")))
