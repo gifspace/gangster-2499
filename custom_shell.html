@@ -163,6 +163,32 @@
 
 			const GODOT_CONFIG = $GODOT_CONFIG;
 			const CF_WASM_GZ = /*__CF_WASM_GZ_CONFIG__*/null;
+
+			// Auto-upgrade any stale PWA Service Worker so players always see the latest build on refresh
+			if ('serviceWorker' in navigator) {
+				try {
+					let reloadedForSw = false;
+					navigator.serviceWorker.addEventListener('controllerchange', function () {
+						if (reloadedForSw) return;
+						const lastTs = Number(sessionStorage.getItem('sw_last_reload') || 0);
+						if (Date.now() - lastTs < 15000) return;
+						reloadedForSw = true;
+						sessionStorage.setItem('sw_last_reload', String(Date.now()));
+						window.location.reload();
+					});
+					navigator.serviceWorker.getRegistrations().then(function (regs) {
+						regs.forEach(function (reg) {
+							if (reg.waiting) {
+								reg.waiting.postMessage('update');
+							}
+							reg.update().catch(function () {});
+						});
+					}).catch(function () {});
+				} catch (e) {}
+			}
+
+			const pckTarget = (GODOT_CONFIG.executable || 'index') + '.pck';
+			const pckVer = (GODOT_CONFIG.fileSizes && GODOT_CONFIG.fileSizes[pckTarget]) || '';
 			if (CF_WASM_GZ && CF_WASM_GZ.url) {
 				const wasmTarget = (GODOT_CONFIG.executable || 'index') + '.wasm';
 				const origFetch = window.fetch.bind(window);
@@ -173,6 +199,10 @@
 						pathname = new URL(rawUrl, window.location.href).pathname;
 					} catch (e) {
 						pathname = rawUrl;
+					}
+					if (rawUrl === pckTarget || pathname === '/' + pckTarget || pathname.endsWith('/' + pckTarget)) {
+						const bustUrl = pckVer ? (pckTarget + '?v=' + pckVer) : pckTarget;
+						return origFetch(bustUrl, Object.assign({}, init || {}, { cache: 'no-store' }));
 					}
 					if (rawUrl === wasmTarget || pathname === '/' + wasmTarget || pathname.endsWith('/' + wasmTarget)) {
 						const gzRes = await origFetch(CF_WASM_GZ.url, init);
