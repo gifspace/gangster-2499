@@ -23,12 +23,13 @@ const BLACK_MARKET_PANEL_SCENE: PackedScene = preload("res://scenes/market/black
 const PROMOTION_CONFIRM_MODAL_SCENE: PackedScene = preload("res://scenes/common/promotion_confirm_modal.tscn")
 const ITEM_DETAIL_MODAL_SCENE: PackedScene = preload("res://scenes/common/item_detail_modal.tscn")
 const CODEX_ENCYCLOPEDIA_SCENE: PackedScene = preload("res://scenes/codex/codex_encyclopedia.tscn")
+const FEATURE_UNLOCK_MODAL_SCENE: PackedScene = preload("res://scenes/common/feature_unlock_modal.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
 	{"id": "soi_patrol", "label": "ซอย", "icon": "res://assets/ui/nav_soi.webp", "subtitle": "เดินซอย 2499 • ล้วงกระเป๋า & ลุยเวฟ"},
 	{"id": "avatar", "label": "ตัวละคร", "icon": "res://assets/ui/nav_hero.webp", "subtitle": "สถานะ • กระเป๋า & ตีบวก • ลูกน้อง • หิ้งพระ & ตลาดมืด"},
-	{"id": "activities", "label": "งาน", "icon": "res://assets/ui/nav_jobs.webp", "subtitle": "กิจกรรมประจำซอย • ภารกิจรายวัน • อาชีพ"},
-	{"id": "battle_replay", "label": "ตีกัน", "icon": "res://assets/ui/nav_brawl.webp", "subtitle": "ยกพวกตี 5v5 • เวทีมวย • สงครามชิงถิ่น"},
+	{"id": "activities", "label": "งาน", "icon": "res://assets/ui/nav_jobs.webp", "subtitle": "กิจกรรมประจำซอย • ภารกิจรายวัน • อาชีพ", "unlock_feature": "activities_jobs", "lock_badge": "Lv.7"},
+	{"id": "battle_replay", "label": "ตีกัน", "icon": "res://assets/ui/nav_brawl.webp", "subtitle": "ยกพวกตี 5v5 • เวทีมวย • สงครามชิงถิ่น", "unlock_feature": "tier2_suite", "lock_badge": "Lv.10"},
 	{"id": "social_chat", "label": "แชต", "icon": "res://assets/ui/nav_chat.webp", "subtitle": "แชตซอย • บัญชีแค้น • ตลาดประมูลซื้อตัว"},
 ]
 
@@ -67,8 +68,10 @@ var _amulet_inspect_modal: Control = null
 var _promotion_modal: Control = null
 var _item_detail_modal: Control = null
 var _codex_encyclopedia: Control = null
+var _feature_unlock_modal: Control = null
 var _nav_buttons: Dictionary = {}
 var _nav_red_dots: Dictionary = {}
+var _nav_lock_pills: Dictionary = {}
 var _evo_ready_banner: Button = null
 var _evo_pulse_tween: Tween = null
 var _audio_mute_button: Button = null
@@ -100,7 +103,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia]:
+	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia, _feature_unlock_modal]:
 		if modal_ref != null and is_instance_valid(modal_ref):
 			modal_ref.queue_free()
 	_shop_modal = null
@@ -354,6 +357,13 @@ func _refresh_notification_badges() -> void:
 		(_nav_red_dots["avatar"] as Control).visible = SaveManager.has_character_attention_badge()
 	if _nav_red_dots.has("activities"):
 		(_nav_red_dots["activities"] as Control).visible = SaveManager.has_activities_attention_badge()
+	for tab_def in TAB_DEFS:
+		var tid: String = str(tab_def["id"])
+		var feat: String = str(tab_def.get("unlock_feature", ""))
+		if not feat.is_empty() and _nav_lock_pills.has(tid):
+			var pill: Control = _nav_lock_pills[tid] as Control
+			if pill != null:
+				pill.visible = not SaveManager.is_feature_unlocked(feat)
 
 
 func _build_bottom_nav() -> void:
@@ -361,6 +371,7 @@ func _build_bottom_nav() -> void:
 		child.queue_free()
 	_nav_buttons.clear()
 	_nav_red_dots.clear()
+	_nav_lock_pills.clear()
 
 	for tab_def in TAB_DEFS:
 		var tab_id: String = str(tab_def["id"])
@@ -380,6 +391,21 @@ func _build_bottom_nav() -> void:
 		btn.pressed.connect(_select_tab.bind(tab_id))
 		var dot := _create_red_dot_badge()
 		btn.add_child(dot)
+		var lock_txt: String = str(tab_def.get("lock_badge", ""))
+		if not lock_txt.is_empty():
+			var pill := Label.new()
+			pill.name = "NavLockPill_%s" % tab_id
+			pill.text = lock_txt
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			pill.offset_left = 3.0
+			pill.offset_top = 2.0
+			pill.add_theme_font_size_override("font_size", 10)
+			pill.add_theme_color_override("font_color", Color("#fde047"))
+			pill.add_theme_color_override("font_outline_color", Color("#111827"))
+			pill.add_theme_constant_override("outline_size", 3)
+			btn.add_child(pill)
+			_nav_lock_pills[tab_id] = pill
 		nav_bar.add_child(btn)
 		_nav_buttons[tab_id] = btn
 		_nav_red_dots[tab_id] = dot
@@ -412,6 +438,8 @@ func _connect_signals() -> void:
 	EventBus.open_tab_requested.connect(_select_tab)
 	EventBus.open_character_subtab_requested.connect(_on_open_character_subtab_requested)
 	EventBus.badges_refresh_requested.connect(_refresh_notification_badges)
+	EventBus.stat_points_changed.connect(func(_rem: int) -> void: _refresh_notification_badges())
+	EventBus.feature_unlocked.connect(show_feature_unlock_modal)
 	EventBus.inventory_changed.connect(func(_inv: Array) -> void: _refresh_notification_badges())
 	EventBus.shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_notification_badges())
 	EventBus.item_shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_notification_badges())
@@ -1052,3 +1080,27 @@ func _handle_telegram_start_param() -> void:
 		_select_tab("soi_patrol")
 	elif sp == "shop":
 		open_shop_modal()
+
+
+func show_feature_unlock_modal(unlock_data: Dictionary) -> Control:
+	if not bool(SaveManager.state.get("onboarding_completed", false)):
+		return null
+	if _feature_unlock_modal == null or not is_instance_valid(_feature_unlock_modal):
+		_feature_unlock_modal = FEATURE_UNLOCK_MODAL_SCENE.instantiate() as Control
+		_attach_to_modal_layer(_feature_unlock_modal, 94)
+		if _feature_unlock_modal.has_signal("try_now_requested"):
+			_feature_unlock_modal.connect("try_now_requested", func(target_tab: String, target_subtab: String) -> void:
+				if target_tab == "avatar" and not target_subtab.is_empty():
+					_on_open_character_subtab_requested(target_subtab)
+				elif not target_tab.is_empty():
+					_select_tab(target_tab)
+			)
+	_attach_to_modal_layer(_feature_unlock_modal, 94)
+	if _feature_unlock_modal.has_method("enqueue_unlock"):
+		_feature_unlock_modal.call("enqueue_unlock", unlock_data)
+	return _feature_unlock_modal
+
+
+func get_feature_unlock_modal() -> Control:
+	return _feature_unlock_modal
+

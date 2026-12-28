@@ -233,6 +233,26 @@ func grant_stat_exp(stat_key: String, amount: int, callback: Callable = Callable
 	return pending
 
 
+func allocate_stat_points(stat_key: String, amount: int = 1, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.allocate_stat_points(stat_key, amount)
+		_finish("stats/allocate_points", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "stat_key": stat_key, "amount": amount}
+	_finish("stats/allocate_points", false, pending, callback)
+	return pending
+
+
+func reset_stat_points(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.reset_stat_points()
+		_finish("stats/reset_points", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("stats/reset_points", false, pending, callback)
+	return pending
+
+
 func sync_stage(stage_num: int, callback: Callable = Callable()) -> Dictionary:
 	if USE_MOCK:
 		var new_st: int = SaveManager.set_current_stage(stage_num)

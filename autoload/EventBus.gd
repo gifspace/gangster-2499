@@ -141,6 +141,10 @@ signal open_item_detail_requested(payload: Dictionary)
 signal open_codex_encyclopedia_requested(initial_category: String)
 @warning_ignore("unused_signal")
 signal open_promotion_modal_requested()
+@warning_ignore("unused_signal")
+signal stat_points_changed(remaining_points: int)
+@warning_ignore("unused_signal")
+signal feature_unlocked(unlock_data: Dictionary)
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

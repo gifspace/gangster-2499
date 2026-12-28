@@ -162,11 +162,46 @@ func _connect_signals() -> void:
 
 func refresh_all() -> void:
 	active_wave = SaveManager.get_active_activity_wave()
+	_refresh_activities_lock_banner()
 	_refresh_envelope_card()
 	_refresh_roll_call_card()
 	_refresh_occupation_card()
 	_refresh_wave_buttons()
 	_rebuild_activity_cards()
+
+
+var _lock_banner_panel: PanelContainer = null
+
+
+func _refresh_activities_lock_banner() -> void:
+	var unlocked: bool = SaveManager.is_feature_unlocked("activities_jobs")
+	var parent_vb: Node = free_envelope_card.get_parent() if free_envelope_card != null else null
+	if _lock_banner_panel == null and parent_vb != null:
+		_lock_banner_panel = PanelContainer.new()
+		_lock_banner_panel.name = "ActivitiesLockBanner"
+		UIStyle2499.apply_panel(_lock_banner_panel, "wood")
+		var lbl := Label.new()
+		lbl.name = "LockBannerText"
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 16)
+		lbl.add_theme_color_override("font_color", Color("#fde047"))
+		_lock_banner_panel.add_child(lbl)
+		parent_vb.add_child(_lock_banner_panel)
+		parent_vb.move_child(_lock_banner_panel, 0)
+	if _lock_banner_panel != null:
+		_lock_banner_panel.visible = not unlocked
+		var lbl: Label = _lock_banner_panel.get_node_or_null("LockBannerText") as Label
+		if lbl != null:
+			var cur_lv: int = maxi(int(SaveManager.state.get("level", 1)), 1)
+			lbl.text = "[ล็อก] กิจกรรมซอย 10 อย่าง & อาชีพประจำซอย — %s\n(ปัจจุบัน Lv.%d • ลุยด่านในซอยเก็บ EXP อีกนิดเดียว!)" % [
+				SaveManager.get_feature_unlock_requirement_text("activities_jobs"),
+				cur_lv,
+			]
+	if occupation_card != null:
+		occupation_card.modulate = Color.WHITE if unlocked else Color(0.75, 0.72, 0.70, 0.92)
+	if activities_list != null:
+		activities_list.modulate = Color.WHITE if unlocked else Color(0.75, 0.72, 0.70, 0.92)
 
 
 func set_active_wave(wave: int) -> void:

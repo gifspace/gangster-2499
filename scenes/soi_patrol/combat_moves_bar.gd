@@ -37,6 +37,7 @@ func _ready() -> void:
 	)
 	EventBus.combat_moves_changed.connect(refresh_slots)
 	EventBus.tier_upgraded.connect(func(_t: int) -> void: refresh_slots())
+	EventBus.level_changed.connect(func(_l: int, _e: int, _n: int) -> void: refresh_slots())
 	refresh_slots()
 
 
@@ -89,7 +90,6 @@ func trigger_slot(slot_idx: int) -> Dictionary:
 	var lv: int = SaveManager.get_combat_move_level(move_id)
 	_slot_cooldowns[slot_idx] = maxf(float(move_data.get("cd_sec", 4.0)), 1.5)
 	_aura_gauge = maxf(_aura_gauge - 20.0, 0.0)
-	NetworkService.grant_stat_exp("AURA", 12)
 	move_triggered.emit(move_data, lv)
 	return {"ok": true, "move": move_data, "level": lv}
 
@@ -129,7 +129,8 @@ func refresh_slots() -> void:
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
 			var req_t: int = unlock_tiers[i] if i < unlock_tiers.size() else (i + 1)
-			btn.text = "[ล็อก] ช่อง %d\nปลดขั้น %d" % [i + 1, req_t]
+			var req_lv_txt: String = "Lv.10" if req_t == 2 else ("Lv.25" if req_t == 3 else "")
+			btn.text = "[ล็อก] ช่อง %d\nปลดขั้น %d / %s" % [i + 1, req_t, req_lv_txt]
 			btn.disabled = true
 			_style_btn(btn, COLOR_MUTED, COLOR_DARK)
 		slots_row.add_child(btn)

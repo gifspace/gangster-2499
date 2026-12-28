@@ -110,7 +110,8 @@ func _run_tests() -> void:
 	patrol.call("_spawn_next_passerby")
 	await process_frame
 	var pb_av: Node2D = patrol.get("_current_passerby_avatar") as Node2D
-	_assert(pb_av != null and pb_av.z_index == 1 and is_equal_approx(absf(pb_av.scale.x), 0.78) and pb_av.position.y < float(patrol.get("FRONT_LANE_Y")) - 80.0, "Back Lane passerby uses scale 0.78, z_index 1, and higher sidewalk Y")
+	var front_lane_y: float = float(patrol.get("FRONT_LANE_Y"))
+	_assert(pb_av != null and pb_av.z_index == 1 and is_equal_approx(absf(pb_av.scale.x), 0.78) and pb_av.position.y <= front_lane_y - 25.0 and pb_av.position.y >= front_lane_y - 40.0, "Back Lane passerby uses scale 0.78, z_index 1, and grounded sidewalk Y (~32px above road)")
 
 	# Wave 9 Rival renders with KunioAvatar (not poser_biker.webp)
 	patrol.call("_spawn_wave", 9)

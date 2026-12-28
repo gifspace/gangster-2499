@@ -227,7 +227,9 @@ func refresh() -> void:
 	var g_cnt: int = maxi(int(promo_g.get("total_guaranteed_count", 1)), 1)
 	var cd_sec: int = int(next_cfg.get("steal_cooldown_sec", 48))
 
+	var sp_bonus: int = ConfigManager.get_tier_evo_stat_points_bonus(next_tier)
 	var reward_lines: Array[String] = [
+		"• รับโบนัส +%d แต้ม Stat ทันที! (เลือกอัปเองได้ตามสายที่ชอบ)" % sp_bonus,
 		"• การันตีอัปเกรดอวัยวะเกรด S ทันที + อุปกรณ์เกรด S x%d ชิ้น!" % g_cnt,
 		"• รับสิทธิ์เลือกสกิลประจำซอยฟรี 1 จาก 3 ใบ",
 		"• คูลดาวน์ล้วงกระเป๋าพื้นฐานลดเหลือ %d วินาที" % cd_sec,

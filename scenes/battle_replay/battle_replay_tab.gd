@@ -395,9 +395,44 @@ func refresh_all() -> void:
 		prep_scroll.visible = true
 		replay_root.visible = false
 		summary_overlay.visible = false
+	_refresh_battle_unlock_banners()
 	_refresh_prep_header()
 	_refresh_soi_rank_list()
 	_refresh_rival_sois_list()
+
+
+var _brawl_lock_banner: PanelContainer = null
+
+
+func _refresh_battle_unlock_banners() -> void:
+	var brawl_unlocked: bool = SaveManager.is_feature_unlocked("tier2_suite")
+	var arena_unlocked: bool = SaveManager.is_feature_unlocked("tier3_suite")
+	var parent_vb: Node = header_card.get_parent() if header_card != null else null
+	if _brawl_lock_banner == null and parent_vb != null:
+		_brawl_lock_banner = PanelContainer.new()
+		_brawl_lock_banner.name = "BrawlLockBanner"
+		UIStyle2499.apply_panel(_brawl_lock_banner, "wood")
+		var lbl := Label.new()
+		lbl.name = "BrawlLockLabel"
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.add_theme_font_size_override("font_size", 16)
+		lbl.add_theme_color_override("font_color", Color("#fde047"))
+		_brawl_lock_banner.add_child(lbl)
+		parent_vb.add_child(_brawl_lock_banner)
+		parent_vb.move_child(_brawl_lock_banner, 0)
+	if _brawl_lock_banner != null:
+		var lbl: Label = _brawl_lock_banner.get_node_or_null("BrawlLockLabel") as Label
+		if not brawl_unlocked:
+			_brawl_lock_banner.visible = true
+			if lbl != null:
+				lbl.text = "[ล็อก] ศึกยกพวกตี 5v5 — %s\n(สังเวียนมวยงานวัดปลดที่ Lv.25 / ขั้น 3)" % SaveManager.get_feature_unlock_requirement_text("tier2_suite")
+		elif not arena_unlocked:
+			_brawl_lock_banner.visible = true
+			if lbl != null:
+				lbl.text = "ศึกยกพวกตี 5v5 ปลดล็อกแล้ว! • สังเวียนมวยงานวัด %s" % SaveManager.get_feature_unlock_requirement_text("tier3_suite")
+		else:
+			_brawl_lock_banner.visible = false
 
 
 func _refresh_prep_header() -> void:

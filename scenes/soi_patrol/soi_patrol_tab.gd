@@ -432,10 +432,10 @@ func _build_parallax_street() -> void:
 				"tile_b": tile_b,
 				"speed_mult": 0.48,
 			})
-			# Subtle sidewalk curb divider between Back Lane (sidewalk) & Front Lane (main road)
-			var curb := _make_rect_poly(Rect2(0.0, 246.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.42))
+			# Subtle sidewalk curb divider between Sidewalk (passerby) & Main Road (combat lane)
+			var curb := _make_rect_poly(Rect2(0.0, 350.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.48))
 			layer_road.add_child(curb)
-			var lane_shade := _make_rect_poly(Rect2(0.0, 250.0, STAGE_SCROLL_WIDTH, 160.0), Color(0.10, 0.08, 0.06, 0.20))
+			var lane_shade := _make_rect_poly(Rect2(0.0, 354.0, STAGE_SCROLL_WIDTH, 60.0), Color(0.10, 0.08, 0.06, 0.22))
 			layer_road.add_child(lane_shade)
 			return
 
@@ -689,8 +689,12 @@ func get_soi_pool_size() -> int:
 	return _soi_pool.size()
 
 
-const BACK_LANE_Y := 166.0
+const SIDEWALK_GROUND_Y := 304.0
+const BACK_LANE_Y := SIDEWALK_GROUND_Y
 const BACK_LANE_SCALE := 0.78
+
+var _passerby_walk_phase: float = 0.0
+var _passerby_shadow: Polygon2D = null
 
 
 func _spawn_next_passerby() -> void:
@@ -699,16 +703,29 @@ func _spawn_next_passerby() -> void:
 	if _current_passerby_avatar != null:
 		_current_passerby_avatar.queue_free()
 		_current_passerby_avatar = null
+	if _passerby_shadow != null and is_instance_valid(_passerby_shadow):
+		_passerby_shadow.queue_free()
+		_passerby_shadow = null
 
 	_current_passerby_data = _soi_pool[_pool_cursor % _soi_pool.size()]
 	_pool_cursor = (_pool_cursor + 1) % _soi_pool.size()
 	_passerby_x = maxf(patrol_stage_panel.size.x, 516.0) + 46.0
 	_passerby_stolen_this_pass = false
+	_passerby_walk_phase = randf() * TAU
 
-	# Back Lane (Sidewalk): higher Y, scale 0.78, lower z_index = 1 — never overlaps front lane!
+	# Sidewalk Lane (grounded at SIDEWALK_GROUND_Y, ~32px above FRONT_LANE_Y for natural depth — NEVER floating!)
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("spawn_ground_shadow"):
+		var sh_holder := Node2D.new()
+		sh_holder.name = "PasserbyShadowAnchor"
+		sh_holder.z_index = 0
+		sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 44.0)
+		passerby_root.add_child(sh_holder)
+		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 24.0, 7.5) as Polygon2D
+
 	var avatar_inst: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 	avatar_inst.z_index = 1
-	avatar_inst.position = Vector2(_passerby_x, BACK_LANE_Y)
+	avatar_inst.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y)
 	avatar_inst.scale = Vector2(-BACK_LANE_SCALE, BACK_LANE_SCALE)
 	passerby_root.add_child(avatar_inst)
 	_current_passerby_avatar = avatar_inst
@@ -740,8 +757,8 @@ func _spawn_next_passerby() -> void:
 	var is_player: bool = str(_current_passerby_data.get("type", "npc")) == "player"
 	var tag: String = "[T%d]" % int(_current_passerby_data.get("tier", 1)) if is_player else "[NPC]"
 	var short_name: String = str(_current_passerby_data.get("name", ""))
-	if short_name.length() > 18:
-		short_name = short_name.substr(0, 17) + "…"
+	if short_name.length() > 16:
+		short_name = short_name.substr(0, 15) + "…"
 	passerby_info_label.text = "%s %s" % [tag, short_name]
 	passerby_info_panel.visible = true
 
@@ -754,20 +771,26 @@ func _update_passerby(delta: float) -> void:
 		return
 
 	_passerby_x -= PASSERBY_SPEED * delta
-	_current_passerby_avatar.position = Vector2(_passerby_x, BACK_LANE_Y)
+	_passerby_walk_phase += delta * 10.5
+	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 4.5
+	_current_passerby_avatar.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + walk_bob)
+	if _passerby_shadow != null and is_instance_valid(_passerby_shadow) and _passerby_shadow.get_parent() is Node2D:
+		(_passerby_shadow.get_parent() as Node2D).position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 44.0)
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
-	var badge_w: float = maxf(passerby_info_panel.size.x, 148.0)
+	var badge_w: float = maxf(passerby_info_panel.size.x, 138.0)
 	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
-	passerby_info_panel.position = Vector2(info_x, 76.0)
+	var head_badge_y: float = SIDEWALK_GROUND_Y - 106.0
+	passerby_info_panel.position = Vector2(info_x, head_badge_y)
 
 	var in_encounter_zone: bool = _passerby_x >= 72.0 and _passerby_x <= (stage_w - 24.0)
 	var show_steal_btn: bool = in_encounter_zone and not _passerby_stolen_this_pass
 	steal_popup_button.visible = show_steal_btn
 	if show_steal_btn:
-		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 152.0)
+		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 146.0)
 		var btn_x: float = clampf(_passerby_x - btn_w * 0.5, 8.0, stage_w - btn_w - 8.0)
-		steal_popup_button.position = Vector2(btn_x, 26.0)
+		var steal_btn_y: float = head_badge_y - 48.0
+		steal_popup_button.position = Vector2(btn_x, steal_btn_y)
 		var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 		var stam: Dictionary = SaveManager.get_stamina_snapshot()
 		var is_ftue_steal: bool = not SaveManager.is_tutorial_first_steal_done()
@@ -778,14 +801,17 @@ func _update_passerby(delta: float) -> void:
 		elif not is_ftue_steal and int(stam["steal_current"]) <= 0:
 			steal_popup_button.text = "แต้มหมด!"
 		else:
-			steal_popup_button.text = "ล้วง/ขโมย!"
-		_update_ftue_steal_pointer(Vector2(btn_x, 26.0), btn_w)
+			steal_popup_button.text = "ล้วง!"
+		_update_ftue_steal_pointer(Vector2(btn_x, steal_btn_y), btn_w)
 	else:
 		_hide_ftue_steal_pointer()
 
 	if _passerby_x < -64.0:
 		_current_passerby_avatar.queue_free()
 		_current_passerby_avatar = null
+		if _passerby_shadow != null and is_instance_valid(_passerby_shadow) and _passerby_shadow.get_parent() != null:
+			_passerby_shadow.get_parent().queue_free()
+		_passerby_shadow = null
 		passerby_info_panel.visible = false
 		steal_popup_button.visible = false
 		_hide_ftue_steal_pointer()
@@ -1253,7 +1279,11 @@ var _is_knocked_out: bool = false
 var _knockout_timer: float = 0.0
 var _wave1_ko_streak: int = 0
 var _player_base_pos: Vector2 = Vector2(PLAYER_BASE_X, FRONT_LANE_Y)
+var _player_base_scale: Vector2 = Vector2(0.86, 0.86)
 var _player_lunge_tween: Tween = null
+var _camera_zoom_tween: Tween = null
+var _rare_combo_step: int = 0
+var _last_choreography_tag: String = ""
 var _cheat_death_used_this_match: bool = false
 var _hit_counter: int = 0
 var _bleed_dot_sec: float = 0.0
@@ -1281,8 +1311,11 @@ func _setup_patch_c_idle_combat() -> void:
 	if player_avatar != null:
 		_player_base_pos = Vector2(PLAYER_BASE_X, FRONT_LANE_Y)
 		player_avatar.position = _player_base_pos
-		player_avatar.scale = Vector2(0.86, 0.86)
+		player_avatar.scale = _player_base_scale
 		player_avatar.z_index = 4
+		var vfx_p: Node = get_node_or_null("/root/VfxManager")
+		if vfx_p != null and vfx_p.has_method("spawn_ground_shadow"):
+			vfx_p.call("spawn_ground_shadow", player_avatar, Vector2(0.0, 56.0), 32.0, 10.0)
 
 	var chars_layer: Node2D = player_avatar.get_parent() as Node2D if player_avatar != null else passerby_root
 	if chars_layer != null:
@@ -1635,6 +1668,13 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 			visual_node = badge_root
 			root_n.add_child(badge_root)
 
+	var vfx_sh: Node = get_node_or_null("/root/VfxManager")
+	if vfx_sh != null and vfx_sh.has_method("spawn_ground_shadow"):
+		var sh_y: float = 48.0 if is_boss else (46.0 if is_rival else 30.0)
+		var sh_rx: float = 42.0 if is_boss else (28.0 if is_rival else 24.0)
+		var sh_ry: float = 12.0 if is_boss else 8.5
+		vfx_sh.call("spawn_ground_shadow", root_n, Vector2(0.0, sh_y), sh_rx, sh_ry)
+
 	# Overhead name + HP bar directly above enemy head
 	var top_y: float = -82.0 if is_boss else (-80.0 if is_rival else -56.0)
 	var name_lbl := Label.new()
@@ -1689,7 +1729,10 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	if _active_enemies.size() >= _max_active_enemies:
 		return false
 	var stage_num: int = SaveManager.get_current_stage()
-	var stage_scale: float = 1.0 + float(stage_num - 1) * 0.45
+	var diff_cfg: Dictionary = ConfigManager.get_stage_difficulty_multipliers(stage_num)
+	var hp_curve: float = float(diff_cfg.get("hp_mult", 1.0))
+	var atk_curve: float = float(diff_cfg.get("atk_mult", 1.0))
+	var boss_hp_curve: float = float(diff_cfg.get("boss_hp_mult", 4.2))
 	var slot_idx: int = _active_enemies.size()
 	var stop_x: float = RIVAL_BOSS_STOP_X if (is_boss or is_rival) else (SWARM_STOP_BASE_X + float(slot_idx) * SWARM_SLOT_SPACING_X)
 	stop_x = minf(stop_x, 420.0)
@@ -1704,20 +1747,20 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	var exp_rw: int = ConfigManager.compute_enemy_exp_reward(stage_num, _current_wave)
 
 	if is_boss:
-		max_hp = round(180.0 * stage_scale * float(enemy_data.get("hp_mult", 4.2)))
-		atk_dmg = 34.0 * stage_scale * float(enemy_data.get("atk_mult", 1.6)) * 0.65
+		max_hp = round(170.0 * hp_curve * maxf(boss_hp_curve, float(enemy_data.get("hp_mult", 3.2))))
+		atk_dmg = round(26.0 * atk_curve * float(enemy_data.get("atk_mult", 1.5)) * 0.72)
 		atk_interval = 1.9
 		display_name = "BOSS Lv.%d %s" % [stage_num, str(enemy_data.get("name", "บอส"))]
 	elif is_rival:
 		var rs: Dictionary = enemy_data.get("computed_rival_stats", {}) as Dictionary
-		max_hp = maxf(round(160.0 * stage_scale + float(rs.get("PWR", 10.0)) * 4.0), 120.0)
-		atk_dmg = 24.0 * stage_scale
+		max_hp = maxf(round(150.0 * hp_curve + float(rs.get("PWR", 10.0)) * 3.5), 110.0)
+		atk_dmg = round(20.0 * atk_curve)
 		atk_interval = 1.8
 		evade = clampf(float(rs.get("AGI", 5.0)) * 0.003, 0.05, 0.25)
 		display_name = str(enemy_data.get("nameplate", "คู่ปรับ Lv.%d" % stage_num))
 	else:
-		max_hp = round(75.0 * stage_scale * float(enemy_data.get("hp_mult", 1.0)))
-		atk_dmg = round(11.0 * stage_scale * float(enemy_data.get("atk_mult", 1.0)))
+		max_hp = round(72.0 * hp_curve * float(enemy_data.get("hp_mult", 1.0)))
+		atk_dmg = round(10.5 * atk_curve * float(enemy_data.get("atk_mult", 1.0)))
 		atk_interval = maxf(float(enemy_data.get("atk_interval", 2.2)), 0.75)
 		display_name = "%s Lv.%d" % [str(enemy_data.get("name", "กุ๊ยซอย")), stage_num]
 
@@ -1798,14 +1841,224 @@ func _recompute_enemy_stop_positions() -> void:
 			slot += 1
 
 
+func get_rare_weapon_combo_step() -> int:
+	return _rare_combo_step
+
+
+func get_last_choreography_tag() -> String:
+	return _last_choreography_tag
+
+
+func _get_equipped_weapon_dict() -> Dictionary:
+	var eq: Dictionary = SaveManager.state.get("equipment", {}) as Dictionary
+	var w_var: Variant = eq.get("weapon", {})
+	if w_var is Dictionary and not (w_var as Dictionary).is_empty():
+		return w_var as Dictionary
+	return {}
+
+
 func _play_player_lunge() -> void:
+	_play_choreographed_attack(_get_front_enemy(), false)
+
+
+func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Dictionary:
+	var result: Dictionary = {"air_pop": false, "combo_aoe": false, "combo_tag": "", "combo_mult": 1.0}
 	if player_avatar == null or not is_instance_valid(player_avatar) or _is_knocked_out:
-		return
+		return result
 	if _player_lunge_tween != null and _player_lunge_tween.is_valid():
 		_player_lunge_tween.kill()
+	player_avatar.position = _player_base_pos
+	player_avatar.scale = _player_base_scale
+	player_avatar.rotation_degrees = 0.0
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	var tx: float = float(target.get("x", 240.0)) if not target.is_empty() else 240.0
+	var ty: float = float(target.get("y", FRONT_LANE_Y)) if not target.is_empty() else FRONT_LANE_Y
+	var contact_pos := Vector2(tx - 16.0, ty - 24.0)
+	var hand_pos := _player_base_pos + Vector2(28.0, -24.0)
+	var foot_pos := _player_base_pos + Vector2(-4.0, 48.0)
+
+	var weapon: Dictionary = _get_equipped_weapon_dict()
+	var wid: String = str(weapon.get("item_id", weapon.get("id", "")))
+	var rar: String = str(weapon.get("rarity", "C")).to_upper()
+	var is_rare_weapon: bool = rar in ["S", "LEGEND", "MYTHIC"]
+	var is_ranged_rare: bool = wid in ["wp_gold_sandal", "wp_gold_guitar", "wp_boss_shotgun"]
+
+	var step: int = 0
+	if is_rare_weapon:
+		step = _rare_combo_step % 3
+		_rare_combo_step = (_rare_combo_step + 1) % 3
+	else:
+		_rare_combo_step = 0
+
+	var slash_col: Color = Color("#fde047") if is_crit else Color("#f8fafc")
+	if rar == "MYTHIC":
+		slash_col = Color("#f43f5e")
+	elif rar == "LEGEND":
+		slash_col = Color("#facc15")
+	elif rar == "S":
+		slash_col = Color("#38bdf8")
+
+	if player_avatar.has_method("play_raise_weapon"):
+		player_avatar.call("play_raise_weapon")
+
+	if vfx != null and vfx.has_method("spawn_dust_puff") and _enemies_root != null:
+		vfx.call("spawn_dust_puff", _enemies_root, foot_pos, 7)
+
 	_player_lunge_tween = create_tween()
-	_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x + 32.0, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	if is_rare_weapon and is_ranged_rare:
+		# === RANGED / THROW / SOUNDWAVE RARE WEAPONS: 3 UNIQUE COMBO MOVES ===
+		match step:
+			0:
+				# Hit 1: Straight power shot / throw with glowing tail
+				_last_choreography_tag = "%s_hit1_linear" % wid
+				_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.88, _player_base_scale.y * 1.12), 0.05)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.05)
+				_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x + 18.0, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.10, _player_base_scale.y * 0.92), 0.06)
+				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.12)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.12)
+				if vfx != null and vfx.has_method("spawn_projectile_trail") and _enemies_root != null:
+					vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, slash_col, "linear", 0.18)
+			1:
+				# Hit 2: Boomerang 2-target arc (sandal) / Golden Soundwave Chord (guitar) / Wide Buckshot Blast (shotgun)
+				_last_choreography_tag = "%s_hit2_special" % wid
+				result["combo_aoe"] = true
+				result["combo_mult"] = 1.18
+				_player_lunge_tween.tween_property(player_avatar, "rotation_degrees", -12.0, 0.05)
+				_player_lunge_tween.tween_property(player_avatar, "rotation_degrees", 14.0, 0.08)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x + 16.0, 0.08)
+				_player_lunge_tween.tween_property(player_avatar, "rotation_degrees", 0.0, 0.12)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "position", _player_base_pos, 0.12)
+				if vfx != null and vfx.has_method("spawn_projectile_trail") and _enemies_root != null:
+					if wid == "wp_gold_sandal":
+						result["combo_tag"] = " [ช้างดาวบูมเมอแรง!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#facc15"), "boomerang", 0.32)
+					elif wid == "wp_gold_guitar":
+						result["combo_tag"] = " [คอร์ดคลื่นเสียงทอง!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#fde047"), "soundwave", 0.28)
+					else:
+						result["combo_tag"] = " [ลูกซองสาดกระสุน!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#fb923c"), "linear", 0.14)
+						if vfx.has_method("spawn_slash_arc"):
+							vfx.call("spawn_slash_arc", _enemies_root, contact_pos, Color("#f97316"), 64.0, -50.0, 50.0, 14.0, 0.20)
+			_:
+				# Hit 3: Signature Weapon Finisher (Cyclone Sandal / Rockstar Lightning Solo / Full-Lane Shotgun Beam!)
+				_last_choreography_tag = "%s_hit3_finisher" % wid
+				result["combo_aoe"] = true
+				result["combo_mult"] = 1.38
+				_trigger_screen_shake(7.5, 0.20)
+				if vfx != null and vfx.has_method("trigger_hitstop"):
+					vfx.call("trigger_hitstop", 0.04)
+				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos + Vector2(26.0, -30.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", -16.0 if wid == "wp_gold_guitar" else 12.0, 0.10)
+				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 0.0, 0.16)
+				if vfx != null and vfx.has_method("spawn_projectile_trail") and _enemies_root != null:
+					if wid == "wp_gold_sandal":
+						result["combo_tag"] = " [พายุไซโคลนช้างดาว!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#facc15"), "cyclone", 0.34)
+					elif wid == "wp_gold_guitar":
+						result["combo_tag"] = " [โซโล่ฟ้าผ่าสีทอง!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#fde047"), "lightning", 0.30)
+					else:
+						result["combo_tag"] = " [ลูกซองทะลวงฝูง!]"
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, Color("#f43f5e"), "shotgun_beam", 0.26)
+						if vfx.has_method("play_screen_flash"):
+							vfx.call("play_screen_flash", Color("#fb923c"), 0.24, 0.14)
+	elif is_rare_weapon:
+		# === MELEE RARE WEAPONS (Bat / Katana / Lek Lai Knuckles): 3 UNIQUE COMBO MOVES ===
+		match step:
+			0:
+				# Hit 1: Fast diagonal dash slash
+				_last_choreography_tag = "%s_hit1_diagonal" % wid
+				_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.86, _player_base_scale.y * 1.14), 0.05)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.05)
+				_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 44.0, _player_base_pos.x + 76.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.12, _player_base_scale.y * 0.90), 0.07)
+				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.14)
+				if vfx != null and vfx.has_method("spawn_slash_arc") and _enemies_root != null:
+					vfx.call("spawn_slash_arc", _enemies_root, contact_pos, slash_col, 58.0, -72.0, 58.0, 13.0, 0.22)
+			1:
+				# Hit 2: Rising Spin Uppercut -> Enemy Air Pop!
+				_last_choreography_tag = "%s_hit2_uppercut_airpop" % wid
+				result["air_pop"] = true
+				result["combo_mult"] = 1.15
+				result["combo_tag"] = " [เสยลอยฟ้า!]"
+				_player_lunge_tween.tween_property(player_avatar, "position", Vector2(minf(tx - 38.0, _player_base_pos.x + 80.0), _player_base_pos.y - 34.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 360.0, 0.18)
+				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				_player_lunge_tween.tween_callback(func() -> void:
+					if is_instance_valid(player_avatar):
+						player_avatar.rotation_degrees = 0.0
+				)
+				if vfx != null and vfx.has_method("spawn_slash_arc") and _enemies_root != null:
+					vfx.call("spawn_slash_arc", _enemies_root, contact_pos + Vector2(0.0, -14.0), Color("#38bdf8"), 64.0, -135.0, -15.0, 14.0, 0.24)
+			_:
+				# Hit 3: Finisher! Afterimage Rapid Barrage (Lek Lai) OR Leap Ground Slam Shockwave (Bat / Katana)
+				_last_choreography_tag = "%s_hit3_finisher" % wid
+				result["combo_aoe"] = true
+				result["combo_mult"] = 1.38
+				_trigger_screen_shake(8.0, 0.22)
+				if vfx != null and vfx.has_method("trigger_hitstop"):
+					vfx.call("trigger_hitstop", 0.04)
+				if wid == "wp_lek_lai_knuckles":
+					result["combo_tag"] = " [เงาหมัดเหล็กไหล!]"
+					var dash_x: float = minf(tx - 34.0, _player_base_pos.x + 92.0)
+					if vfx != null and vfx.has_method("spawn_afterimage") and _enemies_root != null:
+						for gi in range(4):
+							var gp := Vector2(lerpf(_player_base_pos.x, dash_x, float(gi) / 3.0), _player_base_pos.y)
+							vfx.call("spawn_afterimage", _enemies_root, gp, Color("#38bdf8") if gi % 2 == 0 else Color("#facc15"), 0.26)
+					_player_lunge_tween.tween_property(player_avatar, "position:x", dash_x, 0.07)
+					_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				else:
+					result["combo_tag"] = " [กระโดดทุบสะเทือนซอย!]"
+					var slam_x: float = minf(tx - 36.0, _player_base_pos.x + 84.0)
+					_player_lunge_tween.tween_property(player_avatar, "position", Vector2(lerpf(_player_base_pos.x, slam_x, 0.5), _player_base_pos.y - 58.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+					_player_lunge_tween.tween_property(player_avatar, "position", Vector2(slam_x, _player_base_pos.y + 4.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				if vfx != null and _enemies_root != null:
+					if vfx.has_method("spawn_shockwave_ring"):
+						vfx.call("spawn_shockwave_ring", _enemies_root, Vector2(tx, FRONT_LANE_Y + 12.0), slash_col, 130.0)
+					if vfx.has_method("spawn_dust_puff"):
+						vfx.call("spawn_dust_puff", _enemies_root, Vector2(tx, FRONT_LANE_Y + 26.0), 14)
+	else:
+		# === WEIGHTY STANDARD ATTACK: Anticipation Squash -> Dash Lunge + Slash Trail -> Hitstop ===
+		_last_choreography_tag = "standard_heavy_lunge"
+		_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.86, _player_base_scale.y * 1.14), 0.055)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.055)
+		_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 48.0, _player_base_pos.x + 52.0), 0.065).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.10, _player_base_scale.y * 0.90), 0.065)
+		_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.14)
+		if vfx != null and vfx.has_method("spawn_slash_arc") and _enemies_root != null:
+			vfx.call("spawn_slash_arc", _enemies_root, contact_pos, slash_col, 48.0, -58.0, 52.0, 10.0, 0.19)
+		if vfx != null and vfx.has_method("trigger_hitstop"):
+			vfx.call("trigger_hitstop", 0.04)
+
+	return result
+
+
+func _play_skill_camera_zoom(zoom_peak: float = 1.07) -> void:
+	if _street_world_node == null or not is_instance_valid(_street_world_node):
+		return
+	if _camera_zoom_tween != null and _camera_zoom_tween.is_valid():
+		_camera_zoom_tween.kill()
+	var pivot := Vector2(258.0, 240.0)
+	_camera_zoom_tween = create_tween()
+	_camera_zoom_tween.tween_method(func(z: float) -> void:
+		if is_instance_valid(_street_world_node):
+			_street_world_node.scale = Vector2(z, z)
+			_street_world_node.position = pivot * (1.0 - z)
+	, 1.0, zoom_peak, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_camera_zoom_tween.tween_interval(0.14)
+	_camera_zoom_tween.tween_method(func(z: float) -> void:
+		if is_instance_valid(_street_world_node):
+			_street_world_node.scale = Vector2(z, z)
+			_street_world_node.position = pivot * (1.0 - z)
+	, zoom_peak, 1.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _trigger_screen_shake(strength: float = 5.0, duration: float = 0.14) -> void:
@@ -1813,15 +2066,27 @@ func _trigger_screen_shake(strength: float = 5.0, duration: float = 0.14) -> voi
 	_shake_timer = maxf(_shake_timer, duration)
 
 
-func _play_enemy_entity_hit_feedback(ent: Dictionary, is_heavy: bool = false) -> void:
+func _play_enemy_entity_hit_feedback(ent: Dictionary, is_heavy: bool = false, air_pop: bool = false) -> void:
 	var visual: Node2D = ent.get("visual", null) as Node2D
 	if visual == null or not is_instance_valid(visual):
 		return
-	var kb: float = 22.0 if is_heavy else 12.0
+	var kb: float = 28.0 if is_heavy else 14.0
 	ent["x"] = minf(float(ent.get("x", SWARM_STOP_BASE_X)) + kb, 470.0)
 	visual.modulate = Color(2.4, 0.8, 0.8, 1.0) if is_heavy else Color(2.0, 2.0, 2.0, 1.0)
+	var base_sc: Vector2 = visual.get_meta("base_scale", visual.scale)
+	visual.set_meta("base_scale", base_sc)
 	var tw: Tween = create_tween()
-	tw.tween_property(visual, "modulate", Color.WHITE, 0.14)
+	tw.tween_property(visual, "scale", Vector2(base_sc.x * 1.22, base_sc.y * 0.78), 0.05)
+	tw.parallel().tween_property(visual, "modulate", Color.WHITE, 0.14)
+	if air_pop:
+		tw.parallel().tween_property(visual, "position:y", -42.0, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(visual, "position:y", 0.0, 0.16).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(visual, "scale", base_sc, 0.12)
+	else:
+		tw.tween_property(visual, "scale", base_sc, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("spawn_dust_puff") and _enemies_root != null:
+		vfx.call("spawn_dust_puff", _enemies_root, Vector2(float(ent.get("x", 240.0)), float(ent.get("y", FRONT_LANE_Y)) + 26.0), 8 if is_heavy else 5)
 
 
 func _spawn_death_flyoff_and_orbs(ent: Dictionary) -> void:
@@ -2346,8 +2611,8 @@ func _perform_idle_attack() -> void:
 	var acc_bonus: float = float(passives.get("accuracy_vs_fast", 0.0))
 	var eff_evade: float = 0.0 if _true_hit_sec > 0.0 else maxf(float(target.get("evade", 0.08)) - dex_acc - acc_bonus, 0.0)
 
-	_play_player_lunge()
 	if randf() < eff_evade:
+		_play_choreographed_attack(target, false)
 		var miss_x: float = float(target.get("x", 260.0)) - 22.0
 		_spawn_floating_text("MISS!", Vector2(miss_x, FRONT_LANE_Y - 78.0), Color("#cbd5e1"), 13)
 		if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
@@ -2363,26 +2628,28 @@ func _perform_idle_attack() -> void:
 	var base_dmg: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 3))
 	var dmg: float = base_dmg * (crit_mult if is_crit else 1.0)
 
-	# Passive Mastery EXP from combat hits & crits
-	NetworkService.grant_stat_exp("PWR", 4)
-	NetworkService.grant_stat_exp("AGI", 3)
-	if is_crit:
-		NetworkService.grant_stat_exp("LCK", 8)
+	var choreo: Dictionary = _play_choreographed_attack(target, is_crit)
+	var combo_mult: float = float(choreo.get("combo_mult", 1.0))
+	dmg *= combo_mult
 
 	# Weapon & Drip offensive passives
-	var extra_tag: String = ""
-	var is_aoe: bool = false
+	var extra_tag: String = str(choreo.get("combo_tag", ""))
+	var is_aoe: bool = bool(choreo.get("combo_aoe", false))
+	var do_air_pop: bool = bool(choreo.get("air_pop", false))
 	if int(passives.get("bounce_hit", 0)) >= 2 and _active_enemies.size() > 1:
 		dmg *= 1.35
 		is_aoe = true
-		extra_tag = " [ช้างดาวชิ่ง!]"
+		if extra_tag.is_empty():
+			extra_tag = " [ช้างดาวชิ่ง!]"
 	if float(passives.get("piercing_wave", 0.0)) > 0.0:
 		dmg *= float(passives.get("piercing_wave", 1.6))
 		is_aoe = true
-		extra_tag = " [ลูกซองทะลุ!]"
+		if extra_tag.is_empty():
+			extra_tag = " [ลูกซองทะลุ!]"
 	if int(passives.get("rapid_barrage_zoom", 0)) >= 3 and (_hit_counter % 4 == 0):
 		dmg *= 1.5
-		extra_tag = " [เหล็กไหลรัว!]"
+		if extra_tag.is_empty():
+			extra_tag = " [เหล็กไหลรัว!]"
 	if bool(passives.get("double_sandal_max_spd", false)):
 		dmg *= 1.25
 	if float(passives.get("bleed_dot", 0.0)) > 0.0:
@@ -2392,7 +2659,8 @@ func _perform_idle_attack() -> void:
 	if aoe_n > 0 and (_hit_counter % aoe_n == 0):
 		dmg *= 1.65
 		is_aoe = true
-		extra_tag = " [คลื่นเสียง AoE!]"
+		if extra_tag.is_empty():
+			extra_tag = " [คลื่นเสียง AoE!]"
 
 	if _summon_boys_sec > 0.0:
 		dmg *= 1.45
@@ -2410,9 +2678,9 @@ func _perform_idle_attack() -> void:
 	_play_sfx("crit_hit" if is_crit else "punch", 0.08)
 	var log_txt: String = ("CRIT! -%.0f%s" % [dmg, extra_tag]) if is_crit else ("-%.0f%s" % [dmg, extra_tag])
 	if is_aoe:
-		_apply_aoe_damage(dmg, log_txt, is_crit)
+		_apply_aoe_damage(dmg, log_txt, is_crit or combo_mult > 1.2)
 	else:
-		_apply_damage_to_entity(target, dmg, log_txt, is_crit, true)
+		_apply_damage_to_entity(target, dmg, log_txt, is_crit or do_air_pop, true, do_air_pop)
 
 
 func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
@@ -2434,17 +2702,49 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	if float(move_data.get("summon_sec", 0.0)) > 0.0:
 		_summon_boys_sec = float(move_data.get("summon_sec", 3.0))
 	var mid: String = str(move_data.get("id", ""))
+	var move_col: Color = Color("#fde047")
 	if mid == "changdao_boomerang":
 		_play_sfx("throw_sandal")
+		move_col = Color("#facc15")
 	elif mid == "guitar_soundwave":
 		_play_sfx("guitar_chord")
+		move_col = Color("#38bdf8")
 	elif mid == "whistle_gang_rush":
 		_play_sfx("whistle")
+		move_col = Color("#f97316")
 	else:
 		_play_sfx("crit_hit")
+		move_col = Color("#f43f5e")
 
-	_play_player_lunge()
-	_trigger_screen_shake(6.0, 0.16)
+	# Dramatic Ultimate Move Presentation: Camera Zoom (1.0 -> 1.07 -> 1.0) + Pre-cast Glow Aura + Full-Scene VFX
+	_play_skill_camera_zoom(1.07)
+	var front_t: Dictionary = _get_front_enemy()
+	var t_pos := Vector2(float(front_t.get("x", 280.0)), float(front_t.get("y", FRONT_LANE_Y)) - 22.0)
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and _enemies_root != null:
+		# Glowing pre-cast aura ring around player
+		if vfx.has_method("spawn_shockwave_ring"):
+			vfx.call("spawn_shockwave_ring", _enemies_root, _player_base_pos + Vector2(0.0, -10.0), move_col, 88.0)
+		if vfx.has_method("play_screen_flash"):
+			vfx.call("play_screen_flash", move_col, 0.22, 0.16)
+		if vfx.has_method("trigger_hitstop"):
+			vfx.call("trigger_hitstop", 0.04)
+		if vfx.has_method("spawn_projectile_trail"):
+			if mid == "changdao_boomerang":
+				vfx.call("spawn_projectile_trail", _enemies_root, _player_base_pos + Vector2(24.0, -24.0), t_pos, move_col, "boomerang", 0.34)
+			elif mid == "guitar_soundwave":
+				vfx.call("spawn_projectile_trail", _enemies_root, _player_base_pos + Vector2(24.0, -24.0), t_pos, move_col, "soundwave", 0.32)
+			elif mid == "whistle_gang_rush":
+				if vfx.has_method("spawn_afterimage"):
+					for ri in range(4):
+						vfx.call("spawn_afterimage", _enemies_root, Vector2(_player_base_pos.x + 28.0 + float(ri) * 44.0, FRONT_LANE_Y), move_col, 0.32)
+			else:
+				if vfx.has_method("spawn_slash_arc"):
+					vfx.call("spawn_slash_arc", _enemies_root, t_pos, move_col, 74.0, -110.0, 95.0, 16.0, 0.26)
+
+	_play_choreographed_attack(front_t, true)
+	_trigger_screen_shake(7.5, 0.20)
+	_spawn_floating_text("%s!" % str(move_data.get("name", "ท่าไม้ตาย")), Vector2(110.0, 152.0), move_col, 20, 1.15)
 	var move_log: String = "%s (Lv.%d)! -%.0f" % [str(move_data.get("name", "")), level, total_dmg]
 	if bool(move_data.get("aoe", false)):
 		_apply_aoe_damage(total_dmg, move_log, true)
@@ -2476,7 +2776,7 @@ func _apply_aoe_damage(dmg: float, label_text: String, is_heavy: bool = false) -
 		_apply_damage_to_entity(ent, dmg, label_text, is_heavy, true)
 
 
-func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool) -> void:
+func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool, air_pop: bool = false) -> void:
 	if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 		return
 	var new_hp: float = maxf(float(ent.get("hp", 0.0)) - dmg, 0.0)
@@ -2503,7 +2803,7 @@ func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is
 			_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 1.05 if ftue_glow else 0.9)
 		if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
 			vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_big)
-		_play_enemy_entity_hit_feedback(ent, is_big)
+		_play_enemy_entity_hit_feedback(ent, is_big, air_pop)
 
 	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
 		_combat_log_lbl.text = label_text
@@ -3044,6 +3344,9 @@ func _sync_gang_crew_sprites() -> void:
 		mini.position = _player_base_pos + off
 		mini.set_meta("base_pos", mini.position)
 		mini.set_meta("crew_id", cid)
+		var vfx_c: Node = get_node_or_null("/root/VfxManager")
+		if vfx_c != null and vfx_c.has_method("spawn_ground_shadow"):
+			vfx_c.call("spawn_ground_shadow", mini, Vector2(0.0, 24.0), 16.0, 5.5)
 
 		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
 		var look: Dictionary = crew_looks.get(cid, {"gender": "male", "face": "face_base_01", "hair": "hair_base_01"})

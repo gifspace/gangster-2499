@@ -460,6 +460,7 @@ func refresh() -> void:
 	)
 	row1.add_child(btn_eq)
 
+	var enh_unlocked: bool = SaveManager.is_feature_unlocked("enhance_merge")
 	if is_broken:
 		var rep_gems: int = int(ConfigManager.get_break_repair_info(rar).get("repair_gems", 10))
 		var btn_rep := Button.new()
@@ -483,25 +484,30 @@ func refresh() -> void:
 		var btn_enh := Button.new()
 		btn_enh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_enh.custom_minimum_size = Vector2(0, 52)
-		btn_enh.text = "ตีบวก +%d (%d%%)" % [next_enh, int(round(float(ecost["success_rate"]) * 100.0))]
-		UIStyle2499.apply_button(btn_enh, "gold", 17)
-		btn_enh.pressed.connect(func() -> void:
-			var eres: Dictionary = NetworkService.enhance_equipment(_item_uid)
-			if bool(eres.get("ok", false)):
-				var vfx: Node = get_node_or_null("/root/VfxManager")
-				if vfx != null and vfx.has_method("play_enhance_animation"):
-					vfx.call("play_enhance_animation", eres.get("item", {}), eres)
-				if bool(eres.get("success", false)):
-					_show_feedback("ตีบวกติด! เลื่อนเป็น +%d สำเร็จ!" % int(eres.get("new_enhance", next_enh)), Color("#15803d"))
-				elif bool(eres.get("broke", false)):
-					_show_feedback("ตีบวกพลาด! ชำรุดชั่วคราว (กดซ่อมด่วนได้ทันที)", Color("#b91c1c"))
+		if not enh_unlocked:
+			btn_enh.text = "[ล็อก] ตีบวก (ปลดที่ Lv.5)"
+			btn_enh.disabled = true
+			UIStyle2499.apply_button(btn_enh, "dark_wood", 15)
+		else:
+			btn_enh.text = "ตีบวก +%d (%d%%)" % [next_enh, int(round(float(ecost["success_rate"]) * 100.0))]
+			UIStyle2499.apply_button(btn_enh, "gold", 17)
+			btn_enh.pressed.connect(func() -> void:
+				var eres: Dictionary = NetworkService.enhance_equipment(_item_uid)
+				if bool(eres.get("ok", false)):
+					var vfx: Node = get_node_or_null("/root/VfxManager")
+					if vfx != null and vfx.has_method("play_enhance_animation"):
+						vfx.call("play_enhance_animation", eres.get("item", {}), eres)
+					if bool(eres.get("success", false)):
+						_show_feedback("ตีบวกติด! เลื่อนเป็น +%d สำเร็จ!" % int(eres.get("new_enhance", next_enh)), Color("#15803d"))
+					elif bool(eres.get("broke", false)):
+						_show_feedback("ตีบวกพลาด! ชำรุดชั่วคราว (กดซ่อมด่วนได้ทันที)", Color("#b91c1c"))
+					else:
+						_show_feedback("ตีบวกพลาดแต่ปลอดภัย คงระดับ +%d!" % int(eres.get("new_enhance", 0)), Color("#b45309"))
+					item_changed.emit()
 				else:
-					_show_feedback("ตีบวกพลาดแต่ปลอดภัย คงระดับ +%d!" % int(eres.get("new_enhance", 0)), Color("#b45309"))
-				item_changed.emit()
-			else:
-				_show_feedback("ตีบวกไม่ได้: %s" % str(eres.get("reason", "ทรัพยากรไม่พอ")), Color("#b91c1c"))
-			refresh()
-		)
+					_show_feedback("ตีบวกไม่ได้: %s" % str(eres.get("reason", "ทรัพยากรไม่พอ")), Color("#b91c1c"))
+				refresh()
+			)
 		row1.add_child(btn_enh)
 
 	# Row 2: Star Merge & Sell on Black Market
@@ -516,23 +522,28 @@ func refresh() -> void:
 		var btn_merge := Button.new()
 		btn_merge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_merge.custom_minimum_size = Vector2(0, 50)
-		btn_merge.disabled = merge_cands.is_empty()
-		btn_merge.text = ("ผสมเพิ่ม %d ดาว (%d$)" % [next_s, fee]) if not merge_cands.is_empty() else ("ผสม %d ดาว (ต้องมีซ้ำดาวเท่ากัน)" % next_s)
-		UIStyle2499.apply_button(btn_merge, "gold" if not merge_cands.is_empty() else "dark_wood", 16)
-		if not merge_cands.is_empty():
-			var cand_uid: String = str(merge_cands[0].get("uid", ""))
-			btn_merge.pressed.connect(func() -> void:
-				var mres: Dictionary = NetworkService.merge_equipment_stars(_item_uid, cand_uid)
-				if bool(mres.get("ok", false)):
-					var vfx: Node = get_node_or_null("/root/VfxManager")
-					if vfx != null and vfx.has_method("play_merge_cutscene"):
-						vfx.call("play_merge_cutscene", mres.get("item", {}), int(mres.get("old_star", 1)), int(mres.get("new_star", next_s)))
-					_show_feedback("ผสมดาวสำเร็จ! เลื่อนเป็น %d ดาว!" % int(mres.get("new_star", next_s)), Color("#15803d"))
-					item_changed.emit()
-				else:
-					_show_feedback("ผสมดาวไม่ได้: %s" % str(mres.get("reason", "Cash ไม่พอ")), Color("#b91c1c"))
-				refresh()
-			)
+		if not enh_unlocked:
+			btn_merge.disabled = true
+			btn_merge.text = "[ล็อก] ผสมดาว (ปลดที่ Lv.5)"
+			UIStyle2499.apply_button(btn_merge, "dark_wood", 15)
+		else:
+			btn_merge.disabled = merge_cands.is_empty()
+			btn_merge.text = ("ผสมเพิ่ม %d ดาว (%d$)" % [next_s, fee]) if not merge_cands.is_empty() else ("ผสม %d ดาว (ต้องมีซ้ำดาวเท่ากัน)" % next_s)
+			UIStyle2499.apply_button(btn_merge, "gold" if not merge_cands.is_empty() else "dark_wood", 16)
+			if not merge_cands.is_empty():
+				var cand_uid: String = str(merge_cands[0].get("uid", ""))
+				btn_merge.pressed.connect(func() -> void:
+					var mres: Dictionary = NetworkService.merge_equipment_stars(_item_uid, cand_uid)
+					if bool(mres.get("ok", false)):
+						var vfx: Node = get_node_or_null("/root/VfxManager")
+						if vfx != null and vfx.has_method("play_merge_cutscene"):
+							vfx.call("play_merge_cutscene", mres.get("item", {}), int(mres.get("old_star", 1)), int(mres.get("new_star", next_s)))
+						_show_feedback("ผสมดาวสำเร็จ! เลื่อนเป็น %d ดาว!" % int(mres.get("new_star", next_s)), Color("#15803d"))
+						item_changed.emit()
+					else:
+						_show_feedback("ผสมดาวไม่ได้: %s" % str(mres.get("reason", "Cash ไม่พอ")), Color("#b91c1c"))
+					refresh()
+				)
 		row2.add_child(btn_merge)
 
 	var btn_sell := Button.new()

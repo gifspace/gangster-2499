@@ -118,6 +118,9 @@ func _create_default_state() -> Dictionary:
 		"tier": 1,
 		"level": 1,
 		"exp": 0,
+		"stat_points": 0,
+		"allocated_stat_points": {"PWR": 0, "DEX": 0, "AGI": 0, "CHA": 0, "LCK": 0, "AURA": 0},
+		"announced_feature_unlocks": [],
 		"has_boss_card": false,
 		"has_battle_pass": false,
 		"tutorial_guarantee_claimed": false,
@@ -904,7 +907,7 @@ func get_exp_to_next_level(lv: int = -1) -> int:
 
 func add_exp(amount: int, log_level_up: bool = true) -> Dictionary:
 	if amount <= 0:
-		return {"gained": 0, "levels_up": 0, "level": maxi(int(state.get("level", 1)), 1)}
+		return {"gained": 0, "levels_up": 0, "level": maxi(int(state.get("level", 1)), 1), "stat_points_gained": 0}
 	var cur_level: int = maxi(int(state.get("level", 1)), 1)
 	var cur_exp: int = maxi(int(state.get("exp", 0)), 0) + amount
 	var levels_up: int = 0
@@ -916,11 +919,25 @@ func add_exp(amount: int, log_level_up: bool = true) -> Dictionary:
 		req_exp = get_exp_to_next_level(cur_level)
 	state["level"] = cur_level
 	state["exp"] = cur_exp
+	var sp_gained: int = levels_up * ConfigManager.get_stat_points_per_level()
+	if sp_gained > 0:
+		state["stat_points"] = maxi(int(state.get("stat_points", 0)), 0) + sp_gained
+		EventBus.stat_points_changed.emit(int(state["stat_points"]))
+		EventBus.badges_refresh_requested.emit()
 	EventBus.level_changed.emit(cur_level, cur_exp, req_exp)
 	EventBus.exp_changed.emit(float(cur_exp), int(state.get("tier", 1)))
+	if levels_up > 0:
+		check_and_emit_new_feature_unlocks()
 	if levels_up > 0 and log_level_up:
-		EventBus.post_auto_log("อัปเลเวลเป็น Lv.%d! (ต้องการ %d EXP สำหรับเลเวลถัดไป)"% [cur_level, req_exp], "level")
-	return {"gained": amount, "levels_up": levels_up, "level": cur_level, "exp": cur_exp, "exp_to_next": req_exp}
+		EventBus.post_auto_log("อัปเลเวลเป็น Lv.%d! รับ +%d แต้ม Stat (เลือกอัปเองได้เลย!)" % [cur_level, sp_gained], "level")
+	return {
+		"gained": amount,
+		"levels_up": levels_up,
+		"level": cur_level,
+		"exp": cur_exp,
+		"exp_to_next": req_exp,
+		"stat_points_gained": sp_gained,
+	}
 
 
 func add_level(levels: int) -> void:
@@ -928,9 +945,14 @@ func add_level(levels: int) -> void:
 		return
 	var cur_level: int = maxi(int(state.get("level", 1)), 1) + levels
 	state["level"] = cur_level
+	var sp_gained: int = levels * ConfigManager.get_stat_points_per_level()
+	state["stat_points"] = maxi(int(state.get("stat_points", 0)), 0) + sp_gained
 	var req_exp: int = get_exp_to_next_level(cur_level)
+	EventBus.stat_points_changed.emit(int(state["stat_points"]))
+	EventBus.badges_refresh_requested.emit()
 	EventBus.level_changed.emit(cur_level, int(state.get("exp", 0)), req_exp)
 	EventBus.exp_changed.emit(float(state.get("exp", 0)), int(state.get("tier", 1)))
+	check_and_emit_new_feature_unlocks()
 	save_game()
 
 
@@ -1091,17 +1113,26 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 		claimed_tiers.append(new_tier)
 		state["tier_guarantees_claimed"] = claimed_tiers
 
+	var tier_sp_bonus: int = ConfigManager.get_tier_evo_stat_points_bonus(new_tier)
+	if tier_sp_bonus > 0:
+		state["stat_points"] = maxi(int(state.get("stat_points", 0)), 0) + tier_sp_bonus
+
 	recalculate_stats()
 	save_game()
 	EventBus.currency_changed.emit(int(state["cash"]), int(state.get("gems", 0)))
 	EventBus.exp_changed.emit(float(state.get("exp", 0)), new_tier)
+	if tier_sp_bonus > 0:
+		EventBus.stat_points_changed.emit(int(state.get("stat_points", 0)))
+		EventBus.badges_refresh_requested.emit()
 	if not guaranteed_slots.is_empty():
 		EventBus.body_parts_changed.emit(state.get("body_parts", {}) as Dictionary)
 	EventBus.tier_upgraded.emit(new_tier)
+	check_and_emit_new_feature_unlocks()
 	var g_note: String = " + การันตีเกรด S x%d ชิ้น" % guaranteed_items.size() if not guaranteed_items.is_empty() else ""
 	var p_note: String = " + อวัยวะ S (%s)" % ", ".join(guaranteed_slots) if not guaranteed_slots.is_empty() else ""
+	var sp_note: String = " + โบนัส +%d แต้ม Stat!" % tier_sp_bonus if tier_sp_bonus > 0 else ""
 	var tat_note: String = " + ปลดล็อกช่องรอยสัก (AURA)!" if new_tier == 2 else ""
-	EventBus.post_auto_log("เลื่อนขั้นสำเร็จ! ก้าวสู่ Tier %d: %s%s%s%s" % [new_tier, next_name, tat_note, p_note, g_note], "evolution")
+	EventBus.post_auto_log("เลื่อนขั้นสำเร็จ! ก้าวสู่ Tier %d: %s%s%s%s%s" % [new_tier, next_name, tat_note, p_note, g_note, sp_note], "evolution")
 	if new_tier >= 2 and new_tier <= 6:
 		EventBus.skill_draft_requested.emit("tier_upgrade", new_tier)
 	return {
@@ -1109,6 +1140,7 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 		"new_tier": new_tier,
 		"tier_name": next_name,
 		"cash_spent": cash_req,
+		"stat_points_gained": tier_sp_bonus,
 		"skill_draft_granted": new_tier >= 2,
 		"guaranteed_items": guaranteed_items,
 		"promo_guarantee": {
@@ -1801,8 +1833,6 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		var cash_loot: int = int(round(float(base_cash) * dex_cash_mult * zone_cash_mult))
 		add_cash(cash_loot)
 		result["cash_gained"] = cash_loot
-		add_stat_exp("DEX", 24 if clean_zone == "gold" else 18)
-		add_stat_exp("CHA", 6)
 		stats_dict["steal_success"] = int(stats_dict.get("steal_success", 0)) + 1
 		state["user_activity_stats"] = stats_dict
 
@@ -2133,7 +2163,6 @@ func claim_patrol_passive_reward() -> Dictionary:
 	var idle_bonus: float = 1.12 if has_skill("tribute_pro") else 1.0
 	var final_cash: int = int(round(float(base_cash) * idle_bonus))
 	add_cash(final_cash)
-	add_stat_exp("CHA", 3)
 	return {"cash": final_cash, "active_exp_mult": float(computed_stats.get("active_exp_mult", 1.5))}
 
 
@@ -2154,7 +2183,6 @@ func claim_active_cash_popup(event_title: String) -> Dictionary:
 	var final_cash: int = int(round(float(base_cash) * mult))
 	var bonus_exp: float = 45.0 * float(computed_stats.get("active_exp_mult", 1.5))
 	add_cash(final_cash)
-	add_stat_exp("CHA", 10)
 	state["active_exp"] = float(state.get("active_exp", 0.0)) + bonus_exp
 	EventBus.exp_changed.emit(float(state["active_exp"]), tier_num)
 	EventBus.post_auto_log(
@@ -5719,12 +5747,13 @@ func set_current_stage(stage_num: int) -> int:
 
 func get_unlocked_move_slot_count() -> int:
 	var tier_num: int = maxi(int(state.get("tier", 1)), 1)
-	var unlocks: Array[int] = ConfigManager.get_combat_move_slot_unlock_tiers()
-	var count: int = 0
-	for req_tier in unlocks:
-		if tier_num >= req_tier:
-			count += 1
-	return maxi(count, 1)
+	var lv_num: int = maxi(int(state.get("level", 1)), 1)
+	var count: int = 1
+	if tier_num >= 2 or lv_num >= 10:
+		count = 2
+	if tier_num >= 3 or lv_num >= 25:
+		count = 3
+	return count
 
 
 func get_combat_move_level(move_id: String) -> int:
@@ -7129,10 +7158,12 @@ func has_bag_attention_badge() -> bool:
 
 
 func has_character_attention_badge() -> bool:
-	return can_evolve_now() or has_bag_attention_badge() or get_pending_skill_drafts() > 0
+	return can_evolve_now() or get_stat_points() > 0 or has_bag_attention_badge() or get_pending_skill_drafts() > 0
 
 
 func has_activities_attention_badge() -> bool:
+	if not is_feature_unlocked("activities_jobs"):
+		return false
 	if get_free_envelope_cooldown_remaining() <= 0.0:
 		return true
 	if can_claim_soi_roll_call():
@@ -7144,5 +7175,184 @@ func has_activities_attention_badge() -> bool:
 			if bool(ch.get("unlocked", false)) and not bool(ch.get("claimed", false)):
 				return true
 	return false
+
+
+# --- Manual 100% Stat Points Allocation & 30-Gem Reset ---
+
+
+func _ensure_allocated_stat_points_initialized() -> void:
+	var alloc_v: Variant = state.get("allocated_stat_points", null)
+	var alloc: Dictionary = alloc_v as Dictionary if alloc_v is Dictionary else {}
+	var changed: bool = not (alloc_v is Dictionary)
+	for skey in BASE_STAT_KEYS:
+		if not alloc.has(skey):
+			alloc[skey] = 0
+			changed = true
+	if changed:
+		state["allocated_stat_points"] = alloc
+
+
+func get_stat_points() -> int:
+	return maxi(int(state.get("stat_points", 0)), 0)
+
+
+func add_stat_points(amount: int) -> int:
+	if amount <= 0:
+		return get_stat_points()
+	var updated: int = get_stat_points() + amount
+	state["stat_points"] = updated
+	EventBus.stat_points_changed.emit(updated)
+	EventBus.badges_refresh_requested.emit()
+	return updated
+
+
+func get_allocated_stat_points() -> Dictionary:
+	_ensure_allocated_stat_points_initialized()
+	return (state.get("allocated_stat_points", {}) as Dictionary).duplicate(true)
+
+
+func get_total_allocated_stat_points() -> int:
+	_ensure_allocated_stat_points_initialized()
+	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+	var total: int = 0
+	for skey in BASE_STAT_KEYS:
+		total += maxi(int(alloc.get(skey, 0)), 0)
+	return total
+
+
+func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	if not (clean_key in BASE_STAT_KEYS):
+		return {"ok": false, "reason": "invalid_stat"}
+	var pts_req: int = maxi(amount, 1)
+	var avail: int = get_stat_points()
+	if avail < pts_req:
+		return {"ok": false, "reason": "not_enough_stat_points", "available": avail, "required": pts_req}
+
+	_ensure_stat_mastery_initialized()
+	_ensure_allocated_stat_points_initialized()
+
+	state["stat_points"] = avail - pts_req
+	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+	alloc[clean_key] = maxi(int(alloc.get(clean_key, 0)), 0) + pts_req
+	state["allocated_stat_points"] = alloc
+
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	var prev_lv: int = maxi(int(entry.get("level", 1)), 1)
+	var new_lv: int = prev_lv + pts_req
+	entry["level"] = new_lv
+	mastery[clean_key] = entry
+	state["stat_mastery"] = mastery
+
+	var milestone_hit: int = _detect_milestone_crossed(prev_lv, new_lv)
+	var milestone_mult: int = ConfigManager.compute_milestone_multiplier(new_lv)
+
+	recalculate_stats()
+	save_game()
+	var total_val: int = int(computed_stats.get(clean_key, new_lv))
+	EventBus.stat_points_changed.emit(int(state["stat_points"]))
+	EventBus.stat_mastery_leveled_up.emit(clean_key, new_lv, total_val)
+	EventBus.badges_refresh_requested.emit()
+	if milestone_hit > 0:
+		EventBus.milestone_x2_reached.emit("stat", clean_key, milestone_hit, milestone_mult)
+		EventBus.post_auto_log("ปลดล็อกขั้นทอง! %s แตะ Lv.%d พลังพุ่งถาวร x%d!" % [clean_key, milestone_hit, milestone_mult], "milestone")
+	return {
+		"ok": true,
+		"stat_key": clean_key,
+		"spent": pts_req,
+		"remaining_points": int(state["stat_points"]),
+		"stat_level": new_lv,
+		"total_value": total_val,
+		"milestone_hit": milestone_hit,
+	}
+
+
+func reset_stat_points() -> Dictionary:
+	var gem_cost: int = ConfigManager.get_stat_points_reset_gems()
+	var total_alloc: int = get_total_allocated_stat_points()
+	if total_alloc <= 0:
+		return {"ok": false, "reason": "no_allocated_points", "gem_cost": gem_cost}
+	var cur_gems: int = int(state.get("gems", 0))
+	if cur_gems < gem_cost:
+		return {"ok": false, "reason": "not_enough_gems", "gem_cost": gem_cost, "gems": cur_gems}
+
+	_ensure_stat_mastery_initialized()
+	_ensure_allocated_stat_points_initialized()
+	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var refunded: int = 0
+	for skey in BASE_STAT_KEYS:
+		var pts: int = maxi(int(alloc.get(skey, 0)), 0)
+		if pts > 0:
+			var entry: Dictionary = mastery.get(skey, {"level": 1, "exp": 0}) as Dictionary
+			var cur_lv: int = maxi(int(entry.get("level", 1)), 1)
+			entry["level"] = maxi(cur_lv - pts, 1)
+			mastery[skey] = entry
+			alloc[skey] = 0
+			refunded += pts
+
+	state["gems"] = cur_gems - gem_cost
+	state["stat_mastery"] = mastery
+	state["allocated_stat_points"] = alloc
+	state["stat_points"] = get_stat_points() + refunded
+	recalculate_stats()
+	save_game()
+	EventBus.currency_changed.emit(int(state.get("cash", 0)), int(state["gems"]))
+	EventBus.stat_points_changed.emit(int(state["stat_points"]))
+	EventBus.badges_refresh_requested.emit()
+	EventBus.post_auto_log("รีเซ็ตแต้ม Stat สำเร็จ! คืน +%d แต้ม (ใช้ %d Gems)" % [refunded, gem_cost], "stat")
+	return {
+		"ok": true,
+		"refunded_points": refunded,
+		"stat_points": int(state["stat_points"]),
+		"gems_spent": gem_cost,
+	}
+
+
+# --- Level / Tier Feature Unlock Progression ---
+
+
+func is_feature_unlocked(feature_id: String) -> bool:
+	var def: Dictionary = ConfigManager.get_feature_unlock_by_id(feature_id)
+	if def.is_empty():
+		return true
+	var cur_lv: int = maxi(int(state.get("level", 1)), 1)
+	var cur_tier: int = maxi(int(state.get("tier", 1)), 1)
+	var req_lv: int = maxi(int(def.get("req_level", 1)), 1)
+	var req_tier: int = maxi(int(def.get("req_tier", 1)), 1)
+	var either: bool = bool(def.get("either_level_or_tier", false))
+	if either:
+		return cur_lv >= req_lv or cur_tier >= req_tier
+	return cur_lv >= req_lv and cur_tier >= req_tier
+
+
+func get_feature_unlock_requirement_text(feature_id: String) -> String:
+	var def: Dictionary = ConfigManager.get_feature_unlock_by_id(feature_id)
+	if def.is_empty():
+		return ""
+	return "ปลดล็อกที่ %s" % str(def.get("req_label", "Lv.%d" % int(def.get("req_level", 1))))
+
+
+func check_and_emit_new_feature_unlocks() -> Array[Dictionary]:
+	var newly_unlocked: Array[Dictionary] = []
+	var announced_v: Variant = state.get("announced_feature_unlocks", [])
+	var announced: Array = announced_v as Array if announced_v is Array else []
+	var changed: bool = false
+	for u in ConfigManager.get_feature_unlocks():
+		var fid: String = str(u.get("id", ""))
+		if fid.is_empty() or announced.has(fid):
+			continue
+		if is_feature_unlocked(fid):
+			announced.append(fid)
+			changed = true
+			newly_unlocked.append(u)
+			EventBus.feature_unlocked.emit(u)
+			EventBus.post_auto_log("ปลดล็อกฟีเจอร์ใหม่! %s" % str(u.get("title_th", fid)), "unlock")
+	if changed:
+		state["announced_feature_unlocks"] = announced
+		EventBus.badges_refresh_requested.emit()
+	return newly_unlocked
+
 
 

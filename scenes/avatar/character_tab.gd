@@ -110,6 +110,8 @@ var _sub_tab_badges: Dictionary = {}
 var _main_scroll: ScrollContainer = null
 var _stat_train_card: PanelContainer = null
 var _stat_train_grid: GridContainer = null
+var _stat_points_lbl: Label = null
+var _btn_reset_stat_points: Button = null
 var _stat_train_feedback: Label = null
 var _cash_sinks_card: PanelContainer = null
 var _altar_market_card: PanelContainer = null
@@ -308,7 +310,7 @@ func select_sub_tab(sub_id: String) -> void:
 func _refresh_sub_tab_badges() -> void:
 	var st_dot: Control = _sub_tab_badges.get("status", null) as Control
 	if st_dot != null:
-		st_dot.visible = SaveManager.can_evolve_now() or SaveManager.get_pending_skill_drafts() > 0
+		st_dot.visible = SaveManager.can_evolve_now() or SaveManager.get_stat_points() > 0 or SaveManager.get_pending_skill_drafts() > 0
 	var bag_dot: Control = _sub_tab_badges.get("bag", null) as Control
 	if bag_dot != null:
 		bag_dot.visible = SaveManager.has_bag_attention_badge()
@@ -646,6 +648,10 @@ func _connect_signals() -> void:
 	EventBus.skill_draft_requested.connect(_on_skill_draft_requested)
 	EventBus.custom_face_updated.connect(_on_custom_face_updated)
 	EventBus.badges_refresh_requested.connect(_refresh_sub_tab_badges)
+	EventBus.stat_points_changed.connect(func(_rem: int) -> void:
+		_refresh_patch_b_cash_sinks()
+		_refresh_sub_tab_badges()
+	)
 	EventBus.stat_mastery_leveled_up.connect(func(_k: String, _lv: int, _v: int) -> void:
 		_refresh_avatar_and_stats()
 		_refresh_patch_b_cash_sinks()
@@ -2050,13 +2056,49 @@ func _setup_patch_b_cash_sinks_and_codex() -> void:
 	st_m.add_child(st_vb)
 
 	var st_hdr := Label.new()
-	st_hdr.text = "ฝึก Stat 6 สาย (+1 หน่วย/เลเวล • มีหลอด EXP)"
-	st_hdr.add_theme_font_size_override("font_size", 18)
+	st_hdr.text = "อัป Stat เอง 100% (เลือกปั้นสายตามใจชอบ!)"
+	st_hdr.add_theme_font_size_override("font_size", 19)
 	st_hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
 	st_vb.add_child(st_hdr)
 
+	var sp_bar := PanelContainer.new()
+	UIStyle2499.apply_panel(sp_bar, "wood")
+	st_vb.add_child(sp_bar)
+
+	var sp_row := HBoxContainer.new()
+	sp_row.add_theme_constant_override("separation", 8)
+	sp_bar.add_child(sp_row)
+
+	_stat_points_lbl = Label.new()
+	_stat_points_lbl.name = "StatPointsRemainingLabel"
+	_stat_points_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_stat_points_lbl.text = "แต้มอัปคงเหลือ: 0 แต้ม"
+	_stat_points_lbl.add_theme_font_size_override("font_size", 18)
+	_stat_points_lbl.add_theme_color_override("font_color", Color("#fde047"))
+	sp_row.add_child(_stat_points_lbl)
+
+	_btn_reset_stat_points = Button.new()
+	_btn_reset_stat_points.name = "BtnResetStatPoints"
+	_btn_reset_stat_points.text = "รีเซ็ตแต้ม (30 Gems)"
+	_btn_reset_stat_points.custom_minimum_size = Vector2(168, 42)
+	UIStyle2499.apply_button(_btn_reset_stat_points, "crimson", 14)
+	_btn_reset_stat_points.pressed.connect(func() -> void:
+		var res: Dictionary = NetworkService.reset_stat_points()
+		if _stat_train_feedback != null:
+			if bool(res.get("ok", false)):
+				_stat_train_feedback.text = "รีเซ็ตแต้มสำเร็จ! คืน +%d แต้ม (-%d Gems)" % [int(res.get("refunded_points", 0)), int(res.get("gems_spent", 30))]
+				_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
+			else:
+				var r: String = str(res.get("reason", "error"))
+				_stat_train_feedback.text = "ยังไม่มีแต้มที่อัปไว้ให้รีเซ็ต" if r == "no_allocated_points" else "Gems ไม่พอรีเซ็ต (ต้องใช้ %d Gems)" % int(res.get("gem_cost", 30))
+				_stat_train_feedback.add_theme_color_override("font_color", COLOR_WARN)
+		_refresh_avatar_and_stats()
+		_refresh_patch_b_cash_sinks()
+	)
+	sp_row.add_child(_btn_reset_stat_points)
+
 	_stat_train_grid = GridContainer.new()
-	_stat_train_grid.columns = 2
+	_stat_train_grid.columns = 1
 	_stat_train_grid.add_theme_constant_override("h_separation", 8)
 	_stat_train_grid.add_theme_constant_override("v_separation", 8)
 	st_vb.add_child(_stat_train_grid)
@@ -2236,34 +2278,124 @@ func _refresh_altar_market_card() -> void:
 
 
 func _refresh_patch_b_cash_sinks() -> void:
-	# 1. Stat training grid (Status sub-tab)
+	# 1. Manual 100% Stat Points Allocation + Cash Training (Status sub-tab)
+	var avail_sp: int = SaveManager.get_stat_points()
+	var total_alloc_sp: int = SaveManager.get_total_allocated_stat_points()
+	var reset_gems: int = ConfigManager.get_stat_points_reset_gems()
+	var cur_gems: int = int(SaveManager.state.get("gems", 0))
+	if _stat_points_lbl != null:
+		_stat_points_lbl.text = "แต้มอัปคงเหลือ: %d แต้ม" % avail_sp
+	if _btn_reset_stat_points != null:
+		_btn_reset_stat_points.text = "รีเซ็ต (%d Gems)" % reset_gems
+		_btn_reset_stat_points.disabled = total_alloc_sp <= 0 or cur_gems < reset_gems
+
 	if _stat_train_grid != null:
 		for ch in _stat_train_grid.get_children():
 			ch.queue_free()
+		var stat_roles: Dictionary = {
+			"PWR": "สายหมัดหนัก",
+			"DEX": "สายล้วงไว/แม่น",
+			"AGI": "สายตีไว",
+			"CHA": "สายรวย",
+			"LCK": "สายคริ",
+			"AURA": "สายสกิล",
+		}
+		var cur_cash: int = int(SaveManager.state.get("cash", 0))
 		for skey in STAT_KEYS:
-			var btn := Button.new()
-			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			btn.custom_minimum_size = Vector2(0, 50)
 			var m: Dictionary = SaveManager.get_stat_mastery(skey)
 			var slv: int = int(m.get("level", 1))
-			var sexp: int = int(m.get("exp", 0))
-			var sreq: int = int(m.get("exp_to_next", 60))
 			var sval: int = int(SaveManager.computed_stats.get(skey, slv))
 			var cost: int = SaveManager.get_stat_training_cost(skey)
-			btn.text = "%s %d • Lv.%d (+1)\nEXP %d/%d | %d$" % [skey, sval, slv, sexp, sreq, cost]
-			btn.tooltip_text = SaveManager.get_stat_effect_summary(skey)
-			btn.add_theme_font_size_override("font_size", 11)
-			_style_button(btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-			btn.pressed.connect(func() -> void:
+
+			var row_card := PanelContainer.new()
+			row_card.mouse_filter = Control.MOUSE_FILTER_PASS
+			row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD if avail_sp > 0 else COLOR_MUTED, 8, 2 if avail_sp > 0 else 1))
+			_stat_train_grid.add_child(row_card)
+
+			var hb := HBoxContainer.new()
+			hb.mouse_filter = Control.MOUSE_FILTER_PASS
+			hb.add_theme_constant_override("separation", 6)
+			row_card.add_child(hb)
+
+			var info_vb := VBoxContainer.new()
+			info_vb.mouse_filter = Control.MOUSE_FILTER_PASS
+			info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			info_vb.add_theme_constant_override("separation", 2)
+			hb.add_child(info_vb)
+
+			var title_lbl := Label.new()
+			title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			title_lbl.text = "%s %d (%s • Lv.%d)" % [skey, sval, str(stat_roles.get(skey, "")), slv]
+			title_lbl.add_theme_font_size_override("font_size", 15)
+			title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+			info_vb.add_child(title_lbl)
+
+			var eff_lbl := Label.new()
+			eff_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			eff_lbl.text = SaveManager.get_stat_effect_summary(skey)
+			eff_lbl.add_theme_font_size_override("font_size", 13)
+			eff_lbl.add_theme_color_override("font_color", COLOR_DARK)
+			info_vb.add_child(eff_lbl)
+
+			# Manual [+1] Stat Point button
+			var btn_p1 := Button.new()
+			btn_p1.name = "BtnAlloc1_%s" % skey
+			btn_p1.text = "+1"
+			btn_p1.custom_minimum_size = Vector2(54, 46)
+			btn_p1.disabled = avail_sp < 1
+			UIStyle2499.apply_button(btn_p1, "gold" if avail_sp >= 1 else "dark_wood", 16)
+			btn_p1.pressed.connect(func() -> void:
+				var res: Dictionary = NetworkService.allocate_stat_points(skey, 1)
+				if _stat_train_feedback != null:
+					if bool(res.get("ok", false)):
+						_stat_train_feedback.text = "อัป %s +1 แต้ม! (รวม %d • เหลือ %d แต้ม)" % [skey, int(res.get("total_value", sval + 1)), int(res.get("remaining_points", 0))]
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
+					else:
+						_stat_train_feedback.text = "แต้มอัปไม่พอ! (เลเวลอัปเพื่อรับ +3 แต้ม)"
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_WARN)
+				_refresh_avatar_and_stats()
+				_refresh_patch_b_cash_sinks()
+			)
+			hb.add_child(btn_p1)
+
+			# Manual [+5] Stat Point button when player has >= 5 points
+			if avail_sp >= 5:
+				var btn_p5 := Button.new()
+				btn_p5.name = "BtnAlloc5_%s" % skey
+				btn_p5.text = "+5"
+				btn_p5.custom_minimum_size = Vector2(56, 46)
+				UIStyle2499.apply_button(btn_p5, "crimson", 16)
+				btn_p5.pressed.connect(func() -> void:
+					var res: Dictionary = NetworkService.allocate_stat_points(skey, 5)
+					if _stat_train_feedback != null and bool(res.get("ok", false)):
+						_stat_train_feedback.text = "อัป %s +5 แต้มรวด! (รวม %d • เหลือ %d แต้ม)" % [skey, int(res.get("total_value", sval + 5)), int(res.get("remaining_points", 0))]
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
+					_refresh_avatar_and_stats()
+					_refresh_patch_b_cash_sinks()
+				)
+				hb.add_child(btn_p5)
+
+			# Cash training button preserved alongside Stat Points
+			var btn_cash := Button.new()
+			btn_cash.name = "BtnTrainCash_%s" % skey
+			btn_cash.text = "ฝึก\n%d$" % cost
+			btn_cash.custom_minimum_size = Vector2(78, 46)
+			btn_cash.disabled = cur_cash < cost
+			UIStyle2499.apply_button(btn_cash, "dark_wood", 13)
+			btn_cash.pressed.connect(func() -> void:
 				var res: Dictionary = NetworkService.train_stat(skey)
 				if _stat_train_feedback != null:
 					if bool(res.get("ok", false)):
-						_stat_train_feedback.text = "อัป %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
+						_stat_train_feedback.text = "ฝึก %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
 					else:
-						_stat_train_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %d)" % [skey, int(res.get("cost", cost))]
+						_stat_train_feedback.text = "Cash ไม่พอฝึก %s (ต้องใช้ %d$)" % [skey, int(res.get("cost", cost))]
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_WARN)
+				_refresh_avatar_and_stats()
 				_refresh_patch_b_cash_sinks()
 			)
-			_stat_train_grid.add_child(btn)
+			hb.add_child(btn_cash)
 
 	if _patch_b_box == null:
 		return
@@ -2473,6 +2605,28 @@ func _refresh_gang_crew_drawer() -> void:
 	for ch in _crew_list_box.get_children():
 		ch.queue_free()
 
+	var crew_unlocked: bool = SaveManager.is_feature_unlocked("gang_crew")
+	var crew_parent: Node = _crew_list_box.get_parent()
+	if crew_parent != null:
+		var lock_card: PanelContainer = crew_parent.get_node_or_null("CrewLockBanner") as PanelContainer
+		if lock_card == null:
+			lock_card = PanelContainer.new()
+			lock_card.name = "CrewLockBanner"
+			UIStyle2499.apply_panel(lock_card, "wood")
+			var lock_lbl := Label.new()
+			lock_lbl.name = "CrewLockLabel"
+			lock_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lock_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lock_lbl.add_theme_font_size_override("font_size", 15)
+			lock_lbl.add_theme_color_override("font_color", Color("#fde047"))
+			lock_card.add_child(lock_lbl)
+			crew_parent.add_child(lock_card)
+			crew_parent.move_child(lock_card, _crew_list_box.get_index())
+		lock_card.visible = not crew_unlocked
+		var ll: Label = lock_card.get_node_or_null("CrewLockLabel") as Label
+		if ll != null:
+			ll.text = "[ล็อก] มินิแก๊งลูกน้อง 5 สาย — %s\n(เก็บ EXP ในซอยให้ถึง Lv.3 เพื่อปลดล็อกลูกน้องช่วยสู้!)" % SaveManager.get_feature_unlock_requirement_text("gang_crew")
+
 	var cur_cash: int = int(SaveManager.state.get("cash", 0))
 	for info in SaveManager.get_all_crew_summary():
 		var cid: String = str(info.get("id", ""))
@@ -2513,16 +2667,16 @@ func _refresh_gang_crew_drawer() -> void:
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info_lbl.add_theme_font_size_override("font_size", 11)
+		info_lbl.add_theme_font_size_override("font_size", 13)
 		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
 		info_lbl.text = "%s%s — %s\n%s" % [cname, mult_tag, _format_crew_effect_text(info), str(info.get("desc", "")) + next_tag]
 		hbox.add_child(info_lbl)
 
 		var btn_up := Button.new()
-		btn_up.custom_minimum_size = Vector2(86, 38)
-		btn_up.add_theme_font_size_override("font_size", 11)
-		btn_up.text = ("จ้าง\n%d$" % cost) if lv == 0 else ("+1 Lv\n%d$" % cost)
-		btn_up.disabled = cur_cash < cost
+		btn_up.custom_minimum_size = Vector2(88, 42)
+		btn_up.add_theme_font_size_override("font_size", 12)
+		btn_up.text = "ปลด Lv.3" if not crew_unlocked else (("จ้าง\n%d$" % cost) if lv == 0 else ("+1 Lv\n%d$" % cost))
+		btn_up.disabled = (not crew_unlocked) or (cur_cash < cost)
 		_style_button(btn_up, COLOR_CRIMSON if lv == 0 else COLOR_GOLD, COLOR_DARK, COLOR_CREAM)
 		btn_up.pressed.connect(func() -> void:
 			var res: Dictionary = NetworkService.upgrade_crew_member(cid)

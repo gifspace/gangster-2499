@@ -282,6 +282,224 @@ func spawn_shockwave_ring(parent: Node, pos: Vector2, color: Color = Color("#fde
 	tw.tween_callback(ring.queue_free)
 
 
+class SlashArcVfx extends Node2D:
+	var radius: float = 52.0
+	var angle_start_rad: float = -1.2
+	var angle_end_rad: float = 1.1
+	var thickness: float = 12.0
+	var slash_color: Color = Color("#fde047")
+
+	func _draw() -> void:
+		draw_arc(Vector2.ZERO, radius, angle_start_rad, angle_end_rad, 20, Color(slash_color.r, slash_color.g, slash_color.b, 0.88), thickness, true)
+		draw_arc(Vector2.ZERO, radius, angle_start_rad + 0.08, angle_end_rad - 0.08, 16, Color(1.0, 1.0, 1.0, 0.92), maxf(thickness * 0.40, 2.5), true)
+
+
+func spawn_slash_arc(parent: Node, pos: Vector2, color: Color = Color("#fde047"), radius: float = 54.0, angle_start_deg: float = -65.0, angle_end_deg: float = 55.0, thickness: float = 11.0, duration: float = 0.22) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+	var arc := SlashArcVfx.new()
+	arc.position = pos
+	arc.radius = radius
+	arc.angle_start_rad = deg_to_rad(angle_start_deg)
+	arc.angle_end_rad = deg_to_rad(angle_end_deg)
+	arc.thickness = thickness
+	arc.slash_color = color
+	arc.z_index = 14
+	arc.scale = Vector2(0.55, 0.55)
+	parent.add_child(arc)
+
+	var tw: Tween = arc.create_tween()
+	tw.tween_property(arc, "scale", Vector2(1.18, 1.12), duration * 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(arc, "rotation_degrees", 16.0, duration)
+	tw.tween_property(arc, "modulate:a", 0.0, duration * 0.65)
+	tw.tween_callback(arc.queue_free)
+
+
+func spawn_dust_puff(parent: Node, pos: Vector2, count: int = 8) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+	var dust := CPUParticles2D.new()
+	dust.position = pos
+	dust.z_index = 9
+	dust.emitting = true
+	dust.one_shot = true
+	dust.amount = clampi(count, 4, 18)
+	dust.lifetime = 0.36
+	dust.explosiveness = 0.90
+	dust.direction = Vector2(-1.0, -0.45)
+	dust.spread = 58.0
+	dust.gravity = Vector2(0.0, 45.0)
+	dust.initial_velocity_min = 24.0
+	dust.initial_velocity_max = 78.0
+	dust.scale_amount_min = 3.5
+	dust.scale_amount_max = 8.0
+	dust.color = Color(0.86, 0.78, 0.66, 0.72)
+	parent.add_child(dust)
+
+	var tw: Tween = dust.create_tween()
+	tw.tween_interval(0.45)
+	tw.tween_callback(dust.queue_free)
+
+
+func spawn_afterimage(parent: Node, pos: Vector2, tint: Color = Color("#38bdf8"), duration: float = 0.24) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+	var ghost := Node2D.new()
+	ghost.position = pos
+	ghost.z_index = 10
+	var pts := PackedVector2Array([
+		Vector2(-16.0, -56.0), Vector2(16.0, -56.0),
+		Vector2(22.0, -8.0), Vector2(14.0, 46.0),
+		Vector2(-14.0, 46.0), Vector2(-22.0, -8.0),
+	])
+	var poly := Polygon2D.new()
+	poly.polygon = pts
+	poly.color = Color(tint.r, tint.g, tint.b, 0.52)
+	ghost.add_child(poly)
+	var head := Polygon2D.new()
+	var hpts: Array[Vector2] = []
+	for i in range(12):
+		var a: float = (TAU * float(i)) / 12.0
+		hpts.append(Vector2(0.0, -64.0) + Vector2(cos(a), sin(a)) * 16.0)
+	head.polygon = PackedVector2Array(hpts)
+	head.color = Color(tint.r, tint.g, tint.b, 0.58)
+	ghost.add_child(head)
+	parent.add_child(ghost)
+
+	var tw: Tween = ghost.create_tween()
+	tw.tween_property(ghost, "modulate:a", 0.0, duration)
+	tw.parallel().tween_property(ghost, "scale", Vector2(1.16, 0.94), duration)
+	tw.tween_callback(ghost.queue_free)
+
+
+func spawn_projectile_trail(parent: Node, from_pos: Vector2, to_pos: Vector2, color: Color = Color("#fde047"), style: String = "linear", duration: float = 0.26) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+	match style:
+		"boomerang":
+			var proj := Node2D.new()
+			proj.position = from_pos
+			proj.z_index = 15
+			var body := Polygon2D.new()
+			body.polygon = PackedVector2Array([Vector2(-14, -7), Vector2(14, -5), Vector2(16, 5), Vector2(-14, 7)])
+			body.color = color
+			proj.add_child(body)
+			parent.add_child(proj)
+			var mid_hi := Vector2(lerpf(from_pos.x, to_pos.x, 0.55), minf(from_pos.y, to_pos.y) - 52.0)
+			var mid_lo := Vector2(lerpf(from_pos.x, to_pos.x, 0.50), maxf(from_pos.y, to_pos.y) + 26.0)
+			var tw: Tween = proj.create_tween()
+			tw.tween_property(proj, "position", mid_hi, duration * 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(proj, "rotation_degrees", 540.0, duration * 1.15)
+			tw.tween_property(proj, "position", to_pos + Vector2(36.0, -8.0), duration * 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.tween_property(proj, "position", mid_lo, duration * 0.25)
+			tw.tween_property(proj, "position", from_pos, duration * 0.25)
+			tw.parallel().tween_property(proj, "modulate:a", 0.0, duration * 0.25)
+			tw.tween_callback(proj.queue_free)
+		"cyclone":
+			var cyc := Node2D.new()
+			cyc.position = from_pos
+			cyc.z_index = 15
+			for ring_i in range(3):
+				var r_y: float = -float(ring_i) * 20.0
+				var r_w: float = 18.0 + float(ring_i) * 10.0
+				var band := Polygon2D.new()
+				band.polygon = PackedVector2Array([
+					Vector2(-r_w, r_y - 5.0), Vector2(r_w, r_y - 5.0),
+					Vector2(r_w * 0.85, r_y + 5.0), Vector2(-r_w * 0.85, r_y + 5.0),
+				])
+				band.color = Color(color.r, color.g, color.b, 0.80 - float(ring_i) * 0.15)
+				cyc.add_child(band)
+			parent.add_child(cyc)
+			var tw: Tween = cyc.create_tween()
+			tw.tween_property(cyc, "position", to_pos + Vector2(60.0, 0.0), duration * 1.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(cyc, "scale", Vector2(1.45, 1.35), duration * 1.1)
+			tw.tween_property(cyc, "modulate:a", 0.0, 0.16)
+			tw.tween_callback(cyc.queue_free)
+		"soundwave":
+			for wi in range(3):
+				var wave_pos := from_pos.lerp(to_pos, 0.25 + float(wi) * 0.32)
+				spawn_shockwave_ring(parent, wave_pos, color, 58.0 + float(wi) * 26.0)
+		"lightning":
+			var bolt := Line2D.new()
+			bolt.width = 7.0
+			bolt.default_color = color
+			bolt.z_index = 16
+			var top_p := Vector2(to_pos.x + randf_range(-16.0, 16.0), to_pos.y - 190.0)
+			var pts: PackedVector2Array = PackedVector2Array()
+			for seg in range(7):
+				var t: float = float(seg) / 6.0
+				var p: Vector2 = top_p.lerp(to_pos, t)
+				if seg > 0 and seg < 6:
+					p.x += (-18.0 if seg % 2 == 0 else 18.0)
+				pts.append(p)
+			bolt.points = pts
+			parent.add_child(bolt)
+			spawn_shockwave_ring(parent, to_pos, color, 108.0)
+			var tw: Tween = bolt.create_tween()
+			tw.tween_property(bolt, "width", 12.0, 0.06)
+			tw.tween_property(bolt, "modulate:a", 0.0, 0.22)
+			tw.tween_callback(bolt.queue_free)
+		"shotgun_beam":
+			var beam := Line2D.new()
+			beam.width = 24.0
+			beam.default_color = Color(color.r, color.g, color.b, 0.92)
+			beam.z_index = 16
+			var end_p := Vector2(maxf(to_pos.x + 150.0, 480.0), from_pos.y)
+			beam.points = PackedVector2Array([from_pos, end_p])
+			parent.add_child(beam)
+			var core := Line2D.new()
+			core.width = 9.0
+			core.default_color = Color(1.0, 0.98, 0.92, 0.98)
+			core.points = PackedVector2Array([from_pos, end_p])
+			beam.add_child(core)
+			var tw: Tween = beam.create_tween()
+			tw.tween_property(beam, "width", 32.0, 0.06)
+			tw.tween_property(beam, "modulate:a", 0.0, 0.24)
+			tw.tween_callback(beam.queue_free)
+		_:
+			var trail := Line2D.new()
+			trail.width = 8.0
+			trail.default_color = color
+			trail.z_index = 14
+			trail.points = PackedVector2Array([from_pos, from_pos])
+			parent.add_child(trail)
+			var tw: Tween = trail.create_tween()
+			tw.tween_method(func(t: float) -> void:
+				if is_instance_valid(trail):
+					var head_p: Vector2 = from_pos.lerp(to_pos, t)
+					var tail_p: Vector2 = from_pos.lerp(to_pos, maxf(t - 0.35, 0.0))
+					trail.points = PackedVector2Array([tail_p, head_p])
+			, 0.0, 1.0, duration)
+			tw.tween_property(trail, "modulate:a", 0.0, 0.08)
+			tw.tween_callback(trail.queue_free)
+
+
+func spawn_ground_shadow(parent: Node, offset: Vector2 = Vector2(0.0, 52.0), rx: float = 28.0, ry: float = 9.0) -> Polygon2D:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	var existing: Polygon2D = parent.get_node_or_null("GroundShadow") as Polygon2D
+	if existing != null:
+		existing.position = offset
+		return existing
+	var shadow := Polygon2D.new()
+	shadow.name = "GroundShadow"
+	shadow.position = offset
+	shadow.z_index = -1
+	var pts: Array[Vector2] = []
+	for i in range(18):
+		var a: float = (TAU * float(i)) / 18.0
+		pts.append(Vector2(cos(a) * rx, sin(a) * ry))
+	shadow.polygon = PackedVector2Array(pts)
+	shadow.color = Color(0.05, 0.03, 0.02, 0.42)
+	parent.add_child(shadow)
+	parent.move_child(shadow, 0)
+	return shadow
+
+
 func spawn_hud_magnet_orbs(origin_global: Vector2, is_cash: bool = true, count: int = 3) -> void:
 	if _hud_vfx_root == null:
 		return

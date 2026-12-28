@@ -165,6 +165,15 @@
           "popup_cash_mult": 2
         }
       ]
+    },
+    "stat_points_per_level": 3,
+    "stat_points_reset_gems": 30,
+    "stat_points_tier_bonus": {
+      "2": 5,
+      "3": 5,
+      "4": 10,
+      "5": 10,
+      "6": 10
     }
   },
   "genders": [
@@ -2686,6 +2695,49 @@
       "hard_cap_mult": 0.95,
       "retry_cap_mult": 0.85,
       "reroll_cd_sec": 30
+    },
+    "difficulty_curve": {
+      "stages": {
+        "1": {
+          "hp_mult": 0.78,
+          "atk_mult": 0.75,
+          "boss_hp_mult": 2.6,
+          "label": "ซอยฝึกหัด (ผ่านไว สอนล้วง & อัป Stat)"
+        },
+        "2": {
+          "hp_mult": 0.95,
+          "atk_mult": 0.88,
+          "boss_hp_mult": 3.0,
+          "label": "ตลาดเช้าซอย 2 (ลองอาวุธเกรด B)"
+        },
+        "3": {
+          "hp_mult": 1.15,
+          "atk_mult": 1.02,
+          "boss_hp_mult": 3.5,
+          "label": "ท้ายซอยเริ่มตึง (เตรียมทีมลุยกำแพงแรก)"
+        },
+        "4": {
+          "hp_mult": 1.85,
+          "atk_mult": 1.55,
+          "boss_hp_mult": 4.8,
+          "label": "กำแพงแรก! อัป Stat / จ้างลูกน้อง / ตีบวก +3"
+        },
+        "5": {
+          "hp_mult": 2.65,
+          "atk_mult": 2.05,
+          "boss_hp_mult": 5.8,
+          "label": "บอสวัดฝีมือ! ตีบวก +3 + ลูกน้องช่วยลุย"
+        },
+        "6": {
+          "hp_mult": 4.1,
+          "atk_mult": 2.75,
+          "boss_hp_mult": 6.4,
+          "label": "โซนขาโจ๋! เลื่อนขั้น 2 + พระเครื่อง + ตีบวก +5 / 2 ดาว"
+        }
+      },
+      "post_stage6_hp_growth": 1.42,
+      "post_stage6_atk_growth": 1.28,
+      "post_stage6_boss_hp_mult": 6.6
     }
   },
   "combat_moves": {
@@ -2930,5 +2982,67 @@
         "price_gems": 40
       }
     ]
-  }
+  },
+  "feature_unlocks": [
+    {
+      "id": "gang_crew",
+      "req_level": 3,
+      "req_tier": 1,
+      "either_level_or_tier": false,
+      "req_label": "Lv.3",
+      "title_th": "มินิแก๊งลูกน้อง 5 สาย",
+      "desc_th": "จ้างลูกน้องช่วยสู้ในซอยทั้งฮีล ยิงปืนครก เจาะเกราะ เก็บเงิน และเพิ่มคริ!",
+      "target_tab": "avatar",
+      "target_subtab": "crew",
+      "icon_path": "res://assets/ui/nav_hero.webp"
+    },
+    {
+      "id": "enhance_merge",
+      "req_level": 5,
+      "req_tier": 1,
+      "either_level_or_tier": false,
+      "req_label": "Lv.5",
+      "title_th": "ตีบวก +1..+10 & ผสมเพิ่มดาว 1–5 ดาว",
+      "desc_th": "เปิดโรงหลอมตีบวกอาวุธและผสมของซ้ำเพิ่มดาวออร่า เพื่อทะลุกำแพง Stage 4–5!",
+      "target_tab": "avatar",
+      "target_subtab": "bag",
+      "icon_path": "res://assets/ui/nav_bag.webp"
+    },
+    {
+      "id": "activities_jobs",
+      "req_level": 7,
+      "req_tier": 1,
+      "either_level_or_tier": false,
+      "req_label": "Lv.7",
+      "title_th": "กิจกรรมซอย 10 อย่าง & อาชีพประจำซอย",
+      "desc_th": "ลุยงานหาเงิน 10 กิจกรรม สุ่มอาชีพซอย และเสี่ยงเซียมซีปลดล็อกอาชีพลับ 2499!",
+      "target_tab": "activities",
+      "target_subtab": "",
+      "icon_path": "res://assets/ui/nav_jobs.webp"
+    },
+    {
+      "id": "tier2_suite",
+      "req_level": 10,
+      "req_tier": 2,
+      "either_level_or_tier": true,
+      "req_label": "Lv.10 / ขั้น 2",
+      "title_th": "ชุดปลดล็อกขาโจ๋ประจำถิ่น (Lv.10 / ขั้น 2)",
+      "desc_th": "ปลดล็อกช่องรอยสัก (AURA), ท่าไม้ตายช่อง 2, ตลาดมืด 2499 และศึกยกพวกตี 5v5!",
+      "target_tab": "battle_replay",
+      "target_subtab": "",
+      "icon_path": "res://assets/ui/nav_brawl.webp"
+    },
+    {
+      "id": "tier3_suite",
+      "req_level": 25,
+      "req_tier": 3,
+      "either_level_or_tier": true,
+      "req_label": "Lv.25 / ขั้น 3",
+      "title_th": "ชุดปลดล็อกขาใหญ่ตัวตึง (Lv.25 / ขั้น 3)",
+      "desc_th": "ปลดล็อกท่าไม้ตายช่อง 3 และสังเวียนมวยงานวัด ท้าชิงแชมป์ข้ามซอย!",
+      "target_tab": "battle_replay",
+      "target_subtab": "",
+      "icon_path": "res://assets/ui/icon_star.webp"
+    }
+  ]
 }

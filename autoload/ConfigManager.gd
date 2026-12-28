@@ -1861,3 +1861,67 @@ func get_item_lore_th(item_id: String) -> String:
 			return "%s'%s' หวดทีไรเสียงดังสะเทือนตั้งแต่ปากซอยยันท้ายคลอง!" % [prefix, name_th]
 
 
+func get_stat_points_per_level() -> int:
+	return maxi(int(get_constant("stat_points_per_level", 3)), 1)
+
+
+func get_stat_points_reset_gems() -> int:
+	return maxi(int(get_constant("stat_points_reset_gems", 30)), 1)
+
+
+func get_tier_evo_stat_points_bonus(new_tier: int) -> int:
+	var tbl_var: Variant = get_constant("stat_points_tier_bonus", {"2": 5, "3": 5, "4": 10, "5": 10, "6": 10})
+	if tbl_var is Dictionary:
+		var tbl: Dictionary = tbl_var as Dictionary
+		if tbl.has(str(new_tier)):
+			return maxi(int(tbl[str(new_tier)]), 0)
+	return 10 if new_tier >= 4 else 5
+
+
+func get_stage_difficulty_multipliers(stage_num: int) -> Dictionary:
+	var st: int = maxi(stage_num, 1)
+	var idle_cfg: Dictionary = _config.get("idle_combat", {}) as Dictionary
+	var curve: Dictionary = idle_cfg.get("difficulty_curve", {}) as Dictionary
+	var stages_map: Dictionary = curve.get("stages", {}) as Dictionary
+	var key: String = str(st)
+	if stages_map.has(key) and stages_map[key] is Dictionary:
+		var entry: Dictionary = stages_map[key] as Dictionary
+		return {
+			"stage": st,
+			"hp_mult": float(entry.get("hp_mult", 1.0)),
+			"atk_mult": float(entry.get("atk_mult", 1.0)),
+			"boss_hp_mult": float(entry.get("boss_hp_mult", 4.2)),
+			"label": str(entry.get("label", "")),
+		}
+	# Stage 7+: scale cleanly from Stage 6 anchor
+	var s6: Dictionary = stages_map.get("6", {"hp_mult": 4.10, "atk_mult": 2.75, "boss_hp_mult": 6.4}) as Dictionary
+	var extra: int = maxi(st - 6, 0)
+	var hp_g: float = float(curve.get("post_stage6_hp_growth", 1.42))
+	var atk_g: float = float(curve.get("post_stage6_atk_growth", 1.28))
+	return {
+		"stage": st,
+		"hp_mult": float(s6.get("hp_mult", 4.10)) * pow(hp_g, float(extra)),
+		"atk_mult": float(s6.get("atk_mult", 2.75)) * pow(atk_g, float(extra)),
+		"boss_hp_mult": float(curve.get("post_stage6_boss_hp_mult", 6.6)),
+		"label": "Stage %d เขตอิทธิพลสูง" % st,
+	}
+
+
+func get_feature_unlocks() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var arr_v: Variant = _config.get("feature_unlocks", [])
+	if arr_v is Array:
+		for entry in (arr_v as Array):
+			if entry is Dictionary:
+				out.append((entry as Dictionary).duplicate(true))
+	return out
+
+
+func get_feature_unlock_by_id(feature_id: String) -> Dictionary:
+	for u in get_feature_unlocks():
+		if str(u.get("id", "")) == feature_id:
+			return u
+	return {}
+
+
+
