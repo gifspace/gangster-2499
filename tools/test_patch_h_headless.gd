@@ -99,6 +99,16 @@ func _run_suite() -> void:
 	patrol.call("_enemy_perform_attack", fake_ent, true)
 	_assert(str(patrol.call("get_last_enemy_attack_anim")) == "dive_bomb", "black_crow triggers dive_bomb animation")
 
+	# Audit regression: pounce_bite & whistle_baton must preserve base_scale (never inflate to 1.0x!)
+	var dog_spr := Sprite2D.new()
+	dog_spr.scale = Vector2(0.62, 0.62)
+	patrol.add_child(dog_spr)
+	var fake_dog: Dictionary = {"x": 228.0, "y": 336.0, "stop_x": 228.0, "visual": dog_spr, "data": {"id": "soi_dog", "attack_anim": "pounce_bite"}, "attack_range": "melee", "attack_anim": "pounce_bite", "atk_dmg": 3.0}
+	patrol.call("_enemy_perform_attack", fake_dog, true)
+	var dog_base_sc: Vector2 = dog_spr.get_meta("base_scale", Vector2.ZERO) as Vector2
+	_assert(str(patrol.call("get_last_enemy_attack_anim")) == "pounce_bite" and is_equal_approx(dog_base_sc.x, 0.62), "pounce_bite preserves 0.62x base_scale (got %.2f)" % dog_base_sc.x)
+	dog_spr.queue_free()
+
 	# ------------------------------------------------------------------
 	# 2. 6-Grade Enhance Stones & Star Merge
 	# ------------------------------------------------------------------
@@ -113,7 +123,7 @@ func _run_suite() -> void:
 	var fail_enh: Dictionary = net.call("enhance_equipment", str(bottle_inst["uid"]), Callable(), 0.01) as Dictionary
 	_assert(not bool(fail_enh.get("ok", true)) and str(fail_enh.get("reason", "")) == "not_enough_enhance_stones", "Enhance rejects when only item shards exist (requires enhance_stones)")
 	var err_th: String = str(save.call("format_enhance_error_th", fail_enh))
-	_assert(err_th.contains("หินตีบวก"), "Enhance error message is Thai: %s" % err_th)
+	_assert(err_th.contains("หินตีบวก") and err_th.contains("ร้านค้าซอย") and not err_th.contains("not_enough"), "Enhance error message is Thai with sources hint: %s" % err_th)
 
 	save.call("add_enhance_stones", "C", 5)
 	var ok_enh: Dictionary = net.call("enhance_equipment", str(bottle_inst["uid"]), Callable(), 0.01) as Dictionary

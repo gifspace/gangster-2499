@@ -2193,7 +2193,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 				_last_choreography_tag = "%s_hit1_diagonal" % wid
 				_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.86, _player_base_scale.y * 1.14), 0.05)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.05)
-				_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 44.0, _player_base_pos.x + 76.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 44.0, _player_base_pos.x + 175.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.12, _player_base_scale.y * 0.90), 0.07)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.14)
@@ -2205,7 +2205,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 				result["air_pop"] = true
 				result["combo_mult"] = 1.15
 				result["combo_tag"] = " [เสยลอยฟ้า!]"
-				_player_lunge_tween.tween_property(player_avatar, "position", Vector2(minf(tx - 38.0, _player_base_pos.x + 80.0), _player_base_pos.y - 34.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_player_lunge_tween.tween_property(player_avatar, "position", Vector2(minf(tx - 38.0, _player_base_pos.x + 175.0), _player_base_pos.y - 34.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 360.0, 0.18)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 				_player_lunge_tween.tween_callback(func() -> void:
@@ -2224,7 +2224,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 					vfx.call("trigger_hitstop", 0.04)
 				if wid == "wp_lek_lai_knuckles":
 					result["combo_tag"] = " [เงาหมัดเหล็กไหล!]"
-					var dash_x: float = minf(tx - 34.0, _player_base_pos.x + 92.0)
+					var dash_x: float = minf(tx - 34.0, _player_base_pos.x + 175.0)
 					if vfx != null and vfx.has_method("spawn_afterimage") and _enemies_root != null:
 						for gi in range(4):
 							var gp := Vector2(lerpf(_player_base_pos.x, dash_x, float(gi) / 3.0), _player_base_pos.y)
@@ -2233,7 +2233,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 					_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x, 0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				else:
 					result["combo_tag"] = " [กระโดดทุบสะเทือนซอย!]"
-					var slam_x: float = minf(tx - 36.0, _player_base_pos.x + 84.0)
+					var slam_x: float = minf(tx - 36.0, _player_base_pos.x + 175.0)
 					_player_lunge_tween.tween_property(player_avatar, "position", Vector2(lerpf(_player_base_pos.x, slam_x, 0.5), _player_base_pos.y - 58.0), 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 					_player_lunge_tween.tween_property(player_avatar, "position", Vector2(slam_x, _player_base_pos.y + 4.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 					_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -2266,7 +2266,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 		_last_choreography_tag = "standard_heavy_lunge"
 		_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.86, _player_base_scale.y * 1.14), 0.055)
 		_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.055)
-		_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 48.0, _player_base_pos.x + 52.0), 0.065).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 48.0, _player_base_pos.x + 175.0), 0.065).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.10, _player_base_scale.y * 0.90), 0.065)
 		_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.14)
@@ -2725,9 +2725,11 @@ func _play_enemy_attack_animation(ent: Dictionary) -> void:
 				})
 		"whistle_baton":
 			if visual != null and is_instance_valid(visual):
+				var base_sc_wb: Vector2 = visual.get_meta("base_scale", visual.scale)
+				visual.set_meta("base_scale", base_sc_wb)
 				var tw: Tween = create_tween()
-				tw.tween_property(visual, "scale", Vector2(1.12, 0.90), 0.08)
-				tw.tween_property(visual, "scale", Vector2(1.0, 1.0), 0.14)
+				tw.tween_property(visual, "scale", Vector2(base_sc_wb.x * 1.12, base_sc_wb.y * 0.90), 0.08)
+				tw.tween_property(visual, "scale", base_sc_wb, 0.14)
 			if vfx != null and _enemies_root != null:
 				if vfx.has_method("spawn_shockwave_ring"):
 					vfx.call("spawn_shockwave_ring", _enemies_root, from_pos, Color("#38bdf8"), 78.0)
@@ -2741,11 +2743,13 @@ func _play_enemy_attack_animation(ent: Dictionary) -> void:
 					})
 		"pounce_bite":
 			if visual != null and is_instance_valid(visual):
+				var base_sc_pb: Vector2 = visual.get_meta("base_scale", visual.scale)
+				visual.set_meta("base_scale", base_sc_pb)
 				var tw: Tween = create_tween()
-				tw.tween_property(visual, "scale", Vector2(1.15, 0.80), 0.07)
+				tw.tween_property(visual, "scale", Vector2(base_sc_pb.x * 1.15, base_sc_pb.y * 0.80), 0.07)
 				tw.tween_property(visual, "position", Vector2(-34.0, -22.0), 0.10)
 				tw.tween_property(visual, "position", Vector2.ZERO, 0.14)
-				tw.parallel().tween_property(visual, "scale", Vector2(1.0, 1.0), 0.14)
+				tw.parallel().tween_property(visual, "scale", base_sc_pb, 0.14)
 		"claw_backflip":
 			if visual != null and is_instance_valid(visual):
 				var tw: Tween = create_tween()

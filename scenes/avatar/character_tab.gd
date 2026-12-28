@@ -2040,7 +2040,10 @@ func _on_craft_specific_item_shard_pressed(item_id: String) -> void:
 			})
 		refresh_all()
 	else:
-		shards_feedback_label.text = "หลอมไม่ได้: %s" % str(res.get("reason", "error"))
+		var msg_c: String = str(res.get("message_th", "")).strip_edges()
+		if msg_c.is_empty():
+			msg_c = "เศษเฉพาะชิ้นยังไม่พอหลอม (%d/%d ชิ้น)" % [int(res.get("current", 0)), int(res.get("required", 10))]
+		shards_feedback_label.text = msg_c
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 
@@ -2073,7 +2076,7 @@ func _on_salvage_item_pressed(item_uid: String) -> void:
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
 		_refresh_equipment_and_inventory()
 	else:
-		shards_feedback_label.text = str(res.get("reason", "ย่อยไม่สำเร็จ"))
+		shards_feedback_label.text = str(res.get("message_th", "ไม่สามารถย่อยไอเทมชิ้นนี้ได้"))
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 
@@ -2121,7 +2124,10 @@ func _on_forge_shard_pressed(target_rarity: String) -> void:
 			})
 		_refresh_equipment_and_inventory()
 	else:
-		shards_feedback_label.text = str(res.get("reason", "หลอมไม่สำเร็จ"))
+		var msg_f: String = str(res.get("message_th", "")).strip_edges()
+		if msg_f.is_empty():
+			msg_f = "เศษเกรด [%s] หรือ Cash ยังไม่พอสำหรับหลอม" % target_rarity
+		shards_feedback_label.text = msg_f
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 
@@ -3004,10 +3010,12 @@ func _on_repair_item_pressed(item_uid: String) -> void:
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_OK)
 		refresh_all()
 	else:
-		shards_feedback_label.text = "ซ่อมไม่ได้: %s (ต้องใช้ %d Gems)" % [
-			str(res.get("reason", "error")),
-			int(res.get("repair_gems", 0)),
-		]
+		var reason_r: String = str(res.get("reason", ""))
+		var rep_g: int = int(res.get("repair_gems", 0))
+		if reason_r == "not_enough_gems":
+			shards_feedback_label.text = "Gems ไม่พอสำหรับซ่อมด่วน! (ต้องใช้ %d Gems)" % rep_g
+		else:
+			shards_feedback_label.text = "ไม่สามารถซ่อมอุปกรณ์ชิ้นนี้ได้ในขณะนี้"
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 

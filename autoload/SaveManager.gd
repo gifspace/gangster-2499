@@ -4356,7 +4356,7 @@ func format_enhance_error_th(res: Dictionary) -> String:
 			var sg: String = str(res.get("stone_grade", res.get("shard_type", "C")))
 			var req: int = int(res.get("stones_cost", res.get("shards_cost", 1)))
 			var have: int = int(res.get("stones_have", get_enhance_stone_count(sg)))
-			return "หินตีบวกเกรด %s ไม่พอ! ต้องการ %d ก้อน (มี %d ก้อน)" % [sg, req, have]
+			return "หินตีบวกเกรด [%s] ไม่พอ (ต้องการ %d ก้อน • มี %d ก้อน • หาได้จากล้วงกระเป๋า / บอส / ร้านค้าซอย)" % [sg, req, have]
 		"not_enough_cash":
 			return "Cash ไม่พอ! ต้องการ %d Cash" % int(res.get("cash_cost", 0))
 		"item_broken":
@@ -4626,9 +4626,9 @@ func craft_item_from_shards(target_rarity: String, chosen_slot_id: String = "") 
 
 	var shards: Dictionary = get_shards()
 	if int(shards.get(rarity_key, 0)) < shards_req:
-		return {"ok": false, "reason": "not_enough_shards", "shards_req": shards_req}
+		return {"ok": false, "reason": "not_enough_shards", "shards_req": shards_req, "message_th": "เศษเกรด [%s] ไม่พอหลอม! ต้องการ %d เศษ" % [rarity_key, shards_req]}
 	if int(state.get("cash", 0)) < cash_fee:
-		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee, "message_th": "Cash ไม่พอสำหรับผสมดาว! ต้องการ %d Cash" % cash_fee}
+		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee, "message_th": "Cash ไม่พอสำหรับหลอมไอเทม! ต้องการ %d Cash" % cash_fee}
 
 	var slot_to_craft: String = ""
 	var norm_choice: String = ConfigManager.normalize_equipment_category(chosen_slot_id)
@@ -6621,7 +6621,7 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 	var idx_a: int = _find_inventory_index_by_uid(uid_a)
 	var idx_b: int = _find_inventory_index_by_uid(uid_b)
 	if idx_a < 0 or idx_b < 0:
-		return {"ok": false, "reason": "not_found"}
+		return {"ok": false, "reason": "not_found", "message_th": "ไม่พบชิ้นส่วนซ้ำที่พร้อมผสมดาวในกระเป๋า"}
 
 	var item_a: Dictionary = normalize_equipment_instance(inv[idx_a] as Dictionary)
 	var item_b: Dictionary = normalize_equipment_instance(inv[idx_b] as Dictionary)
@@ -6647,7 +6647,7 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 	var rarity: String = str(item_a.get("rarity", "C")).strip_edges().to_upper()
 	var cash_fee: int = ConfigManager.get_star_merge_cash_fee(new_star, rarity)
 	if int(state.get("cash", 0)) < cash_fee:
-		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee}
+		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee, "message_th": "Cash ไม่พอสำหรับผสมดาว! ต้องการ %d Cash" % cash_fee}
 
 	add_cash(-cash_fee)
 
@@ -6760,7 +6760,7 @@ func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Diction
 			"stones_have": stones_have,
 			"shard_type": stone_grade,
 			"shards_cost": stones_cost,
-			"message_th": "หินตีบวกเกรด %s ไม่พอ! ต้องการ %d ก้อน (มี %d ก้อน)" % [stone_grade, stones_cost, stones_have],
+			"message_th": "หินตีบวกเกรด [%s] ไม่พอ (ต้องการ %d ก้อน • มี %d ก้อน • หาได้จากล้วงกระเป๋า / บอส / ร้านค้าซอย)" % [stone_grade, stones_cost, stones_have],
 		}
 
 	add_cash(-cash_cost)

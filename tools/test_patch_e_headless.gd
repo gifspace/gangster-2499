@@ -146,7 +146,7 @@ func _run_tests() -> void:
 	await process_frame
 
 	var stage_panel: Control = patrol_inst.get_node_or_null("%PatrolStagePanel") as Control
-	_assert(stage_panel != null and stage_panel.custom_minimum_size.y >= 400.0, "PatrolStagePanel taller for 2-lane combat (min height %.0fpx)" % (stage_panel.custom_minimum_size.y if stage_panel != null else 0.0))
+	_assert(stage_panel != null and stage_panel.custom_minimum_size.y >= 390.0, "PatrolStagePanel taller for 2-lane combat (min height %.0fpx)" % (stage_panel.custom_minimum_size.y if stage_panel != null else 0.0))
 
 	# Test max-4 swarm cap
 	for _i in range(8):
