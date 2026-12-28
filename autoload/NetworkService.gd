@@ -557,6 +557,16 @@ func market_sell(item_uid: String, price_gems: int, callback: Callable = Callabl
 	return pending
 
 
+func evolve_next_tier(paid_card_confirmed: bool = false, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.evolve_next_tier(paid_card_confirmed)
+		_finish("progression/evolve_tier", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "paid_card_confirmed": paid_card_confirmed}
+	_finish("progression/evolve_tier", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

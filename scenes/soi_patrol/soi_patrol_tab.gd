@@ -114,10 +114,13 @@ var _active_popup_remaining: float = 0.0
 var _active_popup_data: Dictionary = {}
 var _counter_banner_timer: float = 0.0
 var _recent_logs: Array[String] = []
+var _quick_bag_btn: Button = null
+var _quick_bag_dot: Panel = null
 
 
 func _ready() -> void:
 	_apply_theme()
+	_setup_quick_bag_bar()
 	_build_parallax_street()
 	_generate_async_soi_pool()
 	_connect_signals()
@@ -125,9 +128,99 @@ func _ready() -> void:
 	_setup_patch_c_idle_combat()
 	_setup_patch_f_systems()
 	_setup_ftue_first_steal_ui()
+	_mount_patrol_modals_on_top_layer()
 	refresh_all()
 	if player_avatar.has_method("play_walk"):
 		player_avatar.call("play_walk")
+
+
+func _exit_tree() -> void:
+	for m in [_steal_timing_modal, _ftue_equip_overlay, celebration_overlay]:
+		if m != null and is_instance_valid(m) and m.get_parent() != self:
+			m.queue_free()
+
+
+func _mount_patrol_modals_on_top_layer() -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx == null or not vfx.has_method("attach_modal"):
+		return
+	if celebration_overlay != null and is_instance_valid(celebration_overlay):
+		vfx.call("attach_modal", celebration_overlay, 86)
+	if _steal_timing_modal != null and is_instance_valid(_steal_timing_modal):
+		vfx.call("attach_modal", _steal_timing_modal, 90)
+	if _ftue_equip_overlay != null and is_instance_valid(_ftue_equip_overlay):
+		vfx.call("attach_modal", _ftue_equip_overlay, 94)
+
+
+func _setup_quick_bag_bar() -> void:
+	var parent_vbox: Node = patrol_stage_panel.get_parent()
+	if parent_vbox == null or parent_vbox.get_node_or_null("StreetQuickBar") != null:
+		return
+	var row := HBoxContainer.new()
+	row.name = "StreetQuickBar"
+	row.add_theme_constant_override("separation", 6)
+	parent_vbox.add_child(row)
+	parent_vbox.move_child(row, patrol_stage_panel.get_index())
+
+	_quick_bag_btn = Button.new()
+	_quick_bag_btn.name = "BtnQuickBag"
+	_quick_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quick_bag_btn.custom_minimum_size = Vector2(0, 48)
+	_quick_bag_btn.add_theme_font_size_override("font_size", 15)
+	_quick_bag_btn.text = "กระเป๋า & ตีบวก / ผสมดาว"
+	if ResourceLoader.exists("res://assets/items/weapon/wp_iron_pipe.webp"):
+		_quick_bag_btn.icon = load("res://assets/items/weapon/wp_iron_pipe.webp") as Texture2D
+		_quick_bag_btn.expand_icon = true
+		_quick_bag_btn.add_theme_constant_override("icon_max_width", 26)
+	_style_button(_quick_bag_btn, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+	_quick_bag_btn.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		EventBus.open_character_subtab_requested.emit("bag")
+	)
+	_quick_bag_dot = Panel.new()
+	_quick_bag_dot.name = "BagRedDot"
+	_quick_bag_dot.visible = false
+	_quick_bag_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quick_bag_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_quick_bag_dot.offset_left = -16.0
+	_quick_bag_dot.offset_top = 4.0
+	_quick_bag_dot.offset_right = -4.0
+	_quick_bag_dot.offset_bottom = 16.0
+	var dot_st := StyleBoxFlat.new()
+	dot_st.bg_color = Color("#ef4444")
+	dot_st.border_color = Color("#fef08a")
+	dot_st.set_border_width_all(2)
+	dot_st.set_corner_radius_all(8)
+	_quick_bag_dot.add_theme_stylebox_override("panel", dot_st)
+	_quick_bag_btn.add_child(_quick_bag_dot)
+	row.add_child(_quick_bag_btn)
+
+	var btn_bm := Button.new()
+	btn_bm.name = "BtnQuickMarket"
+	btn_bm.custom_minimum_size = Vector2(106, 48)
+	btn_bm.add_theme_font_size_override("font_size", 14)
+	btn_bm.text = "ตลาดมืด"
+	_style_button(btn_bm, Color("#581c87"), Color("#facc15"), COLOR_CREAM)
+	btn_bm.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		EventBus.open_black_market_requested.emit()
+	)
+	row.add_child(btn_bm)
+
+	var btn_help_q := Button.new()
+	btn_help_q.name = "BtnQuickHelpPatrol"
+	btn_help_q.custom_minimum_size = Vector2(48, 48)
+	btn_help_q.add_theme_font_size_override("font_size", 18)
+	btn_help_q.text = "?"
+	_style_button(btn_help_q, COLOR_GOLD, COLOR_CREAM, COLOR_CREAM)
+	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
+	btn_help_q.pressed.connect(func() -> void: info_script.call("show_topic", self, "patrol"))
+	row.add_child(btn_help_q)
+
+
+func _refresh_quick_bag_badge() -> void:
+	if _quick_bag_dot != null and is_instance_valid(_quick_bag_dot):
+		_quick_bag_dot.visible = SaveManager.has_bag_attention_badge()
 
 
 func _process(delta: float) -> void:
@@ -189,7 +282,9 @@ func _apply_theme() -> void:
 	btn_oliang.custom_minimum_size = Vector2(0, 48)
 	btn_oliang.add_theme_font_size_override("font_size", 15)
 	_style_button(btn_test_popup, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	btn_test_popup.visible = false
 	_style_button(btn_sim_counter_alert, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_sim_counter_alert.visible = false
 	_style_button(btn_close_celebration, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	btn_close_celebration.custom_minimum_size = Vector2(0, 52)
 	btn_close_celebration.add_theme_font_size_override("font_size", 17)
@@ -239,6 +334,9 @@ func _connect_signals() -> void:
 	EventBus.tier_upgraded.connect(_on_tier_upgraded)
 	EventBus.body_parts_changed.connect(_on_avatar_visual_updated)
 	EventBus.equipment_changed.connect(_on_avatar_visual_updated)
+	EventBus.inventory_changed.connect(func(_inv: Array) -> void: _refresh_quick_bag_badge())
+	EventBus.shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_quick_bag_badge())
+	EventBus.badges_refresh_requested.connect(_refresh_quick_bag_badge)
 	EventBus.auto_log_posted.connect(_on_auto_log_posted)
 	EventBus.flash_hot_time_changed.connect(_on_hot_time_changed)
 	EventBus.stat_mastery_leveled_up.connect(_on_stat_mastery_leveled_up)
@@ -256,7 +354,8 @@ func refresh_all() -> void:
 	active_badge_label.text = "Active x%.2f" % active_mult
 	var soi_id: String = str(SaveManager.state.get("soi_id", "ซอย 1"))
 	soi_count_label.text = "%s • %d คน" % [soi_id, _soi_pool.size()]
-	soi_pool_summary_label.text = "Async Soi Pool: %d/%d คน (ผู้เล่นจริง %d | NPC %d)" % [
+	soi_pool_summary_label.text = "บรรยากาศ%s: สมาชิก %d/%d คน (ขาโจ๋ %d | ชาวบ้าน %d)" % [
+		soi_id,
 		_soi_pool.size(),
 		ConfigManager.get_soi_max_members(),
 		_soi_pool_player_count,
@@ -265,6 +364,7 @@ func refresh_all() -> void:
 	_refresh_cooldown_and_stamina()
 	_refresh_hot_time_banner()
 	_refresh_pending_counters()
+	_refresh_quick_bag_badge()
 
 
 var _bg_tile_sprites: Array[Sprite2D] = []
@@ -566,7 +666,7 @@ func get_soi_pool_size() -> int:
 	return _soi_pool.size()
 
 
-const BACK_LANE_Y := 194.0
+const BACK_LANE_Y := 166.0
 const BACK_LANE_SCALE := 0.78
 
 
@@ -636,7 +736,7 @@ func _update_passerby(delta: float) -> void:
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
 	var badge_w: float = maxf(passerby_info_panel.size.x, 148.0)
 	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
-	passerby_info_panel.position = Vector2(info_x, 94.0)
+	passerby_info_panel.position = Vector2(info_x, 76.0)
 
 	var in_encounter_zone: bool = _passerby_x >= 72.0 and _passerby_x <= (stage_w - 24.0)
 	var show_steal_btn: bool = in_encounter_zone and not _passerby_stolen_this_pass
@@ -644,7 +744,7 @@ func _update_passerby(delta: float) -> void:
 	if show_steal_btn:
 		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 152.0)
 		var btn_x: float = clampf(_passerby_x - btn_w * 0.5, 8.0, stage_w - btn_w - 8.0)
-		steal_popup_button.position = Vector2(btn_x, 38.0)
+		steal_popup_button.position = Vector2(btn_x, 26.0)
 		var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 		var stam: Dictionary = SaveManager.get_stamina_snapshot()
 		var is_ftue_steal: bool = not SaveManager.is_tutorial_first_steal_done()
@@ -656,7 +756,7 @@ func _update_passerby(delta: float) -> void:
 			steal_popup_button.text = "แต้มหมด!"
 		else:
 			steal_popup_button.text = "ล้วง/ขโมย!"
-		_update_ftue_steal_pointer(Vector2(btn_x, 38.0), btn_w)
+		_update_ftue_steal_pointer(Vector2(btn_x, 26.0), btn_w)
 	else:
 		_hide_ftue_steal_pointer()
 
@@ -764,20 +864,21 @@ func _refresh_cooldown_and_stamina() -> void:
 		stamina_status_label.text = "แต้ม: %d/%d" % [cur_s, max_s]
 
 	var target_tier: int = int(_current_passerby_data.get("tier", 1))
+	var cur_stage: int = SaveManager.get_current_stage()
+	var bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
 	var chance_pct: float = SaveManager.get_steal_success_chance(target_tier) * 100.0
-	var drop_pct: float = SaveManager.get_steal_item_drop_rate() * 100.0
-	var stats_dict: Dictionary = SaveManager.state.get("user_activity_stats", {})
-	var caught_cnt: int = int(stats_dict.get("steal_caught", 0))
-	steal_odds_label.text = "ล้วง ~%.0f%% | ดรอป %.1f%% (1%%–10%%) | โดนจับ: %d" % [
+	var drop_pct: float = SaveManager.get_steal_item_drop_rate(cur_stage) * 100.0
+	steal_odds_label.text = "ล้วง ~%.0f%% | การันตี 1–3 Shard (%s • ทอง x2) | ไอเทมเต็ม %.1f%%" % [
 		chance_pct,
+		str(bracket.get("primary_shard", "C")),
 		drop_pct,
-		caught_cnt,
 	]
 
 
 func _refresh_hot_time_banner() -> void:
 	var hot_info: Dictionary = SaveManager.get_active_hot_time()
 	if bool(hot_info.get("active", false)):
+		hot_time_banner.visible = true
 		var ev: Dictionary = hot_info.get("event", {})
 		var rem: int = maxi(int(ceil(float(hot_info.get("remaining_sec", 0.0)))), 0)
 		@warning_ignore("integer_division")
@@ -787,9 +888,7 @@ func _refresh_hot_time_banner() -> void:
 		hot_time_desc_label.visible = false
 		hot_time_banner.add_theme_stylebox_override("panel", _make_box(COLOR_CRIMSON, COLOR_GOLD_BRIGHT, 6, 1))
 	else:
-		hot_time_title_label.text = "Hot-Time: รอเหตุการณ์พิเศษ 15 นาที (ไฟดับ/สายตรวจ/รถคว่ำ)"
-		hot_time_desc_label.visible = false
-		hot_time_banner.add_theme_stylebox_override("panel", _make_box(COLOR_DARK, COLOR_GOLD, 6, 1))
+		hot_time_banner.visible = false
 
 
 func _describe_hot_time_event(ev: Dictionary) -> String:
@@ -815,7 +914,7 @@ func _refresh_pending_counters() -> void:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	if counters.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "• ไม่มีรายการ pending_counter (ล้วงร่างจำลองผู้เล่นจริงเพื่อสร้างช่วงรอลุ้น 3–5 นาที)"
+		empty_lbl.text = "• ทางสะดวก! ยังไม่มีเจ้าทุกข์ตามจับ (ล้วงกระเป๋าขาโจ๋ในซอยเพื่อเก็บ Shard & ลุ้นไอเทม)"
 		empty_lbl.add_theme_font_size_override("font_size", 11)
 		empty_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -829,7 +928,7 @@ func _refresh_pending_counters() -> void:
 		var mins: int = rem / 60
 		var secs: int = rem % 60
 		var lbl := Label.new()
-		lbl.text = "• [pending_counter] %s (T%d) — เงิน %d Cash | รอลุ้นจับคาหนังคาเขา %02d:%02d" % [
+		lbl.text = "• ระวังตัว! %s (ขั้น %d) — เงิน %d$ | รอลุ้นเจ้าตัวรู้ตัวอีก %02d:%02d" % [
 			str(rec.get("target_name", "")),
 			int(rec.get("target_tier", 1)),
 			int(rec.get("cash_stolen", 0)),
@@ -850,7 +949,7 @@ func _show_rare_celebration(item_data: Dictionary) -> void:
 	celebration_title_label.add_theme_color_override("font_color", rarity_col)
 	var slot_data: Dictionary = ConfigManager.get_equipment_slot_data(str(item_data.get("slot_id", "weapon")))
 	var slot_name: String = str(slot_data.get("name", str(item_data.get("slot_id", ""))))
-	celebration_body_label.text = "%s\nประเภท: %s\nเก็บเข้าคลัง 69 ชิ้นเรียบร้อย และประกาศลงแชตซอยแล้ว!" % [
+	celebration_body_label.text = "%s\nประเภท: %s\nเก็บเข้าคลังเรียบร้อย และประกาศลงแชตซอยแล้ว!" % [
 		str(item_data.get("name", "")),
 		slot_name,
 	]
@@ -919,6 +1018,7 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 230.0), true, 4 if zone == "gold" else 2)
 
 		var dropped: Dictionary = res.get("dropped_item", {})
+		var is_ftue: bool = bool(res.get("is_first_steal_tutorial", false))
 		if not dropped.is_empty():
 			var rar: String = str(dropped.get("rarity", "C")).to_upper()
 			_spawn_floating_text(
@@ -926,10 +1026,12 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 				Vector2(140.0, 92.0),
 				ConfigManager.get_rarity_color(rar)
 			)
-			if bool(res.get("is_first_steal_tutorial", false)):
-				_play_ftue_reveal_and_open_equip_modal(dropped)
+			if is_ftue:
+				_play_ftue_reveal_and_open_equip_modal(dropped, sh_info)
 			elif rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
 				var is_rare_am: bool = (str(dropped.get("category", "")) == "amulet" and rar in ["S", "LEGEND", "MYTHIC"])
+				if vfx.has_method("show_steal_reward_popup"):
+					vfx.call("show_steal_reward_popup", res)
 				vfx.call("open_reveal_cutscene", {
 					"source": "steal_drop",
 					"rarity": rar,
@@ -938,8 +1040,11 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 					"icon_path": str(dropped.get("icon_path", "")),
 					"amulet_chain_item": dropped.duplicate(true) if is_rare_am else {},
 				})
-			elif bool(res.get("is_rare_celebration", false)):
-				_show_rare_celebration(dropped)
+			elif vfx != null and vfx.has_method("show_steal_reward_popup"):
+				vfx.call("show_steal_reward_popup", res)
+		elif not is_ftue and vfx != null and vfx.has_method("show_steal_reward_popup"):
+			# Mandatory Steal Reward Summary Popup with Shard Icon & confirmed inventory count!
+			vfx.call("show_steal_reward_popup", res)
 
 		if bool(res.get("wanted_triggered", false)):
 			var wp: Dictionary = res.get("wanted_poster", {}) as Dictionary
@@ -949,7 +1054,7 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 		else:
 			var pc: Dictionary = res.get("pending_counter", {})
 			if not pc.is_empty():
-				_show_counter_alert("สร้างสถานะ pending_counter (3–5 นาที) รอลุ้น %s จับคาหนังคาเขา!" % str(pc.get("target_name", "")))
+				_show_counter_alert("เจ้าทุกข์ %s กำลังตรวจกระเป๋า! รอลุ้น 3–5 นาที" % str(pc.get("target_name", "")))
 	else:
 		if player_avatar.has_method("play_shock"):
 			player_avatar.call("play_shock")
@@ -963,6 +1068,7 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 
 	_refresh_cooldown_and_stamina()
 	_refresh_pending_counters()
+	_refresh_quick_bag_badge()
 	return res
 
 
@@ -1016,7 +1122,7 @@ func _on_sim_counter_alert_pressed() -> void:
 	if bool(res.get("ok", false)):
 		_show_counter_alert(str(res.get("message", "จับคาหนังคาเขา!")))
 	else:
-		_show_counter_alert("ยังไม่มีรายการ pending_counter — ลองล้วงผู้เล่นจริงก่อน!")
+		_show_counter_alert("ยังไม่มีเหตุถูกจับคาหนังคาเขา — ลองล้วงนักเลงในซอยก่อน!")
 
 
 func _on_close_celebration_pressed() -> void:
@@ -1054,7 +1160,7 @@ func _on_auto_log_posted(message: String, category: String) -> void:
 # ==============================================================================
 
 const COMBAT_MOVES_BAR_SCENE: PackedScene = preload("res://scenes/soi_patrol/combat_moves_bar.tscn")
-const FRONT_LANE_Y := 326.0
+const FRONT_LANE_Y := 336.0
 const PLAYER_BASE_X := 148.0
 const SWARM_STOP_BASE_X := 228.0
 const RIVAL_BOSS_STOP_X := 234.0
@@ -1309,14 +1415,14 @@ func _build_player_overhead_ui() -> void:
 		return
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 234.0)
-	_player_overhead_root.size = Vector2(96.0, 32.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 60.0, 240.0)
+	_player_overhead_root.size = Vector2(120.0, 32.0)
 	overlay.add_child(_player_overhead_root)
 
 	_player_name_overhead_lbl = Label.new()
 	_player_name_overhead_lbl.text = "Lv.1"
 	_player_name_overhead_lbl.position = Vector2(0.0, 0.0)
-	_player_name_overhead_lbl.size = Vector2(96.0, 16.0)
+	_player_name_overhead_lbl.size = Vector2(120.0, 16.0)
 	_player_name_overhead_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_player_name_overhead_lbl.add_theme_font_size_override("font_size", 10)
 	_player_name_overhead_lbl.add_theme_color_override("font_color", COLOR_CREAM)
@@ -1325,8 +1431,8 @@ func _build_player_overhead_ui() -> void:
 	_player_overhead_root.add_child(_player_name_overhead_lbl)
 
 	_player_hp_bar = ProgressBar.new()
-	_player_hp_bar.position = Vector2(4.0, 16.0)
-	_player_hp_bar.size = Vector2(88.0, 10.0)
+	_player_hp_bar.position = Vector2(14.0, 16.0)
+	_player_hp_bar.size = Vector2(92.0, 10.0)
 	_player_hp_bar.show_percentage = false
 	_player_hp_bar.add_theme_stylebox_override("background", _make_box(Color("#111827"), Color("#f8fafc"), 3, 1))
 	_player_hp_bar.add_theme_stylebox_override("fill", _make_box(Color("#22c55e"), Color("#dcfce7"), 3, 0))
@@ -1336,7 +1442,7 @@ func _build_player_overhead_ui() -> void:
 	_dizzy_label.visible = false
 	_dizzy_label.text = "* @ * @ *"
 	_dizzy_label.position = Vector2(0.0, -16.0)
-	_dizzy_label.size = Vector2(96.0, 16.0)
+	_dizzy_label.size = Vector2(120.0, 16.0)
 	_dizzy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dizzy_label.add_theme_font_size_override("font_size", 12)
 	_dizzy_label.add_theme_color_override("font_color", Color("#fde047"))
@@ -1461,8 +1567,16 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 			rival_av.call("play_walk")
 		visual_node = rival_av
 	else:
-		var sprite_path: String = str(data.get("sprite_path", ""))
+		var sprite_path: String = str(data.get("sprite_path", data.get("sprite", "")))
+		if sprite_path.is_empty():
+			var eid: String = str(data.get("id", ""))
+			if not eid.is_empty():
+				sprite_path = "res://assets/enemies/%s.webp" % eid
 		var tex: Texture2D = _load_enemy_texture(sprite_path)
+		if tex == null:
+			var eid_fb: String = str(data.get("id", ""))
+			if not eid_fb.is_empty():
+				tex = _load_enemy_texture("res://assets/enemies/%s.webp" % eid_fb)
 		if tex != null:
 			var spr := Sprite2D.new()
 			spr.texture = tex
@@ -2828,35 +2942,65 @@ func _sync_gang_crew_sprites() -> void:
 
 	var hired: Array[Dictionary] = SaveManager.get_hired_crew_members()
 	var offsets: Array[Vector2] = [
-		Vector2(-38.0, 14.0),
-		Vector2(-66.0, -4.0),
-		Vector2(-92.0, 16.0),
-		Vector2(-52.0, -24.0),
-		Vector2(-82.0, -20.0),
+		Vector2(-44.0, 12.0),
+		Vector2(-74.0, -4.0),
+		Vector2(-102.0, 14.0),
+		Vector2(-58.0, -24.0),
+		Vector2(-90.0, -22.0),
 	]
+	var crew_looks: Dictionary = {
+		"crew_oliang_kid": {"gender": "male", "face": "face_base_03", "hair": "hair_base_04"},
+		"crew_somtum_auntie": {"gender": "female", "face": "face_base_07", "hair": "hair_base_12"},
+		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_09"},
+		"crew_lookout": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06"},
+		"crew_accountant": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15"},
+	}
 	for i in range(hired.size()):
 		var info: Dictionary = hired[i]
+		var cid: String = str(info.get("id", ""))
 		var mini := Node2D.new()
 		var off: Vector2 = offsets[i % offsets.size()]
 		mini.position = _player_base_pos + off
 		mini.set_meta("base_pos", mini.position)
-		mini.set_meta("crew_id", str(info.get("id", "")))
+		mini.set_meta("crew_id", cid)
 
 		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
-		mini.add_child(_make_poly(_circle_points(Vector2.ZERO, 15.0, 12), Color("#111827")))
-		mini.add_child(_make_poly(_circle_points(Vector2.ZERO, 12.5, 12), tint_col))
-		mini.add_child(_make_poly(_circle_points(Vector2(3.5, -3.0), 2.2, 6), COLOR_CREAM))
-		mini.add_child(_make_poly(_circle_points(Vector2(8.0, -3.0), 2.2, 6), COLOR_CREAM))
+		var look: Dictionary = crew_looks.get(cid, {"gender": "male", "face": "face_base_01", "hair": "hair_base_01"})
+		if KUNIO_AVATAR_SCENE != null:
+			var av: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
+			av.name = "CrewKunioAvatar"
+			av.scale = Vector2(0.44, 0.44)
+			mini.add_child(av)
+			var crew_state: Dictionary = {
+				"gender": str(look.get("gender", "male")),
+				"tier": 1,
+				"base_face_id": str(look.get("face", "face_base_01")),
+				"base_hair_id": str(look.get("hair", "hair_base_01")),
+				"body_parts": {"tattoo": null},
+				"equipment": {},
+				"custom_face_enabled": false,
+			}
+			if av.has_method("apply_from_state"):
+				av.call("apply_from_state", crew_state)
+			if av.has_method("play_walk"):
+				av.call("play_walk")
+		else:
+			var body_spr := Sprite2D.new()
+			var bpath: String = "res://assets/parts/body_female.webp" if str(look.get("gender", "male")) == "female" else "res://assets/parts/body_male.webp"
+			if ResourceLoader.exists(bpath):
+				body_spr.texture = load(bpath) as Texture2D
+			body_spr.scale = Vector2(0.26, 0.26)
+			mini.add_child(body_spr)
 
 		var tag := Label.new()
 		tag.text = str(info.get("short_tag", "แก๊ง"))
-		tag.position = Vector2(-24.0, -28.0)
-		tag.size = Vector2(48.0, 14.0)
+		tag.position = Vector2(-28.0, -52.0)
+		tag.size = Vector2(56.0, 14.0)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_size_override("font_size", 8)
-		tag.add_theme_color_override("font_color", COLOR_CREAM)
+		tag.add_theme_color_override("font_color", tint_col.lightened(0.35))
 		tag.add_theme_color_override("font_outline_color", Color("#111827"))
-		tag.add_theme_constant_override("outline_size", 2)
+		tag.add_theme_constant_override("outline_size", 3)
 		mini.add_child(tag)
 
 		_crew_sprites_root.add_child(mini)
@@ -3177,7 +3321,7 @@ func _hide_ftue_steal_pointer() -> void:
 		_ftue_pointer_panel.visible = false
 
 
-func _play_ftue_reveal_and_open_equip_modal(dropped_weapon: Dictionary) -> void:
+func _play_ftue_reveal_and_open_equip_modal(dropped_weapon: Dictionary, sh_info: Dictionary = {}) -> void:
 	_ftue_pending_weapon = dropped_weapon.duplicate(true)
 	_play_golden_flash()
 	_play_sfx("gacha_ssr")
@@ -3201,8 +3345,14 @@ func _play_ftue_reveal_and_open_equip_modal(dropped_weapon: Dictionary) -> void:
 	var pct_jump: int = maxi(int(round((float(dmg_after - dmg_before) / float(dmg_before)) * 100.0)), 1)
 
 	if _ftue_compare_lbl != null:
-		_ftue_compare_lbl.text = "พลังโจมตี (PWR): %d → %d  (+%d)\nดาเมจต่อหมัด: %d → %d  (+%d%%!)" % [
-			pwr_before, pwr_after, pwr_gain, dmg_before, dmg_after, pct_jump,
+		var sh_line: String = ""
+		var sh_cnt: int = int(sh_info.get("amount", sh_info.get("count", 0)))
+		var sh_rar: String = str(sh_info.get("type", sh_info.get("rarity", "C"))).to_upper()
+		if sh_cnt > 0:
+			var inv_sh: int = int(SaveManager.get_shards().get(sh_rar, 0))
+			sh_line = "\nเศษของแถม (Shard): +%d เกรด %s (เข้าคลังแล้ว มี %d ชิ้น)" % [sh_cnt, sh_rar, inv_sh]
+		_ftue_compare_lbl.text = "พลังโจมตี (PWR): %d → %d  (+%d)\nดาเมจต่อหมัด: %d → %d  (+%d%%!)%s" % [
+			pwr_before, pwr_after, pwr_gain, dmg_before, dmg_after, pct_jump, sh_line,
 		]
 
 	if _ftue_equip_overlay != null:

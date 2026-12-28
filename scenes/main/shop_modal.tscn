@@ -71,10 +71,10 @@ text = "Telegram Stars & PromptPay • ตรวจใบเสร็จอั�
 
 [node name="CloseButton" type="Button" parent="OuterMargin/ModalCard/CardMargin/MainVBox/HeaderRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(44, 36)
+custom_minimum_size = Vector2(56, 44)
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = ""
+theme_override_font_sizes/font_size = 15
+text = "ปิด"
 
 [node name="WalletBar" type="PanelContainer" parent="OuterMargin/ModalCard/CardMargin/MainVBox"]
 unique_name_in_owner = true

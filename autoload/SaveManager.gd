@@ -6886,3 +6886,85 @@ func sell_item_on_black_market(item_uid: String, price_gems: int) -> Dictionary:
 		"sale": sale_rec,
 	}
 
+
+# ==============================================================================
+# UI NOTIFICATION BADGES & MANUAL EVOLUTION READINESS HELPERS
+# ==============================================================================
+
+var _last_seen_inventory_count: int = 0
+
+
+func mark_bag_seen() -> void:
+	_last_seen_inventory_count = (state.get("inventory", []) as Array).size()
+	EventBus.badges_refresh_requested.emit()
+
+
+func has_new_unseen_items() -> bool:
+	var cur_cnt: int = (state.get("inventory", []) as Array).size()
+	return cur_cnt > _last_seen_inventory_count
+
+
+func can_evolve_now() -> bool:
+	var evo: Dictionary = get_evolution_status()
+	if bool(evo.get("is_max", false)):
+		return false
+	return bool(evo.get("can_evolve_free", false)) or bool(evo.get("ready_for_paid_modal", false))
+
+
+func has_mergeable_equipment() -> bool:
+	var inv: Array = state.get("inventory", [])
+	if inv.size() < 2:
+		return false
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var counts: Dictionary = {}
+	for entry in inv:
+		if not (entry is Dictionary):
+			continue
+		var item: Dictionary = normalize_equipment_instance(entry as Dictionary)
+		if is_item_broken(item, now_ts):
+			continue
+		var s: int = int(item.get("star", 1))
+		if s >= 5:
+			continue
+		var key: String = "%s|%d" % [str(item.get("item_id", "")), s]
+		var prev: int = int(counts.get(key, 0)) + 1
+		if prev >= 2:
+			return true
+		counts[key] = prev
+	return false
+
+
+func has_craftable_shards() -> bool:
+	var shards: Dictionary = get_shards()
+	var cur_cash: int = int(state.get("cash", 0))
+	for tier in ConfigManager.get_all_shard_tiers():
+		var rec: Dictionary = ConfigManager.get_shard_craft_recipe(tier)
+		var req_sh: int = int(rec.get("shards_req", rec.get("shards_required", 999)))
+		var req_cash: int = int(rec.get("cash_fee", 0))
+		if int(shards.get(tier, 0)) >= req_sh and cur_cash >= req_cash:
+			return true
+	return false
+
+
+func has_bag_attention_badge() -> bool:
+	return has_new_unseen_items() or has_mergeable_equipment() or has_craftable_shards()
+
+
+func has_character_attention_badge() -> bool:
+	return can_evolve_now() or has_bag_attention_badge() or get_pending_skill_drafts() > 0
+
+
+func has_activities_attention_badge() -> bool:
+	if get_free_envelope_cooldown_remaining() <= 0.0:
+		return true
+	if can_claim_soi_roll_call():
+		return true
+	var dq: Dictionary = get_daily_quests_status()
+	for chest_var in dq.get("chests", []):
+		if chest_var is Dictionary:
+			var ch: Dictionary = chest_var as Dictionary
+			if bool(ch.get("unlocked", false)) and not bool(ch.get("claimed", false)):
+				return true
+	return false
+
+

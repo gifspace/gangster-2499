@@ -78,14 +78,43 @@ var _tick_accum: float = 0.0
 var _toast_timer: float = 0.0
 var _bidding_countdown_labels: Array[Dictionary] = []
 var _revenge_countdown_labels: Array[Dictionary] = []
+var _mounted_modals: Array[Control] = []
 
 
 func _ready() -> void:
+	if btn_api_mode != null:
+		btn_api_mode.visible = false
 	_apply_theme()
 	_connect_signals()
 	_setup_patch_b_chat_actions()
+	_mount_chat_modals_on_top_layer()
 	_select_sub_tab("chat")
 	refresh_all()
+
+
+func _exit_tree() -> void:
+	for m in _mounted_modals:
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+	_mounted_modals.clear()
+
+
+func _mount_chat_modals_on_top_layer() -> void:
+	var cl: CanvasLayer = get_node_or_null("TopModalCanvasLayer") as CanvasLayer
+	if cl == null:
+		cl = CanvasLayer.new()
+		cl.name = "TopModalCanvasLayer"
+		cl.layer = 100
+		add_child(cl)
+	for m in [bidding_offer_overlay, profile_overlay]:
+		if m != null and is_instance_valid(m):
+			var was_unique: bool = m.unique_name_in_owner
+			m.reparent(cl, false)
+			m.owner = self
+			if was_unique:
+				m.unique_name_in_owner = true
+			m.set_anchors_preset(Control.PRESET_FULL_RECT)
+			m.z_index = 90
 
 
 func _process(delta: float) -> void:
@@ -136,6 +165,8 @@ func _apply_theme() -> void:
 	_style_button(btn_admin_hide_face, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_profile_bid, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	_style_button(btn_close_profile, COLOR_DARK, COLOR_MUTED, COLOR_CREAM)
+	for cta in [btn_send_chat, btn_open_new_bid, btn_confirm_bid, btn_cancel_bid, btn_profile_bid, btn_close_profile]:
+		cta.custom_minimum_size = Vector2(maxf(cta.custom_minimum_size.x, 72.0), 48.0)
 	_sync_api_mode_button()
 
 

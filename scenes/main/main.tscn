@@ -210,7 +210,7 @@ layout_mode = 2
 theme_override_constants/margin_left = 6
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 6
-theme_override_constants/margin_bottom = 28
+theme_override_constants/margin_bottom = 14
 
 [node name="NavBar" type="HBoxContainer" parent="MainVBox/BottomNavPanel/NavMargin"]
 unique_name_in_owner = true

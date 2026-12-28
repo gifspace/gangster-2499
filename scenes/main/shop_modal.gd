@@ -102,7 +102,7 @@ func _refresh_wallet() -> void:
 	if bool(tg_info.get("is_telegram", false)):
 		tg_status_label.text = "TG: @%s" % (uname if not uname.is_empty() else str(tg_info.get("user_id", "")))
 	else:
-		tg_status_label.text = "โหมด: %s (Mock)" % str(tg_info.get("platform", "editor"))
+		tg_status_label.text = "บัญชี: เว็บ 2499"
 
 
 func _rebuild_catalog() -> void:
@@ -113,7 +113,7 @@ func _rebuild_catalog() -> void:
 	# 0. Patch G: Closed-Loop Black Market Entry (unlocks Tier 2 / Lv.10)
 	var bm_unlocked: bool = SaveManager.is_black_market_unlocked()
 	var btn_bm := Button.new()
-	btn_bm.custom_minimum_size = Vector2(0, 44)
+	btn_bm.custom_minimum_size = Vector2(0, 48)
 	btn_bm.add_theme_font_size_override("font_size", 14)
 	btn_bm.text = "เข้าสู่ ตลาดมืด 2499 (ซื้อขายด้วย Gems • ภาษี 10%)" if bm_unlocked else "ตลาดมืด 2499 (ปลดล็อกที่ Tier 2 หรือ Lv.10)"
 	_style_button(btn_bm, Color("#581c87") if bm_unlocked else Color("#4b5563"), Color("#FACC15"), COLOR_CREAM)

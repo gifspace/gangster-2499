@@ -41,6 +41,7 @@ enabled=PackedStringArray("res://addons/godot_mcp/plugin.cfg")
 
 [gui]
 
+theme/custom="res://assets/ui/theme_2499.tres"
 theme/custom_font="res://assets/fonts/Sarabun-Regular.ttf"
 
 [physics]

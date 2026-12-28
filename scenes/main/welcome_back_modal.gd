@@ -54,6 +54,8 @@ func _apply_theme() -> void:
 	_style_button(btn_claim_normal, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_style_button(btn_claim_double_share, Color("#0284c7"), COLOR_CREAM, COLOR_CREAM)
 	_style_button(btn_claim_double_gems, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	for b in [btn_claim_normal, btn_claim_double_share, btn_claim_double_gems]:
+		b.custom_minimum_size = Vector2(0, 48)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:

@@ -13,6 +13,7 @@ extends Node
 const REVEAL_MODAL_SCENE_PATH := "res://scenes/common/reveal_cutscene_modal.tscn"
 
 var _overlay_layer: CanvasLayer = null
+var _modal_layer: CanvasLayer = null
 var _reveal_layer: CanvasLayer = null
 var _hud_vfx_root: Control = null
 var _flash_rect: ColorRect = null
@@ -21,6 +22,7 @@ var _milestone_title: Label = null
 var _milestone_sub: Label = null
 var _milestone_particles: CPUParticles2D = null
 var _reveal_modal: Control = null
+var _steal_reward_modal: Control = null
 
 var _hitstop_active: bool = false
 var _hitstop_count: int = 0
@@ -39,6 +41,9 @@ class ShockwaveRing extends Node2D:
 
 func _ready() -> void:
 	_setup_layers()
+	var tree: SceneTree = get_tree()
+	if tree != null and not tree.node_added.is_connected(_on_scene_node_added):
+		tree.node_added.connect(_on_scene_node_added)
 	var bus: Node = get_node_or_null("/root/EventBus")
 	if bus != null:
 		if bus.has_signal("reveal_requested") and not bus.is_connected("reveal_requested", Callable(self, "open_reveal_cutscene")):
@@ -47,6 +52,61 @@ func _ready() -> void:
 			bus.connect("milestone_x2_reached", Callable(self, "_on_milestone_x2_reached"))
 		if bus.has_signal("wanted_bounty_claimed") and not bus.is_connected("wanted_bounty_claimed", Callable(self, "_on_wanted_bounty_claimed")):
 			bus.connect("wanted_bounty_claimed", Callable(self, "_on_wanted_bounty_claimed"))
+
+
+func _on_scene_node_added(node: Node) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if node is Button:
+		_bind_button_juice(node as Button)
+
+
+func _bind_button_juice(btn: Button) -> void:
+	if btn == null or not is_instance_valid(btn) or btn.has_meta("_vfx_juice_bound"):
+		return
+	btn.set_meta("_vfx_juice_bound", true)
+	btn.button_down.connect(func() -> void:
+		if not is_instance_valid(btn) or btn.disabled:
+			return
+		if btn.size != Vector2.ZERO:
+			btn.pivot_offset = btn.size * 0.5
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(0.95, 0.94), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	)
+	btn.button_up.connect(func() -> void:
+		if not is_instance_valid(btn):
+			return
+		var tw: Tween = btn.create_tween()
+		tw.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.08)
+	)
+	btn.mouse_exited.connect(func() -> void:
+		if is_instance_valid(btn) and btn.scale != Vector2.ONE:
+			btn.scale = Vector2.ONE
+	)
+
+
+func get_modal_layer() -> CanvasLayer:
+	if _modal_layer == null or not is_instance_valid(_modal_layer):
+		_modal_layer = CanvasLayer.new()
+		_modal_layer.name = "ModalCanvasLayer"
+		_modal_layer.layer = 100
+		add_child(_modal_layer)
+	return _modal_layer
+
+
+func attach_modal(modal: Control, z_order: int = 80) -> void:
+	if modal == null or not is_instance_valid(modal):
+		return
+	var ml: CanvasLayer = get_modal_layer()
+	modal.z_index = maxi(modal.z_index, z_order)
+	if modal.get_parent() == ml:
+		ml.move_child(modal, ml.get_child_count() - 1)
+		return
+	if modal.get_parent() != null:
+		modal.get_parent().remove_child(modal)
+	ml.add_child(modal)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _setup_layers() -> void:
@@ -117,10 +177,12 @@ func _setup_layers() -> void:
 	_milestone_sub.add_theme_color_override("font_color", Color("#faf6ef"))
 	m_vb.add_child(_milestone_sub)
 
-	_reveal_layer = CanvasLayer.new()
-	_reveal_layer.name = "RevealTheaterLayer"
-	_reveal_layer.layer = 100
-	add_child(_reveal_layer)
+	_modal_layer = CanvasLayer.new()
+	_modal_layer.name = "ModalCanvasLayer"
+	_modal_layer.layer = 100
+	add_child(_modal_layer)
+
+	_reveal_layer = _modal_layer
 
 
 # --- 1. Hitstop Micro-Freeze (0.04s on Crits & Perfect Counters) ---
@@ -395,10 +457,11 @@ func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) ->
 
 	var overlay := ColorRect.new()
 	overlay.name = "StarMergeCutsceneOverlay"
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.05, 0.03, 0.04, 0.82)
+	overlay.z_index = 96
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.05, 0.03, 0.04, 0.84)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hud_vfx_root.add_child(overlay)
+	get_modal_layer().add_child(overlay)
 
 	var tex: Texture2D = _load_vfx_item_texture(item_data)
 	var item_name: String = str(item_data.get("name_th", item_data.get("name", "ไอเทม")))
@@ -460,7 +523,7 @@ func play_merge_cutscene(item_data: Dictionary, old_star: int, new_star: int) ->
 
 	var btn_ok := Button.new()
 	btn_ok.text = "สุดจัด! รับเข้าคลัง"
-	btn_ok.custom_minimum_size = Vector2(180, 38)
+	btn_ok.custom_minimum_size = Vector2(200, 48)
 	btn_ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var btn_style := StyleBoxFlat.new()
 	btn_style.bg_color = Color("#8b1e24")
@@ -564,10 +627,11 @@ func play_enhance_animation(item_data: Dictionary, enhance_result: Dictionary) -
 
 	var overlay := ColorRect.new()
 	overlay.name = "EnhanceHammerOverlay"
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.color = Color(0.06, 0.04, 0.03, 0.72)
+	overlay.z_index = 96
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.color = Color(0.06, 0.04, 0.03, 0.78)
 	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hud_vfx_root.add_child(overlay)
+	get_modal_layer().add_child(overlay)
 
 	var card := PanelContainer.new()
 	card.position = Vector2(95.0, 350.0)
@@ -659,4 +723,274 @@ func play_enhance_animation(item_data: Dictionary, enhance_result: Dictionary) -
 			overlay.queue_free()
 	)
 	return {"ok": true, "duration_sec": 1.2, "success": succeeded, "broke": broke}
+
+
+# --- 6. Mandatory Steal Reward Summary Popup (CanvasLayer layer = 100) ---
+
+var _steal_popup_count: int = 0
+
+
+func get_steal_popup_count() -> int:
+	return _steal_popup_count
+
+
+func _get_shard_icon_texture(shard_rarity: String) -> Dictionary:
+	var r: String = shard_rarity.strip_edges().to_upper()
+	var path: String = "res://assets/ui/shard_s.webp"
+	var tint: Color = Color.WHITE
+	match r:
+		"C":
+			path = "res://assets/ui/shard_s.webp"
+			tint = Color("#cbd5e1")
+		"B":
+			path = "res://assets/ui/shard_s.webp"
+			tint = Color("#4ade80")
+		"A":
+			path = "res://assets/ui/shard_s.webp"
+			tint = Color("#60a5fa")
+		"S":
+			path = "res://assets/ui/shard_s.webp"
+			tint = Color.WHITE
+		"LEGEND":
+			path = "res://assets/ui/shard_legend.webp"
+			tint = Color.WHITE
+		"MYTHIC":
+			path = "res://assets/ui/shard_mythic.webp"
+			tint = Color.WHITE
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return {"texture": tex, "tint": tint}
+
+
+func show_steal_reward_popup(steal_result: Dictionary) -> Control:
+	_steal_popup_count += 1
+	_vfx_spawn_count += 1
+	if _steal_reward_modal != null and is_instance_valid(_steal_reward_modal):
+		_steal_reward_modal.queue_free()
+		_steal_reward_modal = null
+
+	var cfg: Node = get_node_or_null("/root/ConfigManager")
+	var save: Node = get_node_or_null("/root/SaveManager")
+	var zone: String = str(steal_result.get("timing_zone", "green")).to_lower()
+	var is_gold: bool = (zone == "gold")
+	var cash_gained: int = int(steal_result.get("cash_gained", 0))
+	var sh_info: Dictionary = steal_result.get("shards_gained", {}) as Dictionary
+	var sh_type: String = str(sh_info.get("type", "C")).to_upper()
+	var sh_amt: int = int(sh_info.get("amount", 0))
+	var stage_bracket: String = str(steal_result.get("stage_bracket", sh_info.get("stage_bracket", "Stage 1-10")))
+	var target_name: String = str(steal_result.get("target_name", "ขาโจ๋ในซอย"))
+	var dropped: Dictionary = steal_result.get("dropped_item", {}) as Dictionary
+
+	var total_shards_now: int = 0
+	if save != null and save.has_method("get_shards"):
+		var all_sh: Dictionary = save.call("get_shards") as Dictionary
+		total_shards_now = int(all_sh.get(sh_type, 0))
+
+	var sh_col: Color = Color("#f59e0b")
+	if cfg != null and cfg.has_method("get_rarity_color"):
+		sh_col = cfg.call("get_rarity_color", sh_type) as Color
+
+	var overlay := ColorRect.new()
+	overlay.name = "StealRewardSummaryPopup"
+	overlay.z_index = 92
+	overlay.color = Color(0.04, 0.03, 0.02, 0.80)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	attach_modal(overlay, 92)
+	_steal_reward_modal = overlay
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(456, 0)
+	var card_st := StyleBoxFlat.new()
+	card_st.bg_color = Color("#faf6ef")
+	card_st.border_color = Color("#f59e0b") if is_gold else Color("#b45309")
+	card_st.set_corner_radius_all(14)
+	card_st.set_border_width_all(3)
+	card_st.shadow_color = Color(0.08, 0.03, 0.02, 0.45)
+	card_st.shadow_size = 8
+	card_st.shadow_offset = Vector2(0, 4)
+	card.add_theme_stylebox_override("panel", card_st)
+	center.add_child(card)
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 16)
+	card.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "ล้วงกระเป๋าจังหวะทอง! (Shard x2!)" if is_gold else "ล้วงกระเป๋าสำเร็จ!"
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 21)
+	hdr.add_theme_color_override("font_color", Color("#b45309") if is_gold else Color("#8b1e24"))
+	vb.add_child(hdr)
+
+	var sub := Label.new()
+	sub.text = "เป้าหมาย: %s  •  โซน %s" % [target_name, stage_bracket]
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color("#57534e"))
+	vb.add_child(sub)
+
+	# Cash + Shard reward card
+	var rw_panel := PanelContainer.new()
+	var rw_st := StyleBoxFlat.new()
+	rw_st.bg_color = Color("#f3ead8")
+	rw_st.border_color = sh_col
+	rw_st.set_corner_radius_all(10)
+	rw_st.set_border_width_all(2)
+	rw_panel.add_theme_stylebox_override("panel", rw_st)
+	vb.add_child(rw_panel)
+
+	var rw_m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		rw_m.add_theme_constant_override(side, 10)
+	rw_panel.add_child(rw_m)
+
+	var rw_vb := VBoxContainer.new()
+	rw_vb.add_theme_constant_override("separation", 8)
+	rw_m.add_child(rw_vb)
+
+	# Shard row with real WebP icon
+	var sh_row := HBoxContainer.new()
+	sh_row.add_theme_constant_override("separation", 10)
+	rw_vb.add_child(sh_row)
+
+	var sh_tex_info: Dictionary = _get_shard_icon_texture(sh_type)
+	var sh_icon_box := PanelContainer.new()
+	sh_icon_box.custom_minimum_size = Vector2(56, 56)
+	var sib_st := StyleBoxFlat.new()
+	sib_st.bg_color = Color("#1c1917")
+	sib_st.border_color = sh_col
+	sib_st.set_corner_radius_all(8)
+	sib_st.set_border_width_all(2)
+	sh_icon_box.add_theme_stylebox_override("panel", sib_st)
+	sh_row.add_child(sh_icon_box)
+
+	if sh_tex_info.get("texture", null) != null:
+		var sh_rect := TextureRect.new()
+		sh_rect.texture = sh_tex_info["texture"] as Texture2D
+		sh_rect.modulate = sh_tex_info["tint"] as Color
+		sh_rect.custom_minimum_size = Vector2(44, 44)
+		sh_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sh_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sh_icon_box.add_child(sh_rect)
+
+	var sh_text_col := VBoxContainer.new()
+	sh_text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sh_text_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	sh_row.add_child(sh_text_col)
+
+	var sh_title := Label.new()
+	sh_title.text = "+%d เศษ [%s] Shard%s" % [sh_amt, sh_type, "  (x2 ทอง!)" if is_gold else ""]
+	sh_title.add_theme_font_size_override("font_size", 16)
+	sh_title.add_theme_color_override("font_color", sh_col.darkened(0.22))
+	sh_text_col.add_child(sh_title)
+
+	var sh_bank := Label.new()
+	sh_bank.text = "บันทึกเข้าคลังแล้ว • คงเหลือ %s Shard: %d ชิ้น" % [sh_type, total_shards_now]
+	sh_bank.add_theme_font_size_override("font_size", 12)
+	sh_bank.add_theme_color_override("font_color", Color("#15803d"))
+	sh_text_col.add_child(sh_bank)
+
+	# Cash row with real icon
+	var cash_row := HBoxContainer.new()
+	cash_row.add_theme_constant_override("separation", 8)
+	rw_vb.add_child(cash_row)
+	if ResourceLoader.exists("res://assets/ui/icon_cash.webp"):
+		var c_rect := TextureRect.new()
+		c_rect.texture = load("res://assets/ui/icon_cash.webp") as Texture2D
+		c_rect.custom_minimum_size = Vector2(26, 26)
+		c_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		c_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cash_row.add_child(c_rect)
+	var cash_lbl := Label.new()
+	cash_lbl.text = "เงินสด Cash: +%d $" % cash_gained
+	cash_lbl.add_theme_font_size_override("font_size", 15)
+	cash_lbl.add_theme_color_override("font_color", Color("#1c1917"))
+	cash_row.add_child(cash_lbl)
+
+	# Optional Full Item Drop card
+	if not dropped.is_empty():
+		var d_rar: String = str(dropped.get("rarity", "C")).to_upper()
+		var d_col: Color = cfg.call("get_rarity_color", d_rar) as Color if (cfg != null and cfg.has_method("get_rarity_color")) else Color("#f59e0b")
+		var item_panel := PanelContainer.new()
+		var ip_st := StyleBoxFlat.new()
+		ip_st.bg_color = Color("#fffbeb")
+		ip_st.border_color = d_col
+		ip_st.set_corner_radius_all(10)
+		ip_st.set_border_width_all(3)
+		item_panel.add_theme_stylebox_override("panel", ip_st)
+		vb.add_child(item_panel)
+
+		var im := MarginContainer.new()
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			im.add_theme_constant_override(side, 8)
+		item_panel.add_child(im)
+
+		var i_row := HBoxContainer.new()
+		i_row.add_theme_constant_override("separation", 10)
+		im.add_child(i_row)
+
+		var it_tex: Texture2D = _load_vfx_item_texture(dropped)
+		if it_tex != null:
+			var it_rect := TextureRect.new()
+			it_rect.texture = it_tex
+			it_rect.custom_minimum_size = Vector2(56, 56)
+			it_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			it_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			i_row.add_child(it_rect)
+
+		var it_lbl := Label.new()
+		it_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		it_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		it_lbl.add_theme_font_size_override("font_size", 14)
+		it_lbl.add_theme_color_override("font_color", Color("#8b1e24"))
+		it_lbl.text = "แจ็กพอตไอเทมเต็มชิ้น!\n[%s] %s (เก็บเข้ากระเป๋าแล้ว)" % [d_rar, str(dropped.get("name_th", dropped.get("name", "")))]
+		i_row.add_child(it_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 8)
+	vb.add_child(btn_row)
+
+	var btn_bag := Button.new()
+	btn_bag.text = "เปิดกระเป๋า"
+	btn_bag.custom_minimum_size = Vector2(138, 48)
+	btn_bag.add_theme_font_size_override("font_size", 15)
+	btn_bag.pressed.connect(func() -> void:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		_steal_reward_modal = null
+		var bus: Node = get_node_or_null("/root/EventBus")
+		if bus != null:
+			bus.emit_signal("open_character_subtab_requested", "bag")
+	)
+	btn_row.add_child(btn_bag)
+
+	var btn_ok := Button.new()
+	btn_ok.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_ok.text = "รับของเข้าคลัง!"
+	btn_ok.custom_minimum_size = Vector2(0, 48)
+	btn_ok.add_theme_font_size_override("font_size", 16)
+	btn_ok.pressed.connect(func() -> void:
+		if is_instance_valid(overlay):
+			overlay.queue_free()
+		_steal_reward_modal = null
+	)
+	btn_row.add_child(btn_ok)
+
+	if DisplayServer.get_name() != "headless":
+		card.scale = Vector2(0.84, 0.84)
+		var tw: Tween = card.create_tween()
+		tw.tween_property(card, "scale", Vector2(1.04, 1.04), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(card, "scale", Vector2.ONE, 0.10)
+
+	return overlay
+
 

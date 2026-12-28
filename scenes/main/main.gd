@@ -22,11 +22,11 @@ const AMULET_INSPECT_MODAL_SCENE: PackedScene = preload("res://scenes/avatar/amu
 const BLACK_MARKET_PANEL_SCENE: PackedScene = preload("res://scenes/market/black_market_panel.tscn")
 
 const TAB_DEFS: Array[Dictionary] = [
-	{"id": "soi_patrol", "label": "ซอย", "subtitle": "Async Soi Patrol (Day 3)"},
-	{"id": "avatar", "label": "ตัวละคร", "subtitle": "6+1 Layer Kunio Avatar, Evolution & Reroll (Day 2)"},
-	{"id": "activities", "label": "งาน", "subtitle": "10 กิจกรรมคูลดาวน์ Wave 1–3 (Day 4)"},
-	{"id": "battle_replay", "label": "ตีกัน", "subtitle": "Auto-Battle 10–15 วิ & ซูมขิง (Day 5)"},
-	{"id": "social_chat", "label": "แชต", "subtitle": "Auto-Log Broadcast & บิดดิ้ง (Day 6)"},
+	{"id": "soi_patrol", "label": "ซอย", "subtitle": "เดินซอย 2499 • ล้วงกระเป๋า & ลุยเวฟ"},
+	{"id": "avatar", "label": "ตัวละคร", "subtitle": "สถานะ • กระเป๋า & ตีบวก • ลูกน้อง • หิ้งพระ & ตลาดมืด"},
+	{"id": "activities", "label": "งาน", "subtitle": "กิจกรรมประจำซอย • ภารกิจรายวัน • อาชีพ"},
+	{"id": "battle_replay", "label": "ตีกัน", "subtitle": "ยกพวกตี 5v5 • เวทีมวย • สงครามชิงถิ่น"},
+	{"id": "social_chat", "label": "แชต", "subtitle": "แชตซอย • บัญชีแค้น • ตลาดประมูลซื้อตัว"},
 ]
 
 @onready var root_bg: ColorRect = %RootBg
@@ -55,12 +55,17 @@ const TAB_DEFS: Array[Dictionary] = [
 
 var _active_tab_id: String = "avatar"
 var _active_sub_scene: Node = null
+var _pending_character_subtab: String = ""
 var _onboarding_overlay: Control = null
 var _shop_modal: Control = null
 var _black_market_panel: Control = null
 var _welcome_back_modal: Control = null
 var _amulet_inspect_modal: Control = null
 var _nav_buttons: Dictionary = {}
+var _nav_red_dots: Dictionary = {}
+var _evo_ready_banner: Button = null
+var _evo_pulse_tween: Tween = null
+var _audio_mute_button: Button = null
 var _auto_logs: Array[String] = []
 var _pending_bidding_target: Dictionary = {}
 var _placeholder_title: Label
@@ -72,10 +77,13 @@ func _ready() -> void:
 	_apply_retro_theme()
 	debug_bar_panel.visible = false
 	_setup_hud_currency_icons()
+	_setup_audio_toggle_button()
+	_setup_evo_ready_banner()
 	_build_bottom_nav()
 	_build_patch_d_debug_row()
 	_connect_signals()
 	_refresh_hud()
+	_refresh_notification_badges()
 	if bool(SaveManager.state.get("onboarding_completed", false)):
 		_select_tab("soi_patrol")
 	else:
@@ -83,6 +91,16 @@ func _ready() -> void:
 	_check_and_show_welcome_back()
 	_handle_telegram_start_param()
 	EventBus.post_auto_log("ยินดีต้อนรับสู่ %s — พร้อมลุยซอย!" % str(ConfigManager.get_meta_info().get("project", "2499")), "system")
+
+
+func _exit_tree() -> void:
+	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal]:
+		if modal_ref != null and is_instance_valid(modal_ref):
+			modal_ref.queue_free()
+	_shop_modal = null
+	_black_market_panel = null
+	_welcome_back_modal = null
+	_amulet_inspect_modal = null
 
 
 func _setup_hud_currency_icons() -> void:
@@ -223,21 +241,119 @@ func _style_action_button(btn: Button, bg: Color, border: Color, text_col: Color
 	btn.add_theme_color_override("font_pressed_color", text_col)
 
 
+func _setup_audio_toggle_button() -> void:
+	if shop_button == null or shop_button.get_parent() == null:
+		return
+	var row: Node = shop_button.get_parent()
+	_audio_mute_button = Button.new()
+	_audio_mute_button.name = "AudioToggleButton"
+	_audio_mute_button.custom_minimum_size = Vector2(46, 32)
+	_audio_mute_button.add_theme_font_size_override("font_size", 11)
+	_sync_audio_toggle_text()
+	_style_action_button(_audio_mute_button, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+	_audio_mute_button.pressed.connect(func() -> void:
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("toggle_muted"):
+			am.call("toggle_muted")
+		_sync_audio_toggle_text()
+	)
+	row.add_child(_audio_mute_button)
+	row.move_child(_audio_mute_button, shop_button.get_index())
+
+
+func _sync_audio_toggle_text() -> void:
+	if _audio_mute_button == null:
+		return
+	var am: Node = get_node_or_null("/root/AudioManager")
+	var muted: bool = bool(am.call("is_muted")) if (am != null and am.has_method("is_muted")) else false
+	_audio_mute_button.text = "เงียบ" if muted else "เสียง"
+
+
+func _setup_evo_ready_banner() -> void:
+	var main_vbox: Node = get_node_or_null("MainVBox")
+	if main_vbox == null or sub_scene_container == null:
+		return
+	_evo_ready_banner = Button.new()
+	_evo_ready_banner.name = "EvoReadyBannerButton"
+	_evo_ready_banner.visible = false
+	_evo_ready_banner.custom_minimum_size = Vector2(0, 48)
+	_evo_ready_banner.add_theme_font_size_override("font_size", 15)
+	_evo_ready_banner.text = "★ พร้อมเลื่อนขั้นแล้ว! กดเลย (รับเกรด S ฟรี!)"
+	_style_action_button(_evo_ready_banner, Color("#d97706"), Color("#fef08a"), Color("#1c1917"))
+	var dot := _create_red_dot_badge()
+	dot.visible = true
+	_evo_ready_banner.add_child(dot)
+	_evo_ready_banner.pressed.connect(func() -> void:
+		_play_sfx("gacha_ssr")
+		_on_open_character_subtab_requested("status")
+	)
+	main_vbox.add_child(_evo_ready_banner)
+	main_vbox.move_child(_evo_ready_banner, sub_scene_container.get_index())
+
+
+func _create_red_dot_badge() -> Panel:
+	var dot := Panel.new()
+	dot.name = "RedDotBadge"
+	dot.visible = false
+	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dot.offset_left = -16.0
+	dot.offset_top = 4.0
+	dot.offset_right = -4.0
+	dot.offset_bottom = 16.0
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#ef4444")
+	st.border_color = Color("#fef08a")
+	st.set_border_width_all(2)
+	st.set_corner_radius_all(8)
+	dot.add_theme_stylebox_override("panel", st)
+	return dot
+
+
+func _refresh_notification_badges() -> void:
+	var can_evo: bool = SaveManager.can_evolve_now()
+	if _evo_ready_banner != null:
+		var evo: Dictionary = SaveManager.get_evolution_status()
+		var next_t: int = int(evo.get("next_tier", 2))
+		var next_n: String = str(evo.get("next_name", "ขั้น %d" % next_t))
+		_evo_ready_banner.text = "★ พร้อมเลื่อนขั้น %d (%s) แล้ว! กดเลย!" % [next_t, next_n]
+		_evo_ready_banner.visible = can_evo
+		if can_evo and DisplayServer.get_name() != "headless":
+			if _evo_pulse_tween == null or not _evo_pulse_tween.is_valid():
+				_evo_pulse_tween = create_tween().set_loops()
+				_evo_pulse_tween.tween_property(_evo_ready_banner, "modulate", Color(1.18, 1.08, 0.78, 1.0), 0.55).set_trans(Tween.TRANS_SINE)
+				_evo_pulse_tween.tween_property(_evo_ready_banner, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
+		else:
+			if _evo_pulse_tween != null and _evo_pulse_tween.is_valid():
+				_evo_pulse_tween.kill()
+			_evo_pulse_tween = null
+			_evo_ready_banner.modulate = Color.WHITE
+
+	if _nav_red_dots.has("avatar"):
+		(_nav_red_dots["avatar"] as Control).visible = SaveManager.has_character_attention_badge()
+	if _nav_red_dots.has("activities"):
+		(_nav_red_dots["activities"] as Control).visible = SaveManager.has_activities_attention_badge()
+
+
 func _build_bottom_nav() -> void:
 	for child in nav_bar.get_children():
 		child.queue_free()
 	_nav_buttons.clear()
+	_nav_red_dots.clear()
 
 	for tab_def in TAB_DEFS:
 		var tab_id: String = str(tab_def["id"])
 		var btn := Button.new()
 		btn.text = str(tab_def["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 56)
+		btn.custom_minimum_size = Vector2(0, 54)
 		btn.add_theme_font_size_override("font_size", 16)
 		btn.pressed.connect(_select_tab.bind(tab_id))
+		var dot := _create_red_dot_badge()
+		btn.add_child(dot)
 		nav_bar.add_child(btn)
 		_nav_buttons[tab_id] = btn
+		_nav_red_dots[tab_id] = dot
 
 
 func _connect_signals() -> void:
@@ -265,9 +381,33 @@ func _connect_signals() -> void:
 	EventBus.stamina_changed.connect(_on_stamina_changed)
 	EventBus.bidding_requested.connect(_on_bidding_requested)
 	EventBus.open_tab_requested.connect(_select_tab)
+	EventBus.open_character_subtab_requested.connect(_on_open_character_subtab_requested)
+	EventBus.badges_refresh_requested.connect(_refresh_notification_badges)
+	EventBus.inventory_changed.connect(func(_inv: Array) -> void: _refresh_notification_badges())
+	EventBus.shards_changed.connect(func(_sh: Dictionary) -> void: _refresh_notification_badges())
+	EventBus.daily_quests_updated.connect(func(_pts: int) -> void: _refresh_notification_badges())
 	EventBus.open_shop_requested.connect(_on_open_shop_requested)
 	EventBus.open_black_market_requested.connect(open_black_market_panel)
 	EventBus.amulet_obtained_rare.connect(open_amulet_inspect_modal)
+
+
+func _on_open_character_subtab_requested(subtab_id: String) -> void:
+	_pending_character_subtab = subtab_id
+	if _active_tab_id == "avatar" and _active_sub_scene != null and _active_sub_scene.has_method("select_sub_tab"):
+		_active_sub_scene.call("select_sub_tab", subtab_id)
+		_pending_character_subtab = ""
+		return
+	_select_tab("avatar")
+
+
+func _attach_to_modal_layer(modal: Control, z_order: int = 85) -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("attach_modal"):
+		vfx.call("attach_modal", modal, z_order)
+	else:
+		if modal.get_parent() != self:
+			add_child(modal)
+		move_child(modal, get_child_count() - 1)
 
 
 func open_amulet_inspect_modal(item_data: Dictionary) -> void:
@@ -276,8 +416,7 @@ func open_amulet_inspect_modal(item_data: Dictionary) -> void:
 		return
 	if _amulet_inspect_modal == null or not is_instance_valid(_amulet_inspect_modal):
 		_amulet_inspect_modal = AMULET_INSPECT_MODAL_SCENE.instantiate() as Control
-		add_child(_amulet_inspect_modal)
-	move_child(_amulet_inspect_modal, get_child_count() - 1)
+	_attach_to_modal_layer(_amulet_inspect_modal, 92)
 	if _amulet_inspect_modal.has_method("open_for_amulet"):
 		_amulet_inspect_modal.call("open_for_amulet", item_data, true)
 
@@ -320,6 +459,10 @@ func _select_tab(tab_id: String) -> void:
 		var char_tab: Node = CHARACTER_TAB_SCENE.instantiate()
 		sub_scene_container.add_child(char_tab)
 		_active_sub_scene = char_tab
+		if not _pending_character_subtab.is_empty() and char_tab.has_method("select_sub_tab"):
+			var sub_copy: String = _pending_character_subtab
+			_pending_character_subtab = ""
+			char_tab.call("select_sub_tab", sub_copy)
 		return
 
 	if tab_id == "activities":
@@ -606,6 +749,62 @@ func _build_patch_d_debug_row() -> void:
 	)
 	row.add_child(btn_hot)
 
+	# Row 3: Developer test buttons moved cleanly out of player UI (Activities W1-3 / Reset CD / Patrol tests)
+	var row2 := HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 4)
+	dbg_vbox.add_child(row2)
+
+	for w in [1, 2, 3]:
+		var btn_w := Button.new()
+		btn_w.text = "งาน W1" if w == 1 else ("งาน W1-%d" % w)
+		btn_w.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_w.custom_minimum_size = Vector2(0, 26)
+		btn_w.add_theme_font_size_override("font_size", 10)
+		_style_action_button(btn_w, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+		btn_w.pressed.connect(func() -> void:
+			SaveManager.set_active_activity_wave(w)
+			if _active_sub_scene != null and _active_sub_scene.has_method("set_active_wave"):
+				_active_sub_scene.call("set_active_wave", w)
+		)
+		row2.add_child(btn_w)
+
+	var btn_rcd := Button.new()
+	btn_rcd.text = "รีเซ็ต CD"
+	btn_rcd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_rcd.custom_minimum_size = Vector2(0, 26)
+	btn_rcd.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_rcd, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_rcd.pressed.connect(func() -> void:
+		SaveManager.reset_all_activity_cooldowns()
+		if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+			_active_sub_scene.call("refresh_all")
+	)
+	row2.add_child(btn_rcd)
+
+	var btn_pop := Button.new()
+	btn_pop.text = "เทสเงินเด้ง"
+	btn_pop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_pop.custom_minimum_size = Vector2(0, 26)
+	btn_pop.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_pop, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
+	btn_pop.pressed.connect(func() -> void:
+		if _active_sub_scene != null and _active_sub_scene.has_method("_on_test_popup_pressed"):
+			_active_sub_scene.call("_on_test_popup_pressed")
+	)
+	row2.add_child(btn_pop)
+
+	var btn_simc := Button.new()
+	btn_simc.text = "เทสจับคาหนัง"
+	btn_simc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_simc.custom_minimum_size = Vector2(0, 26)
+	btn_simc.add_theme_font_size_override("font_size", 10)
+	_style_action_button(btn_simc, Color("#7c2d12"), COLOR_GOLD, COLOR_CREAM)
+	btn_simc.pressed.connect(func() -> void:
+		if _active_sub_scene != null and _active_sub_scene.has_method("_on_sim_counter_alert_pressed"):
+			_active_sub_scene.call("_on_sim_counter_alert_pressed")
+	)
+	row2.add_child(btn_simc)
+
 
 func _on_debug_grant_4cat_kit() -> void:
 	for item_id in ["wp_gold_guitar", "am_silver_naga_2499", "fx_vespa_1956", "dr_street_sneakers"]:
@@ -613,7 +812,7 @@ func _on_debug_grant_4cat_kit() -> void:
 		if not inst.is_empty():
 			NetworkService.grant_item_to_player(inst, "debug_kit")
 	EventBus.post_auto_log("[เทส] เสกชุด 4 หมวด (อาวุธ + พระ + เวสป้า + รองเท้า) เข้าคลังแล้ว!", "debug")
-	_select_tab("avatar")
+	_on_open_character_subtab_requested("bag")
 
 
 func _on_debug_grant_mythic_amulet() -> void:
@@ -647,6 +846,7 @@ func _on_debug_boss_miracle(mode: String) -> void:
 
 func _on_currency_changed(cash: int, gems: int) -> void:
 	_update_currency_labels(cash, gems)
+	_refresh_notification_badges()
 
 
 func _on_exp_changed(exp_val: float, tier_num: int) -> void:
@@ -655,6 +855,7 @@ func _on_exp_changed(exp_val: float, tier_num: int) -> void:
 
 func _on_level_changed(_lv: int, _exp: int, _exp_to_next: int) -> void:
 	_refresh_hud()
+	_refresh_notification_badges()
 
 
 func _on_idle_reward_ready(summary: Dictionary) -> void:
@@ -664,11 +865,13 @@ func _on_idle_reward_ready(summary: Dictionary) -> void:
 
 func _on_stats_recalculated(_stats_dict: Dictionary) -> void:
 	_refresh_hud()
+	_refresh_notification_badges()
 	_update_placeholder_body()
 
 
 func _on_tier_upgraded(_new_tier: int) -> void:
 	_refresh_hud()
+	_refresh_notification_badges()
 	_update_placeholder_body()
 
 
@@ -692,12 +895,13 @@ func _on_bidding_requested(target_player: Dictionary) -> void:
 func open_shop_modal() -> Control:
 	if _shop_modal != null and is_instance_valid(_shop_modal):
 		_shop_modal.visible = true
+		_attach_to_modal_layer(_shop_modal, 85)
 		if _shop_modal.has_method("refresh_all"):
 			_shop_modal.call("refresh_all")
 		return _shop_modal
 	var modal: Control = SHOP_MODAL_SCENE.instantiate() as Control
-	add_child(modal)
 	_shop_modal = modal
+	_attach_to_modal_layer(modal, 85)
 	return modal
 
 
@@ -708,13 +912,13 @@ func get_shop_modal() -> Control:
 func open_black_market_panel() -> Control:
 	if _black_market_panel != null and is_instance_valid(_black_market_panel):
 		_black_market_panel.visible = true
-		move_child(_black_market_panel, get_child_count() - 1)
+		_attach_to_modal_layer(_black_market_panel, 86)
 		if _black_market_panel.has_method("open_panel"):
 			_black_market_panel.call("open_panel")
 		return _black_market_panel
 	var panel: Control = BLACK_MARKET_PANEL_SCENE.instantiate() as Control
-	add_child(panel)
 	_black_market_panel = panel
+	_attach_to_modal_layer(panel, 86)
 	if panel.has_method("open_panel"):
 		panel.call("open_panel")
 	return panel
@@ -727,12 +931,13 @@ func get_black_market_panel() -> Control:
 func open_welcome_back_modal(summary: Dictionary = {}) -> Control:
 	var data: Dictionary = summary if not summary.is_empty() else SaveManager.get_pending_idle_reward()
 	if _welcome_back_modal != null and is_instance_valid(_welcome_back_modal):
+		_attach_to_modal_layer(_welcome_back_modal, 88)
 		if _welcome_back_modal.has_method("open_with_summary"):
 			_welcome_back_modal.call("open_with_summary", data)
 		return _welcome_back_modal
 	var modal: Control = WELCOME_BACK_MODAL_SCENE.instantiate() as Control
-	add_child(modal)
 	_welcome_back_modal = modal
+	_attach_to_modal_layer(modal, 88)
 	if modal.has_method("open_with_summary"):
 		modal.call("open_with_summary", data)
 	return modal

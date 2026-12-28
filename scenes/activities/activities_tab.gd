@@ -52,16 +52,38 @@ const ACTIVITY_CARD_SCENE: PackedScene = preload("res://scenes/activities/activi
 
 var _card_by_id: Dictionary = {}
 var _tick_acc: float = 0.0
+var _mounted_modals: Array[Control] = []
 
 
 func _ready() -> void:
 	active_wave = SaveManager.get_active_activity_wave()
+	if wave_control_card != null:
+		wave_control_card.visible = false
 	_apply_theme()
 	_connect_signals()
 	_setup_patch_b_daily_quests()
 	_setup_patch_f_bonus_modal()
+	_mount_activities_modals_on_top_layer()
 	_setup_help_button()
 	refresh_all()
+
+
+func _exit_tree() -> void:
+	for m in _mounted_modals:
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+	_mounted_modals.clear()
+
+
+func _mount_activities_modals_on_top_layer() -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx == null or not vfx.has_method("attach_modal"):
+		return
+	for m in [_daily_quests_panel, _bonus_overlay]:
+		if m != null and is_instance_valid(m):
+			vfx.call("attach_modal", m, 90)
+			if not _mounted_modals.has(m):
+				_mounted_modals.append(m)
 
 
 func _setup_help_button() -> void:

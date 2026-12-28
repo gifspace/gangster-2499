@@ -85,6 +85,7 @@ position = Vector2(0, 22)
 scale = Vector2(1.2, 1.2)
 
 [node name="AnimRow" type="HBoxContainer" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox"]
+visible = false
 layout_mode = 2
 theme_override_constants/separation = 6
 
@@ -126,7 +127,7 @@ theme_override_constants/separation = 6
 
 [node name="BtnCustomFace" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/CustomFaceRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 42)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
@@ -134,7 +135,7 @@ text = "บัตรสลักหน้าเจ้าพ่อ (อัปโ�
 
 [node name="BtnToggleHideFace" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/CustomFaceRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 34)
+custom_minimum_size = Vector2(130, 42)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "หน้าการ์ตูนเดิม"
@@ -152,7 +153,7 @@ text = "เพศปัจจุบัน: ชาย"
 
 [node name="BtnGenderChange" type="Button" parent="MainScroll/ContentVBox/AvatarCard/AvatarMargin/AvatarVBox/GenderChangeRow"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 32)
+custom_minimum_size = Vector2(220, 40)
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
 text = "ตั๋วแปลงโฉม 2499 (150 Gems)"
@@ -168,7 +169,7 @@ columns = 3
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "ITEM_DROP_RATE: 1.00% (1%–10%) | คูลดาวน์ขโมย: 60.0 วิ"
+text = "HP สูงสุด: 120 | ดรอปไอเทมเต็ม: 2.5% (2.5%–5.0%) | CD ล้วง: 60.0 วิ"
 horizontal_alignment = 1
 autowrap_mode = 3
 

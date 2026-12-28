@@ -104,8 +104,24 @@ var _btn_forge_c: Button = null
 var _btn_forge_b: Button = null
 var _btn_forge_a: Button = null
 
+var _active_sub_tab: String = "status"
+var _sub_tab_buttons: Dictionary = {}
+var _sub_tab_badges: Dictionary = {}
+var _main_scroll: ScrollContainer = null
+var _stat_train_card: PanelContainer = null
+var _stat_train_grid: GridContainer = null
+var _stat_train_feedback: Label = null
+var _cash_sinks_card: PanelContainer = null
+var _altar_market_card: PanelContainer = null
+var _altar_summary_lbl: Label = null
+var _market_summary_lbl: Label = null
+var _mounted_modals: Array[Control] = []
+
 
 func _ready() -> void:
+	_main_scroll = get_node_or_null("MainScroll") as ScrollContainer
+	if btn_anim_idle != null and btn_anim_idle.get_parent() is Control:
+		(btn_anim_idle.get_parent() as Control).visible = false
 	_apply_theme()
 	_setup_forge_slot_options()
 	_setup_patch_g_shard_tier_buttons()
@@ -113,10 +129,188 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_patch_f_gang_crew_drawer()
 	_setup_patch_b_cash_sinks_and_codex()
+	_setup_altar_and_market_card()
 	_setup_swap_picker_modal()
 	_setup_single_part_reroll_modal()
 	_setup_help_buttons()
+	_setup_sub_tab_navigation()
+	_mount_character_modals_on_top_layer()
+	select_sub_tab("status")
 	refresh_all()
+
+
+func _exit_tree() -> void:
+	for m in _mounted_modals:
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+	_mounted_modals.clear()
+
+
+func _mount_character_modals_on_top_layer() -> void:
+	var cl: CanvasLayer = get_node_or_null("TopModalCanvasLayer") as CanvasLayer
+	if cl == null:
+		cl = CanvasLayer.new()
+		cl.name = "TopModalCanvasLayer"
+		cl.layer = 100
+		add_child(cl)
+	var modals: Array[Control] = [
+		boss_card_overlay,
+		gender_change_overlay,
+		skill_draft_panel,
+		face_crop_modal,
+		_codex_panel,
+		_swap_picker_overlay,
+		_single_reroll_overlay,
+	]
+	for m in modals:
+		if m != null and is_instance_valid(m):
+			var was_unique: bool = m.unique_name_in_owner
+			m.reparent(cl, false)
+			m.owner = self
+			if was_unique:
+				m.unique_name_in_owner = true
+			m.set_anchors_preset(Control.PRESET_FULL_RECT)
+			m.z_index = 90
+
+
+func _setup_sub_tab_navigation() -> void:
+	if _main_scroll == null or get_node_or_null("SubTabBarPanel") != null:
+		return
+
+	var bar_panel := PanelContainer.new()
+	bar_panel.name = "SubTabBarPanel"
+	bar_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	bar_panel.offset_left = 0.0
+	bar_panel.offset_top = 0.0
+	bar_panel.offset_right = 0.0
+	bar_panel.offset_bottom = 58.0
+	var bar_sb := StyleBoxFlat.new()
+	bar_sb.bg_color = Color("#1c1112")
+	bar_sb.border_color = Color("#d97706")
+	bar_sb.border_width_bottom = 2
+	bar_sb.set_corner_radius_all(8)
+	bar_sb.content_margin_left = 6
+	bar_sb.content_margin_right = 6
+	bar_sb.content_margin_top = 5
+	bar_sb.content_margin_bottom = 5
+	bar_panel.add_theme_stylebox_override("panel", bar_sb)
+	add_child(bar_panel)
+
+	var hbox := HBoxContainer.new()
+	hbox.name = "SubTabHBox"
+	hbox.add_theme_constant_override("separation", 4)
+	bar_panel.add_child(hbox)
+
+	var defs: Array[Dictionary] = [
+		{"id": "status", "label": "สถานะ\n& เลื่อนขั้น"},
+		{"id": "bag", "label": "กระเป๋า\n& ตีบวก"},
+		{"id": "crew", "label": "ลูกน้อง\n5 สาย"},
+		{"id": "altar_market", "label": "หิ้งพระ\n& ตลาดมืด"},
+	]
+	for d in defs:
+		var sid: String = str(d["id"])
+		var btn := Button.new()
+		btn.name = "BtnSubTab_%s" % sid
+		btn.text = str(d["label"])
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 48)
+		btn.add_theme_font_size_override("font_size", 12)
+		btn.pressed.connect(select_sub_tab.bind(sid))
+		hbox.add_child(btn)
+		_sub_tab_buttons[sid] = btn
+
+		var dot := Panel.new()
+		dot.name = "RedDotBadge"
+		dot.visible = false
+		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dot.custom_minimum_size = Vector2(10, 10)
+		dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+		dot.offset_left = -14.0
+		dot.offset_top = 4.0
+		dot.offset_right = -4.0
+		dot.offset_bottom = 14.0
+		var dot_sb := StyleBoxFlat.new()
+		dot_sb.bg_color = Color("#ef4444")
+		dot_sb.border_color = Color("#fef08a")
+		dot_sb.set_border_width_all(1)
+		dot_sb.set_corner_radius_all(6)
+		dot.add_theme_stylebox_override("panel", dot_sb)
+		btn.add_child(dot)
+		_sub_tab_badges[sid] = dot
+
+	# Keep MainScroll in place (preserves all %UniqueName lookups!) and push top below sticky sub-tab bar
+	_main_scroll.offset_top = 62.0
+
+	# Add bottom breathing space inside ContentVBox so last card never clips
+	var content_vb: VBoxContainer = get_node_or_null("%ContentVBox") as VBoxContainer
+	if content_vb != null and content_vb.get_node_or_null("BottomSafeSpacer") == null:
+		var sp := Control.new()
+		sp.name = "BottomSafeSpacer"
+		sp.custom_minimum_size = Vector2(0, 24)
+		content_vb.add_child(sp)
+
+
+func get_active_sub_tab() -> String:
+	return _active_sub_tab
+
+
+func select_sub_tab(sub_id: String) -> void:
+	var valid: Array[String] = ["status", "bag", "crew", "altar_market"]
+	_active_sub_tab = sub_id if valid.has(sub_id) else "status"
+
+	var show_status: bool = (_active_sub_tab == "status")
+	var show_bag: bool = (_active_sub_tab == "bag")
+	var show_crew: bool = (_active_sub_tab == "crew")
+	var show_altar: bool = (_active_sub_tab == "altar_market")
+
+	if avatar_card != null:
+		avatar_card.visible = show_status
+	if evolution_card != null:
+		evolution_card.visible = show_status
+	if _stat_train_card != null:
+		_stat_train_card.visible = show_status
+	if inspection_card != null:
+		inspection_card.visible = show_status
+	if skills_card != null:
+		skills_card.visible = show_status
+	if equipment_card != null:
+		equipment_card.visible = show_bag
+	if _crew_drawer_card != null:
+		_crew_drawer_card.visible = show_crew
+	if _cash_sinks_card != null:
+		_cash_sinks_card.visible = show_crew
+	if _altar_market_card != null:
+		_altar_market_card.visible = show_altar
+
+	for sid in _sub_tab_buttons.keys():
+		var b: Button = _sub_tab_buttons[sid] as Button
+		if b == null:
+			continue
+		var active: bool = (str(sid) == _active_sub_tab)
+		_style_button(
+			b,
+			COLOR_CRIMSON if active else Color("#2e1e1e"),
+			Color("#FACC15") if active else Color("#78350f"),
+			COLOR_CREAM if active else Color("#e7dcc6")
+		)
+
+	if show_bag:
+		SaveManager.mark_bag_seen()
+		EventBus.badges_refresh_requested.emit()
+	if show_altar:
+		_refresh_altar_market_card()
+	if _main_scroll != null:
+		_main_scroll.scroll_vertical = 0
+	_refresh_sub_tab_badges()
+
+
+func _refresh_sub_tab_badges() -> void:
+	var st_dot: Control = _sub_tab_badges.get("status", null) as Control
+	if st_dot != null:
+		st_dot.visible = SaveManager.can_evolve_now() or SaveManager.get_pending_skill_drafts() > 0
+	var bag_dot: Control = _sub_tab_badges.get("bag", null) as Control
+	if bag_dot != null:
+		bag_dot.visible = SaveManager.has_bag_attention_badge()
 
 
 func _process(delta: float) -> void:
@@ -433,6 +627,7 @@ func _connect_signals() -> void:
 	EventBus.combos_updated.connect(_on_combos_updated)
 	EventBus.skill_draft_requested.connect(_on_skill_draft_requested)
 	EventBus.custom_face_updated.connect(_on_custom_face_updated)
+	EventBus.badges_refresh_requested.connect(_refresh_sub_tab_badges)
 	EventBus.stat_mastery_leveled_up.connect(func(_k: String, _lv: int, _v: int) -> void:
 		_refresh_avatar_and_stats()
 		_refresh_patch_b_cash_sinks()
@@ -446,6 +641,9 @@ func refresh_all() -> void:
 	_refresh_skills_and_combos()
 	_refresh_inspection_roll()
 	_refresh_equipment_and_inventory()
+	_refresh_patch_b_cash_sinks()
+	_refresh_altar_market_card()
+	_refresh_sub_tab_badges()
 
 
 func _refresh_avatar_and_stats() -> void:
@@ -512,9 +710,12 @@ func _refresh_avatar_and_stats() -> void:
 func _refresh_evolution() -> void:
 	var evo: Dictionary = SaveManager.get_evolution_status()
 	if bool(evo.get("is_max", false)):
+		evo_title_label.text = "ระบบเลื่อนขั้น 6 ขั้น — ถึงจุดสูงสุดแล้ว!"
 		evo_detail_label.text = "คุณก้าวสู่จุดสูงสุดแล้ว! ขั้น %d: เจ้าพ่อระดับตำนาน (ปลดล็อกออร่าทอง + บอดี้การ์ด + ช็อตซูมอาชีพขั้น 6 + 6 ช่องร่างกาย)" % int(evo.get("cur_tier", 6))
 		btn_evolve.text = "ระดับสูงสุดแล้ว (MAX TIER 6)"
 		btn_evolve.disabled = true
+		evolution_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+		_style_button(btn_evolve, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 		return
 
 	var next_tier: int = int(evo["next_tier"])
@@ -526,17 +727,21 @@ func _refresh_evolution() -> void:
 	var unlock_type: String = str(evo["unlock_type"])
 	var has_level: bool = bool(evo.get("has_level", evo.get("has_exp", false)))
 	var has_cash: bool = bool(evo["has_cash"])
-	var promo_s: int = int(evo.get("first_promo_guarantee_s", 0))
+	var ready_now: bool = has_level and has_cash
 
-	var lv_mark: String = "[ผ่าน]" if has_level else "[ยังไม่ครบ]"
-	var cash_mark: String = "[ผ่าน]" if has_cash else "[ยังไม่ครบ]"
-	var paid_line: String = "\n• สิทธิ์พิเศษ: บังคับใช้ บัตรเจ้าพ่อ (Paid Only)" if unlock_type == "paid_only" else "\n• สิทธิ์เลื่อนขั้น: ฟรี (Free)"
+	var promo_info: Dictionary = evo.get("first_promo_guarantee", {}) as Dictionary
+	var promo_s: int = int(promo_info.get("total_guaranteed_count", evo.get("first_promo_guarantee_s", 0)))
+
+	var lv_mark: String = "[ครบแล้ว]" if has_level else "[ยังไม่ครบ]"
+	var cash_mark: String = "[ครบแล้ว]" if has_cash else "[ยังไม่ครบ]"
+	var paid_line: String = "\n• สิทธิ์พิเศษ: ต้องใช้ บัตรเจ้าพ่อ (Paid Only)" if unlock_type == "paid_only" else "\n• การเลื่อนขั้น: กดยืนยันด้วยมือเองเท่านั้น (ไม่เลื่อนขั้นออโต้)"
 	var reward_line: String = ""
 	if promo_s > 0:
-		reward_line = "\n• การันตีเลื่อนขั้นครั้งแรก: อุปกรณ์เกรด S x%d ชิ้น (ไม่การันตี Legend/Mythic)" % promo_s
+		reward_line = "\n• รางวัลการันตีครั้งแรก: ชิ้นส่วนร่างกายเกรด S x%d ชิ้น!" % promo_s
 	if next_tier == 2:
-		reward_line += " + ปลดล็อกช่องรอยสัก (Tattoo)"
+		reward_line += "\n• ปลดล็อกใหม่: ช่องรอยสัก (Tattoo) + ตลาดมืด 2499"
 
+	evo_title_label.text = "★ พร้อมเลื่อนขั้นแล้ว! กดเลื่อนขั้นด้วยมือ ★" if ready_now else "ระบบเลื่อนขั้น 6 ขั้น (Level + Cash)"
 	evo_detail_label.text = "ขั้นถัดไป: ขั้น %d — %s\n• เลเวล: Lv.%d / Lv.%d %s\n• เงินสด Cash: %d / %d %s%s%s" % [
 		next_tier,
 		next_name,
@@ -550,12 +755,19 @@ func _refresh_evolution() -> void:
 		reward_line,
 	]
 
-	if unlock_type == "paid_only":
-		btn_evolve.text = "เลื่อนขั้นเป็น ขั้น %d (ต้องซื้อบัตรเจ้าพ่อ)" % next_tier
-		btn_evolve.disabled = not (has_level and has_cash)
+	if ready_now:
+		evolution_card.add_theme_stylebox_override("panel", _make_box(Color("#fef3c7"), Color("#f59e0b"), 10, 3))
+		_style_button(btn_evolve, Color("#d97706"), Color("#fef08a"), Color("#1a0c0c"))
 	else:
-		btn_evolve.text = "เลื่อนขั้นเป็น ขั้น %d (%s)" % [next_tier, next_name]
-		btn_evolve.disabled = not (has_level and has_cash)
+		evolution_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+		_style_button(btn_evolve, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+
+	if unlock_type == "paid_only":
+		btn_evolve.text = ("★ พร้อมเลื่อนขั้น %d! กดใช้บัตรเจ้าพ่อ ★" % next_tier) if ready_now else ("เลื่อนขั้นเป็น ขั้น %d (ต้องซื้อบัตรเจ้าพ่อ)" % next_tier)
+		btn_evolve.disabled = not ready_now
+	else:
+		btn_evolve.text = ("★ พร้อมเลื่อนขั้นแล้ว! กดเป็น ขั้น %d (%s) ★" % [next_tier, next_name]) if ready_now else ("เลื่อนขั้นเป็น ขั้น %d (%s)" % [next_tier, next_name])
+		btn_evolve.disabled = not ready_now
 
 
 func _refresh_inspection_roll() -> void:
@@ -1086,10 +1298,9 @@ func _on_evolve_pressed() -> void:
 	if bool(evo.get("ready_for_paid_modal", false)):
 		boss_card_overlay.visible = true
 		return
-	var res: Dictionary = SaveManager.evolve_next_tier(false)
+	var res: Dictionary = NetworkService.evolve_next_tier(false)
 	if bool(res.get("ok", false)):
-		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
-			kunio_avatar.call("play_raise_weapon")
+		_play_evolution_celebration(res)
 		refresh_all()
 
 
@@ -1099,11 +1310,40 @@ func _on_cancel_boss_card_pressed() -> void:
 
 func _on_confirm_boss_card_pressed() -> void:
 	boss_card_overlay.visible = false
-	var res: Dictionary = SaveManager.evolve_next_tier(true)
+	var res: Dictionary = NetworkService.evolve_next_tier(true)
 	if bool(res.get("ok", false)):
-		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
-			kunio_avatar.call("play_raise_weapon")
+		_play_evolution_celebration(res)
 		refresh_all()
+
+
+func _play_evolution_celebration(res: Dictionary) -> void:
+	if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
+		kunio_avatar.call("play_raise_weapon")
+	var audio: Node = get_node_or_null("/root/AudioManager")
+	if audio != null and audio.has_method("play_sfx"):
+		audio.call("play_sfx", "gacha_ssr")
+	var new_tier: int = int(res.get("new_tier", int(SaveManager.state.get("tier", 1))))
+	var t_name: String = str(res.get("tier_name", ConfigManager.get_tier_name(new_tier)))
+	var promo: Dictionary = res.get("promo_guarantee", {}) as Dictionary
+	var s_parts: Array = promo.get("guaranteed_slots", []) as Array
+	var detail_lines: PackedStringArray = PackedStringArray()
+	detail_lines.append("เลื่อนขั้นเป็น ขั้น %d: %s เรียบร้อย!" % [new_tier, t_name])
+	if not s_parts.is_empty():
+		detail_lines.append("รับการันตีอวัยวะเกรด S ทันที %d ชิ้น (%s)" % [s_parts.size(), ", ".join(s_parts)])
+	if new_tier == 2:
+		detail_lines.append("ปลดล็อก: ช่องรอยสัก (Tattoo) + ตลาดมืด 2499!")
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null:
+		if vfx.has_method("play_milestone_flash"):
+			vfx.call("play_milestone_flash", "เลื่อนขั้น %d สำเร็จ!" % new_tier, t_name)
+		if vfx.has_method("open_reveal_cutscene"):
+			vfx.call("open_reveal_cutscene", {
+				"source": "tier_evolution",
+				"rarity": "LEGEND" if new_tier >= 4 else "S",
+				"title": "เลื่อนขั้น %d: %s!" % [new_tier, t_name],
+				"detail": "\n".join(detail_lines),
+			})
+	EventBus.badges_refresh_requested.emit()
 
 
 func _on_toggle_lock_pressed(slot_id: String) -> void:
@@ -1589,34 +1829,61 @@ func _setup_patch_b_cash_sinks_and_codex() -> void:
 	if parent_vbox == null:
 		return
 
-	var card := PanelContainer.new()
-	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
-	parent_vbox.add_child(card)
+	# Card A (Status sub-tab): +1 Stat Training Card right below EvolutionCard
+	_stat_train_card = PanelContainer.new()
+	_stat_train_card.name = "StatTrainCard"
+	_stat_train_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+	parent_vbox.add_child(_stat_train_card)
+	if evolution_card != null:
+		parent_vbox.move_child(_stat_train_card, evolution_card.get_index() + 1)
+
+	var st_m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		st_m.add_theme_constant_override(side, 12)
+	_stat_train_card.add_child(st_m)
+
+	var st_vb := VBoxContainer.new()
+	st_vb.add_theme_constant_override("separation", 8)
+	st_m.add_child(st_vb)
+
+	var st_hdr := Label.new()
+	st_hdr.text = "ฝึก Stat 6 สาย (+1 หน่วย/เลเวล • มีหลอด EXP)"
+	st_hdr.add_theme_font_size_override("font_size", 15)
+	st_hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
+	st_vb.add_child(st_hdr)
+
+	_stat_train_grid = GridContainer.new()
+	_stat_train_grid.columns = 2
+	_stat_train_grid.add_theme_constant_override("h_separation", 6)
+	_stat_train_grid.add_theme_constant_override("v_separation", 6)
+	st_vb.add_child(_stat_train_grid)
+
+	_stat_train_feedback = Label.new()
+	_stat_train_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_stat_train_feedback.add_theme_font_size_override("font_size", 12)
+	_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
+	st_vb.add_child(_stat_train_feedback)
+
+	# Card B (Crew sub-tab): Turf Businesses, Corner Shop, Safe Deposit
+	_cash_sinks_card = PanelContainer.new()
+	_cash_sinks_card.name = "CashSinksCard"
+	_cash_sinks_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+	parent_vbox.add_child(_cash_sinks_card)
 
 	var margin := MarginContainer.new()
 	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
 		margin.add_theme_constant_override(side, 12)
-	card.add_child(margin)
+	_cash_sinks_card.add_child(margin)
 
 	var vbox := VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 8)
 	margin.add_child(vbox)
 
 	var header := Label.new()
-	header.text = "เผาเงินเกม (Cash Sinks) & สมุดสะสม Codex"
+	header.text = "กิจการซอย • ร้านโชห่วย • ตู้เซฟกันล้วง"
 	header.add_theme_font_size_override("font_size", 15)
 	header.add_theme_color_override("font_color", COLOR_CRIMSON)
 	vbox.add_child(header)
-
-	var btn_codex := Button.new()
-	btn_codex.text = "สมุดสะสม / หิ้งพระ 2499 (โบนัสถาวร)"
-	btn_codex.custom_minimum_size = Vector2(0, 38)
-	_style_button(btn_codex, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
-	btn_codex.pressed.connect(func() -> void:
-		if _codex_panel != null and _codex_panel.has_method("open_panel"):
-			_codex_panel.call("open_panel")
-	)
-	vbox.add_child(btn_codex)
 
 	_patch_b_box = VBoxContainer.new()
 	_patch_b_box.add_theme_constant_override("separation", 6)
@@ -1632,46 +1899,168 @@ func _setup_patch_b_cash_sinks_and_codex() -> void:
 	_refresh_patch_b_cash_sinks()
 
 
+func _setup_altar_and_market_card() -> void:
+	var parent_vbox: Node = equipment_card.get_parent()
+	if parent_vbox == null or _altar_market_card != null:
+		return
+	_altar_market_card = PanelContainer.new()
+	_altar_market_card.name = "AltarMarketCard"
+	_altar_market_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
+	parent_vbox.add_child(_altar_market_card)
+
+	var m := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		m.add_theme_constant_override(side, 12)
+	_altar_market_card.add_child(m)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	m.add_child(vb)
+
+	# Section 1: Teakwood Amulet Altar
+	var altar_panel := PanelContainer.new()
+	altar_panel.add_theme_stylebox_override("panel", _make_box(Color("#3f2314"), Color("#f59e0b"), 10, 2))
+	vb.add_child(altar_panel)
+	var am := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		am.add_theme_constant_override(side, 12)
+	altar_panel.add_child(am)
+	var avb := VBoxContainer.new()
+	avb.add_theme_constant_override("separation", 8)
+	am.add_child(avb)
+
+	var a_hdr := Label.new()
+	a_hdr.text = "หิ้งพระไม้สัก 2499 & สมุดสะสม (Codex)"
+	a_hdr.add_theme_font_size_override("font_size", 16)
+	a_hdr.add_theme_color_override("font_color", Color("#fde047"))
+	avb.add_child(a_hdr)
+
+	_altar_summary_lbl = Label.new()
+	_altar_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_altar_summary_lbl.add_theme_font_size_override("font_size", 13)
+	_altar_summary_lbl.add_theme_color_override("font_color", COLOR_CREAM)
+	avb.add_child(_altar_summary_lbl)
+
+	var a_btn_row := HBoxContainer.new()
+	a_btn_row.add_theme_constant_override("separation", 8)
+	avb.add_child(a_btn_row)
+
+	var btn_altar := Button.new()
+	btn_altar.name = "BtnOpenAltarPanel"
+	btn_altar.text = "เปิดหิ้งพระไม้สัก 2499"
+	btn_altar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_altar.custom_minimum_size = Vector2(0, 50)
+	btn_altar.add_theme_font_size_override("font_size", 14)
+	_style_button(btn_altar, Color("#b45309"), Color("#fde047"), COLOR_CREAM)
+	btn_altar.pressed.connect(func() -> void:
+		if _codex_panel != null and _codex_panel.has_method("open_panel"):
+			_codex_panel.call("open_panel", "altar")
+	)
+	a_btn_row.add_child(btn_altar)
+
+	var btn_codex := Button.new()
+	btn_codex.name = "BtnOpenCodexOverview"
+	btn_codex.text = "สมุดสะสม Codex"
+	btn_codex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_codex.custom_minimum_size = Vector2(0, 50)
+	btn_codex.add_theme_font_size_override("font_size", 14)
+	_style_button(btn_codex, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+	btn_codex.pressed.connect(func() -> void:
+		if _codex_panel != null and _codex_panel.has_method("open_panel"):
+			_codex_panel.call("open_panel", "overview")
+	)
+	a_btn_row.add_child(btn_codex)
+
+	# Section 2: Closed-Loop Gems Black Market
+	var market_panel := PanelContainer.new()
+	market_panel.add_theme_stylebox_override("panel", _make_box(Color("#27113b"), Color("#FACC15"), 10, 2))
+	vb.add_child(market_panel)
+	var mm := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		mm.add_theme_constant_override(side, 12)
+	market_panel.add_child(mm)
+	var mvb := VBoxContainer.new()
+	mvb.add_theme_constant_override("separation", 8)
+	mm.add_child(mvb)
+
+	var m_hdr := Label.new()
+	m_hdr.text = "ตลาดมืด 2499 (ซื้อขายอุปกรณ์ด้วย Gems)"
+	m_hdr.add_theme_font_size_override("font_size", 16)
+	m_hdr.add_theme_color_override("font_color", Color("#FACC15"))
+	mvb.add_child(m_hdr)
+
+	_market_summary_lbl = Label.new()
+	_market_summary_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_market_summary_lbl.add_theme_font_size_override("font_size", 13)
+	_market_summary_lbl.add_theme_color_override("font_color", COLOR_CREAM)
+	mvb.add_child(_market_summary_lbl)
+
+	var btn_market := Button.new()
+	btn_market.name = "BtnEnterBlackMarket"
+	btn_market.text = "เข้าสู่ ตลาดมืด 2499 (ซื้อขายด้วย Gems)"
+	btn_market.custom_minimum_size = Vector2(0, 52)
+	btn_market.add_theme_font_size_override("font_size", 15)
+	_style_button(btn_market, Color("#7e22ce"), Color("#FACC15"), COLOR_CREAM)
+	btn_market.pressed.connect(func() -> void: EventBus.open_black_market_requested.emit())
+	mvb.add_child(btn_market)
+
+	_refresh_altar_market_card()
+
+
+func _refresh_altar_market_card() -> void:
+	if _altar_summary_lbl != null:
+		var codex: Dictionary = SaveManager.get_codex_summary()
+		var am_owned: int = (codex.get("amulets", []) as Array).size()
+		var am_total: int = maxi(int(codex.get("amulets_total", 20)), 1)
+		var altar_pct: float = float(codex.get("amulet_altar_bonus_pct", 0.0)) * 100.0
+		var items_owned: int = (codex.get("items", []) as Array).size()
+		var items_total: int = maxi(int(codex.get("items_total", 40)), 1)
+		_altar_summary_lbl.text = "พระเครื่องบนหิ้ง: %d / %d องค์  |  โบนัส All-Stat ถาวร: +%.0f%%\nสมุดสะสมไอเทม: %d / %d ชิ้น (ยิ่งสะสมเยอะ พลังยิ่งพุ่ง)" % [
+			am_owned, am_total, altar_pct, items_owned, items_total,
+		]
+	if _market_summary_lbl != null:
+		var tier_num: int = int(SaveManager.state.get("tier", 1))
+		var lv_num: int = int(SaveManager.state.get("level", 1))
+		var gems_num: int = int(SaveManager.state.get("gems", 0))
+		var unlocked: bool = tier_num >= 2 or lv_num >= 10
+		var lock_txt: String = "ปลดล็อกพร้อมใช้งานแล้ว!" if unlocked else "ปลดล็อกที่ ขั้น 2 หรือ Lv.10 (ปัจจุบัน ขั้น %d / Lv.%d)" % [tier_num, lv_num]
+		_market_summary_lbl.text = "สถานะ: %s\nเพชรในตัว: %d Gems • ซื้อขายไอเทมไม่ผูกมัดด้วย Gems ภายในเกมเท่านั้น (ภาษีตลาด 10%%)" % [lock_txt, gems_num]
+
+
 func _refresh_patch_b_cash_sinks() -> void:
+	# 1. Stat training grid (Status sub-tab)
+	if _stat_train_grid != null:
+		for ch in _stat_train_grid.get_children():
+			ch.queue_free()
+		for skey in STAT_KEYS:
+			var btn := Button.new()
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn.custom_minimum_size = Vector2(0, 50)
+			var m: Dictionary = SaveManager.get_stat_mastery(skey)
+			var slv: int = int(m.get("level", 1))
+			var sexp: int = int(m.get("exp", 0))
+			var sreq: int = int(m.get("exp_to_next", 60))
+			var sval: int = int(SaveManager.computed_stats.get(skey, slv))
+			var cost: int = SaveManager.get_stat_training_cost(skey)
+			btn.text = "%s %d • Lv.%d (+1)\nEXP %d/%d | %d$" % [skey, sval, slv, sexp, sreq, cost]
+			btn.tooltip_text = SaveManager.get_stat_effect_summary(skey)
+			btn.add_theme_font_size_override("font_size", 11)
+			_style_button(btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
+			btn.pressed.connect(func() -> void:
+				var res: Dictionary = NetworkService.train_stat(skey)
+				if _stat_train_feedback != null:
+					if bool(res.get("ok", false)):
+						_stat_train_feedback.text = "อัป %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
+					else:
+						_stat_train_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %d)" % [skey, int(res.get("cost", cost))]
+				_refresh_patch_b_cash_sinks()
+			)
+			_stat_train_grid.add_child(btn)
+
 	if _patch_b_box == null:
 		return
 	for ch in _patch_b_box.get_children():
 		ch.queue_free()
-
-	# 1. Stat training (6 base stats — integer +1 per level & Stat Mastery EXP)
-	var t_lbl := Label.new()
-	t_lbl.text = "ฝึก Stat (+1 หน่วย/เลเวล • ราคา x1.4) + เก็บ EXP จากการเล่น"
-	t_lbl.add_theme_font_size_override("font_size", 12)
-	t_lbl.add_theme_color_override("font_color", COLOR_GOLD)
-	_patch_b_box.add_child(t_lbl)
-
-	var t_grid := GridContainer.new()
-	t_grid.columns = 2
-	t_grid.add_theme_constant_override("h_separation", 6)
-	t_grid.add_theme_constant_override("v_separation", 6)
-	_patch_b_box.add_child(t_grid)
-	for skey in STAT_KEYS:
-		var btn := Button.new()
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var m: Dictionary = SaveManager.get_stat_mastery(skey)
-		var slv: int = int(m.get("level", 1))
-		var sexp: int = int(m.get("exp", 0))
-		var sreq: int = int(m.get("exp_to_next", 60))
-		var sval: int = int(SaveManager.computed_stats.get(skey, slv))
-		var cost: int = SaveManager.get_stat_training_cost(skey)
-		btn.text = "%s %d • Lv.%d (+1)\nEXP %d/%d | %d$" % [skey, sval, slv, sexp, sreq, cost]
-		btn.tooltip_text = SaveManager.get_stat_effect_summary(skey)
-		btn.add_theme_font_size_override("font_size", 11)
-		_style_button(btn, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
-		btn.pressed.connect(func() -> void:
-			var res: Dictionary = NetworkService.train_stat(skey)
-			if bool(res.get("ok", false)):
-				_patch_b_feedback.text = "อัป %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
-			else:
-				_patch_b_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %d)" % [skey, int(res.get("cost", cost))]
-			_refresh_patch_b_cash_sinks()
-		)
-		t_grid.add_child(btn)
 
 	# 2. Corner shop buffs (4 buffs)
 	var s_lbl := Label.new()
@@ -1692,6 +2081,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 		var rem: int = int(ceil(SaveManager.get_corner_shop_buff_remaining(bid)))
 		var btn := Button.new()
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 44)
 		btn.text = "%s (%d$)%s" % [bname, bcost, (" • %ds" % rem) if rem > 0 else ""]
 		_style_button(btn, Color("#0f766e") if rem > 0 else COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 		btn.pressed.connect(func() -> void:
@@ -1717,6 +2107,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 	_patch_b_box.add_child(safe_row)
 	var btn_dep := Button.new()
 	btn_dep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_dep.custom_minimum_size = Vector2(0, 44)
 	btn_dep.text = "ฝาก 1,000$ (หัก %d%%)" % fee_pct
 	_style_button(btn_dep, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	btn_dep.pressed.connect(func() -> void:
@@ -1727,6 +2118,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 	safe_row.add_child(btn_dep)
 	var btn_wd := Button.new()
 	btn_wd.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_wd.custom_minimum_size = Vector2(0, 44)
 	btn_wd.text = "ถอน 1,000$"
 	_style_button(btn_wd, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	btn_wd.pressed.connect(func() -> void:
@@ -1747,6 +2139,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 	biz_hdr.add_child(biz_lbl)
 	var btn_collect_biz := Button.new()
 	btn_collect_biz.text = "เก็บรายได้"
+	btn_collect_biz.custom_minimum_size = Vector2(96, 40)
 	_style_button(btn_collect_biz, COLOR_OK, COLOR_GOLD, COLOR_CREAM)
 	btn_collect_biz.pressed.connect(func() -> void:
 		var res: Dictionary = SaveManager.collect_turf_businesses(60.0)
@@ -1775,6 +2168,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 		if damaged:
 			var btn_rep := Button.new()
 			btn_rep.text = "ซ่อม (%d$)" % SaveManager.get_turf_business_repair_cost(bid)
+			btn_rep.custom_minimum_size = Vector2(0, 38)
 			_style_button(btn_rep, COLOR_WARN, COLOR_GOLD, COLOR_CREAM)
 			btn_rep.pressed.connect(func() -> void:
 				var res: Dictionary = SaveManager.repair_turf_business(bid)
@@ -1785,6 +2179,7 @@ func _refresh_patch_b_cash_sinks() -> void:
 
 		var btn_up := Button.new()
 		btn_up.text = "อัป (%d$)" % up_cost
+		btn_up.custom_minimum_size = Vector2(88, 38)
 		_style_button(btn_up, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 		btn_up.pressed.connect(func() -> void:
 			var res: Dictionary = SaveManager.upgrade_turf_business(bid)

@@ -129,6 +129,10 @@ signal item_repaired(item_data: Dictionary)
 signal black_market_updated()
 @warning_ignore("unused_signal")
 signal open_black_market_requested()
+@warning_ignore("unused_signal")
+signal open_character_subtab_requested(subtab_id: String)
+@warning_ignore("unused_signal")
+signal badges_refresh_requested()
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

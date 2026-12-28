@@ -17,7 +17,7 @@ const HELP_TOPICS: Dictionary = {
 		"title": "คู่มือ: เดินซอย 2499",
 		"subtitle": "2 เลนส์ลุยซอย — ล้วงกระเป๋า + ออโต้ตี 10 เวฟ",
 		"bullets": [
-			{"icon": "res://assets/parts/hand_icon.webp", "text": "เลนหลัง (ฟุตบาท): มีขาโจ๋เดินผ่าน กด [ล้วง/ขโมย!] เพื่อฉก Cash และลุ้นดรอปอุปกรณ์สวมใส่ (1%–10%)"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "เลนหลัง (ฟุตบาท): มีขาโจ๋เดินผ่าน กด [ล้วง/ขโมย!] แบบกะจังหวะมือ การันตี Shard 1–3 ชิ้นตาม Stage (โซนทอง x2!) + ลุ้นไอเทมเต็ม 2.5%–5.0%"},
 			{"icon": "res://assets/parts/arm_icon.webp", "text": "เลนหน้า (ถนนหลัก): ตัวละครจะออโต้ลุยเวฟ 1–8, ดวลคู่ปรับเวฟ 9 และปราบบอสเวฟ 10 เพื่อขึ้น Stage ใหม่"},
 			{"icon": "res://assets/ui/move_rapid_fist.webp", "text": "ท่าไม้ตาย & เกจ AURA: กดปล่อยท่าไม้ตายหรืออัปเลเวลท่าไม้ตายเพื่อเคลียร์ฝูงศัตรูไวขึ้น"},
 			{"icon": "res://assets/ui/icon_cash.webp", "text": "Flash Hot-Time: เหตุการณ์พิเศษ 15 นาที (ไฟดับ / สายตรวจพัก / รถคว่ำ) ช่วยบัฟล้วงและคูณเงิน"},
@@ -28,19 +28,19 @@ const HELP_TOPICS: Dictionary = {
 		"subtitle": "สเตตัสเลขจำนวนเต็ม (+1 ตรงไปตรงมา) + ฝึกสเตตัสอัตโนมัติ",
 		"bullets": [
 			{"icon": "res://assets/parts/arm_icon.webp", "text": "PWR (แขน): เพิ่มดาเมจหมัด (+3/แต้ม) และเพิ่ม Max HP (+6/แต้ม) | AGI (ขา): ตีไวขึ้น หลบหลีก และลดคูลดาวน์ล้วง"},
-			{"icon": "res://assets/parts/hand_icon.webp", "text": "DEX (มือ): เพิ่มความแม่นยำ โอกาสล้วงสำเร็จ และดันเรตดรอปไอเทม (สูงสุด 10%)"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "DEX (มือ): ขยายโซนเขียว/ทองตอนล้วงกระเป๋า เพิ่มความแม่นยำ และโอกาสล้วงสำเร็จ"},
 			{"icon": "res://assets/parts/face_icon.webp", "text": "CHA (หน้า): เพิ่มเงินที่ได้รับ & ค่าตัวบิดดิ้ง | LCK (ผม): เพิ่มโอกาสคริติคอล & คูณ EXP"},
 			{"icon": "res://assets/parts/tattoo_icon.webp", "text": "AURA (รอยสัก — ปลดขั้น 2): ชาร์จเกจท่าไม้ตายไว บัฟทีมยกพวกตี 5v5 และเพิ่ม Max HP (+4/แต้ม)"},
 		],
 	},
 	"equipment": {
-		"title": "คู่มือ: อุปกรณ์ 4 หมวด & หิ้งพระ",
-		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่อง (หมวดละไม่เกิน 1 ชิ้น)",
+		"title": "คู่มือ: กระเป๋าอุปกรณ์ ตีบวก & ผสมดาว",
+		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่องจาก 4 หมวด • ผสมดาว 1★–5★ & ตีบวก +1..+10",
 		"bullets": [
 			{"icon": "res://assets/items/weapon/wp_iron_pipe.webp", "text": "4 หมวดอุปกรณ์: อาวุธ (PWR/DEX), พระเครื่อง (AURA/LCK), แต่งกาย (AGI/CHA), ของขิง (CHA/AURA)"},
 			{"icon": "res://assets/items/amulet/am_silver_naga_2499.webp", "text": "หิ้งพระ 2499: พระเครื่องระดับ S+ มีพุทธคุณพิเศษ (เหนียว! กันดาเมจ / แคล้วคลาด! รอดตาย) + สะสมครบชุดได้บัฟถาวร +1%/องค์"},
-			{"icon": "res://assets/ui/shard_s.webp", "text": "ย่อยของซ้ำ & หลอมเศษ (Shards): ย่อยไอเทมเกรด A/S/LEGEND ที่ซ้ำเป็นเศษเพื่อหลอมไอเทมระดับ S / LEGEND / MYTHIC"},
-			{"icon": "res://assets/parts/hand_icon.webp", "text": "หาของจากไหน?: กด [ล้วง/ขโมย!] ในซอย ปราบบอสเวฟ 10 หรือสะสมเศษมาหลอมในหน้านี้"},
+			{"icon": "res://assets/ui/shard_s.webp", "text": "หลอม Shard 6 เกรด (C/B/A/S/LEGEND/MYTHIC): เก็บ Shard จากการล้วงกระเป๋าในซอย แล้วนำมาหลอมเลือกหมวดหรือตีบวก +1..+10"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "ผสมดาว 1★→5★: ใช้ไอเทมชื่อเดียวกันและดาวเท่ากัน 2 ชิ้นเพื่อเลื่อนดาวพร้อมปลดออร่าพิเศษ (คงระดับตีบวกสูงสุดไว้!)"},
 		],
 	},
 	"activities": {
@@ -133,16 +133,23 @@ func _on_close_pressed() -> void:
 static func show_topic(host: Node, topic_id: String) -> Control:
 	if host == null:
 		return null
-	var root_canvas: Node = host.get_tree().current_scene if host.get_tree() != null and host.get_tree().current_scene != null else host
-	var existing: Control = root_canvas.get_node_or_null("InfoPopupModal") as Control
+	var vfx: Node = host.get_node_or_null("/root/VfxManager")
+	var target_parent: Node = null
+	if vfx != null and vfx.has_method("get_modal_layer"):
+		target_parent = vfx.call("get_modal_layer") as Node
+	if target_parent == null:
+		target_parent = host.get_tree().current_scene if host.get_tree() != null and host.get_tree().current_scene != null else host
+	var existing: Control = target_parent.get_node_or_null("InfoPopupModal") as Control
 	if existing == null or not is_instance_valid(existing):
 		var packed: PackedScene = load(INFO_POPUP_SCENE_PATH) as PackedScene
 		if packed == null:
 			return null
 		existing = packed.instantiate() as Control
 		existing.name = "InfoPopupModal"
-		root_canvas.add_child(existing)
-	root_canvas.move_child(existing, root_canvas.get_child_count() - 1)
+		existing.z_index = 95
+		target_parent.add_child(existing)
+		existing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	target_parent.move_child(existing, target_parent.get_child_count() - 1)
 	if existing.has_method("open_topic"):
 		existing.call("open_topic", topic_id)
 	return existing

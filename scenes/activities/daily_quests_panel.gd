@@ -67,6 +67,7 @@ func refresh() -> void:
 		btn.pressed.connect(_on_claim_chest_pressed.bind(req_pts))
 		chests_row.add_child(btn)
 
+	btn_close.custom_minimum_size = Vector2(0, 48)
 	for ch in quests_list.get_children():
 		ch.queue_free()
 	for q_var in st.get("quests", []):
@@ -77,7 +78,7 @@ func refresh() -> void:
 		row.add_theme_font_size_override("font_size", 12)
 		row.add_theme_color_override("font_color", COLOR_OK if done else COLOR_DARK)
 		row.text = "%s %s (%d/%d) • +%d แต้ม" % [
-			"[OK]"if done else "",
+			"[สำเร็จ]" if done else "•",
 			str(q.get("name", "")),
 			int(q.get("current", 0)),
 			int(q.get("target", 1)),
@@ -97,6 +98,7 @@ func refresh() -> void:
 		ch.queue_free()
 	var btn_free := Button.new()
 	btn_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_free.custom_minimum_size = Vector2(0, 48)
 	btn_free.text = "รับสายฟรี Lv.%d" % bp_lv
 	_style_btn(btn_free, COLOR_CRIMSON, COLOR_GOLD)
 	btn_free.pressed.connect(_on_claim_bp_pressed.bind(bp_lv, false))
@@ -104,6 +106,7 @@ func refresh() -> void:
 
 	var btn_paid := Button.new()
 	btn_paid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_paid.custom_minimum_size = Vector2(0, 48)
 	btn_paid.text = "รับพรีเมียม Lv.%d" % bp_lv
 	btn_paid.disabled = not has_bp
 	_style_btn(btn_paid, COLOR_GOLD if has_bp else COLOR_MUTED, COLOR_CRIMSON)

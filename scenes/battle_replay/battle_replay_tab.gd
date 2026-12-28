@@ -136,6 +136,7 @@ var _camera_base_pos: Vector2 = Vector2(252.0, 170.0)
 var _camera_tween: Tween
 var _shake_tween: Tween
 var _flash_tween: Tween
+var _mounted_modals: Array[Control] = []
 
 
 func _ready() -> void:
@@ -144,8 +145,27 @@ func _ready() -> void:
 	_build_reaction_buttons()
 	_connect_signals()
 	_setup_patch_b_arena_and_war()
+	_mount_battle_modals_on_top_layer()
 	_setup_help_button()
 	refresh_all()
+
+
+func _exit_tree() -> void:
+	for m in _mounted_modals:
+		if m != null and is_instance_valid(m):
+			m.queue_free()
+	_mounted_modals.clear()
+
+
+func _mount_battle_modals_on_top_layer() -> void:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx == null or not vfx.has_method("attach_modal"):
+		return
+	for m in [_arena_panel, summary_overlay, spotlight_overlay]:
+		if m != null and is_instance_valid(m):
+			vfx.call("attach_modal", m, 90)
+			if not _mounted_modals.has(m):
+				_mounted_modals.append(m)
 
 
 func _setup_help_button() -> void:
@@ -1427,7 +1447,7 @@ func _setup_patch_b_arena_and_war() -> void:
 
 	var btn_arena := Button.new()
 	btn_arena.text = "เปิดเวทีมวยสนาม (PvE Tower 1–100+ / PvP 5 ตั๋ว)"
-	btn_arena.custom_minimum_size = Vector2(0, 38)
+	btn_arena.custom_minimum_size = Vector2(0, 48)
 	_style_button(btn_arena, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	btn_arena.pressed.connect(func() -> void:
 		if _arena_panel != null and _arena_panel.has_method("open_panel"):
