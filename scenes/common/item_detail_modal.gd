@@ -481,6 +481,32 @@ func refresh() -> void:
 	elif int(data.get("enhance", 0)) < 10:
 		var next_enh: int = int(data.get("enhance", 0)) + 1
 		var ecost: Dictionary = ConfigManager.get_enhance_cost(rar, next_enh)
+		var stone_g: String = str(ecost.get("stone_grade", rar))
+		var stones_req: int = int(ecost.get("stones_cost", 1))
+		var stones_have: int = SaveManager.get_enhance_stone_count(stone_g)
+		var enh_cash: int = int(ecost.get("cash_cost", 300))
+
+		# Patch H: Show Enhance Stone stock & next-level cost strip
+		var stone_bar := HBoxContainer.new()
+		stone_bar.name = "EnhanceStoneCostBar"
+		stone_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+		stone_bar.add_theme_constant_override("separation", 6)
+		var st_tex: Texture2D = UIStyle2499.get_enhance_stone_tex(stone_g)
+		if st_tex != null:
+			var st_icon := TextureRect.new()
+			st_icon.texture = st_tex
+			st_icon.custom_minimum_size = Vector2(24, 24)
+			st_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			st_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			stone_bar.add_child(st_icon)
+		var st_lbl := Label.new()
+		st_lbl.text = "หินตีบวก %s: %d/%d ก้อน • ใช้ %d Cash" % [stone_g, stones_have, stones_req, enh_cash]
+		st_lbl.add_theme_font_size_override("font_size", 14)
+		st_lbl.add_theme_color_override("font_color", Color("#15803d") if stones_have >= stones_req else Color("#b91c1c"))
+		stone_bar.add_child(st_lbl)
+		_actions_grid.add_child(stone_bar)
+		_actions_grid.move_child(stone_bar, 0)
+
 		var btn_enh := Button.new()
 		btn_enh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn_enh.custom_minimum_size = Vector2(0, 52)
@@ -505,7 +531,7 @@ func refresh() -> void:
 						_show_feedback("ตีบวกพลาดแต่ปลอดภัย คงระดับ +%d!" % int(eres.get("new_enhance", 0)), Color("#b45309"))
 					item_changed.emit()
 				else:
-					_show_feedback("ตีบวกไม่ได้: %s" % str(eres.get("reason", "ทรัพยากรไม่พอ")), Color("#b91c1c"))
+					_show_feedback(SaveManager.format_enhance_error_th(eres), Color("#b91c1c"))
 				refresh()
 			)
 		row1.add_child(btn_enh)
@@ -541,7 +567,7 @@ func refresh() -> void:
 						_show_feedback("ผสมดาวสำเร็จ! เลื่อนเป็น %d ดาว!" % int(mres.get("new_star", next_s)), Color("#15803d"))
 						item_changed.emit()
 					else:
-						_show_feedback("ผสมดาวไม่ได้: %s" % str(mres.get("reason", "Cash ไม่พอ")), Color("#b91c1c"))
+						_show_feedback(SaveManager.format_merge_error_th(mres), Color("#b91c1c"))
 					refresh()
 				)
 		row2.add_child(btn_merge)

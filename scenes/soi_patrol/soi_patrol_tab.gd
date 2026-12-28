@@ -368,6 +368,9 @@ func _connect_signals() -> void:
 	EventBus.auto_log_posted.connect(_on_auto_log_posted)
 	EventBus.flash_hot_time_changed.connect(_on_hot_time_changed)
 	EventBus.stat_mastery_leveled_up.connect(_on_stat_mastery_leveled_up)
+	EventBus.stage_changed.connect(_on_stage_changed_bg)
+	EventBus.enhance_stones_changed.connect(func(_es: Dictionary) -> void: _refresh_quick_bag_badge())
+	EventBus.cash_sinks_updated.connect(_refresh_cooldown_and_stamina)
 
 
 func _on_stat_mastery_leveled_up(stat_key: String, _new_level: int, _total_value: int) -> void:
@@ -398,6 +401,114 @@ func refresh_all() -> void:
 var _bg_tile_sprites: Array[Sprite2D] = []
 var _is_bg_scrolling: bool = true
 var _player_anim_mode: String = "walk"
+var _current_bg_path: String = "res://assets/bg/soi_1956_bg.webp"
+var _current_district_id: String = ""
+var _last_district_banner_title: String = ""
+var _district_banner_node: Control = null
+var _last_enemy_attack_anim: String = ""
+var _last_player_attack_range: String = "melee"
+
+
+func get_current_bg_path() -> String:
+	return _current_bg_path
+
+
+func get_last_district_banner_title() -> String:
+	return _last_district_banner_title
+
+
+func get_last_enemy_attack_anim() -> String:
+	return _last_enemy_attack_anim
+
+
+func get_last_player_attack_range() -> String:
+	return _last_player_attack_range
+
+
+func _on_stage_changed_bg(new_stage: int) -> void:
+	_apply_stage_background(new_stage, true)
+
+
+func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
+	var info: Dictionary = ConfigManager.get_stage_district_info(stage_num)
+	var bg_path: String = str(info.get("bg_path", "res://assets/bg/soi_1956_bg.webp"))
+	var district_id: String = str(info.get("id", "district_1_10"))
+	var district_name: String = str(info.get("name_th", "ซอยสภากาแฟ 2499"))
+	var prev_district: String = _current_district_id
+	_current_district_id = district_id
+	_current_bg_path = bg_path
+
+	if ResourceLoader.exists(bg_path) and _bg_tile_sprites.size() >= 2:
+		var bg_tex: Texture2D = load(bg_path) as Texture2D
+		if bg_tex != null:
+			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
+			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
+			var scale_x: float = STAGE_SCROLL_WIDTH / tex_w
+			var crop_y: float = maxf(tex_h * 0.28, 0.0)
+			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
+			var scale_y: float = 410.0 / maxf(crop_h, 1.0)
+			for spr in _bg_tile_sprites:
+				if is_instance_valid(spr):
+					spr.texture = bg_tex
+					spr.region_enabled = true
+					spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
+					spr.scale = Vector2(scale_x, scale_y)
+
+	if show_banner and not prev_district.is_empty() and prev_district != district_id:
+		_show_district_transition_banner(district_name, stage_num)
+
+
+func _show_district_transition_banner(district_name: String, stage_num: int) -> void:
+	var banner_txt: String = "เข้าสู่ย่านใหม่ (Stage %d): %s" % [stage_num, district_name]
+	_last_district_banner_title = banner_txt
+	EventBus.post_auto_log(banner_txt, "stage")
+	if patrol_stage_panel == null or not is_instance_valid(patrol_stage_panel):
+		return
+	if _district_banner_node != null and is_instance_valid(_district_banner_node):
+		_district_banner_node.queue_free()
+		_district_banner_node = null
+
+	var banner := PanelContainer.new()
+	banner.name = "DistrictTransitionBanner"
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.z_index = 60
+	banner.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	banner.offset_left = 18.0
+	banner.offset_right = -18.0
+	banner.offset_top = 56.0
+	banner.offset_bottom = 104.0
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#7f1d1d")
+	st.border_color = Color("#facc15")
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(8)
+	banner.add_theme_stylebox_override("panel", st)
+
+	var lbl := Label.new()
+	lbl.text = banner_txt
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_color_override("font_color", Color("#fef08a"))
+	lbl.add_theme_color_override("font_outline_color", Color("#1c1917"))
+	lbl.add_theme_constant_override("outline_size", 3)
+	banner.add_child(lbl)
+
+	patrol_stage_panel.add_child(banner)
+	_district_banner_node = banner
+
+	banner.modulate.a = 0.0
+	var tw: Tween = create_tween()
+	tw.tween_property(banner, "modulate:a", 1.0, 0.22)
+	tw.tween_interval(2.4)
+	tw.tween_property(banner, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(banner):
+			banner.queue_free()
+		if _district_banner_node == banner:
+			_district_banner_node = null
+	)
 
 
 func _build_parallax_street() -> void:
@@ -442,6 +553,7 @@ func _build_parallax_street() -> void:
 			layer_road.add_child(curb)
 			var lane_shade := _make_rect_poly(Rect2(0.0, 354.0, STAGE_SCROLL_WIDTH, 60.0), Color(0.10, 0.08, 0.06, 0.22))
 			layer_road.add_child(lane_shade)
+			_apply_stage_background(SaveManager.get_current_stage(), false)
 			return
 
 	# Fallback procedural layers if background asset is unavailable
@@ -922,11 +1034,18 @@ func _refresh_cooldown_and_stamina() -> void:
 	var bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
 	var chance_pct: float = SaveManager.get_steal_success_chance(target_tier) * 100.0
 	var drop_pct: float = SaveManager.get_steal_item_drop_rate(cur_stage) * 100.0
-	steal_odds_label.text = "ล้วง ~%.0f%% | การันตี 1–3 Shard (%s • ทอง x2) | ไอเทมเต็ม %.1f%%" % [
+	steal_odds_label.text = "ล้วง ~%.0f%% | เศษ 1–3 + ลุ้นหินตีบวก (%s • ทอง 100%%) | เต็ม %.1f%%" % [
 		chance_pct,
 		str(bracket.get("primary_shard", "C")),
 		drop_pct,
 	]
+	var cash_refill_info: Dictionary = SaveManager.get_daily_cash_steal_refill_info()
+	var cash_rem: int = int(cash_refill_info.get("remaining_today", 0))
+	var cash_lim: int = int(cash_refill_info.get("daily_limit", 3))
+	if cash_rem > 0:
+		btn_oliang.text = "เติมล้วง %d$ (%d/%d)" % [int(cash_refill_info.get("current_cash_cost", 5000)), cash_rem, cash_lim]
+	else:
+		btn_oliang.text = "ซดโอเลี้ยง (15 Gems)"
 
 
 func _refresh_hot_time_banner() -> void:
@@ -1127,6 +1246,16 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 
 
 func _on_oliang_pressed() -> void:
+	var cash_info: Dictionary = SaveManager.get_daily_cash_steal_refill_info()
+	if int(cash_info.get("remaining_today", 0)) > 0:
+		var c_res: Dictionary = NetworkService.buy_daily_cash_shop_item("cash_steal_refill")
+		if bool(c_res.get("ok", false)):
+			_play_sfx("coin")
+			_spawn_floating_text("เติมพลังล้วงเต็ม %d/%d (-%d$)!" % [int(c_res.get("steal_max", 5)), int(c_res.get("steal_max", 5)), int(c_res.get("cash_spent", 0))], Vector2(105.0, 132.0), COLOR_GOLD_BRIGHT)
+			_refresh_cooldown_and_stamina()
+		else:
+			_spawn_floating_text(str(c_res.get("message_th", "Cash ไม่พอสำหรับคูปองเติมพลังล้วง!")), Vector2(115.0, 132.0), COLOR_WARN)
+		return
 	var res: Dictionary = SaveManager.buy_oliang_energy_drink()
 	if bool(res.get("ok", false)):
 		_spawn_floating_text("ซดโอเลี้ยง! รีเซ็ต CD + แต้มเต็ม", Vector2(120.0, 132.0), COLOR_GOLD_BRIGHT)
@@ -1790,8 +1919,13 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	var atk_curve: float = float(diff_cfg.get("atk_mult", 1.0))
 	var boss_hp_curve: float = float(diff_cfg.get("boss_hp_mult", 4.2))
 	var slot_idx: int = _active_enemies.size()
+	var enemy_attack_range: String = str(enemy_data.get("attack_range", "melee")).strip_edges().to_lower()
+	var enemy_attack_anim: String = str(enemy_data.get("attack_anim", "street_combo")).strip_edges().to_lower()
 	var stop_x: float = RIVAL_BOSS_STOP_X if (is_boss or is_rival) else (SWARM_STOP_BASE_X + float(slot_idx) * SWARM_SLOT_SPACING_X)
-	stop_x = minf(stop_x, 420.0)
+	if enemy_attack_range == "ranged":
+		stop_x = clampf(PLAYER_BASE_X + 180.0 + float(slot_idx) * 20.0, PLAYER_BASE_X + 180.0, 420.0)
+	else:
+		stop_x = minf(stop_x, 420.0)
 	var lane_y: float = FRONT_LANE_Y - (6.0 if is_boss else 0.0) + float((slot_idx % 2) * 8 - 4)
 
 	var max_hp: float = 100.0
@@ -1845,6 +1979,8 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		"data": enemy_data,
 		"is_boss": is_boss,
 		"is_rival": is_rival,
+		"attack_range": enemy_attack_range,
+		"attack_anim": enemy_attack_anim,
 		"hp": max_hp,
 		"max_hp": max_hp,
 		"x": SWARM_SPAWN_X,
@@ -1891,15 +2027,20 @@ func _get_front_enemy() -> Dictionary:
 
 
 func _recompute_enemy_stop_positions() -> void:
-	var slot: int = 0
+	var melee_slot: int = 0
+	var ranged_slot: int = 0
 	for ent in _active_enemies:
 		if bool(ent.get("dying", false)):
 			continue
-		if bool(ent.get("is_boss", false)) or bool(ent.get("is_rival", false)):
+		var arng: String = str(ent.get("attack_range", "melee")).strip_edges().to_lower()
+		if arng == "ranged":
+			ent["stop_x"] = clampf(PLAYER_BASE_X + 180.0 + float(ranged_slot) * 20.0, PLAYER_BASE_X + 180.0, 420.0)
+			ranged_slot += 1
+		elif bool(ent.get("is_boss", false)) or bool(ent.get("is_rival", false)):
 			ent["stop_x"] = RIVAL_BOSS_STOP_X
 		else:
-			ent["stop_x"] = minf(SWARM_STOP_BASE_X + float(slot) * SWARM_SLOT_SPACING_X, 420.0)
-			slot += 1
+			ent["stop_x"] = minf(SWARM_STOP_BASE_X + float(melee_slot) * SWARM_SLOT_SPACING_X, 420.0)
+			melee_slot += 1
 
 
 func get_rare_weapon_combo_step() -> int:
@@ -1942,8 +2083,14 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 	var weapon: Dictionary = _get_equipped_weapon_dict()
 	var wid: String = str(weapon.get("item_id", weapon.get("id", "")))
 	var rar: String = str(weapon.get("rarity", "C")).to_upper()
+	var weapon_icon: String = str(weapon.get("icon_path", ""))
+	var weapon_range: String = str(weapon.get("attack_range", "")).strip_edges().to_lower()
+	if weapon_range != "ranged" and weapon_range != "melee":
+		weapon_range = ConfigManager.get_weapon_attack_range(wid) if not wid.is_empty() else "melee"
+	_last_player_attack_range = weapon_range
 	var is_rare_weapon: bool = rar in ["S", "LEGEND", "MYTHIC"]
-	var is_ranged_rare: bool = wid in ["wp_gold_sandal", "wp_gold_guitar", "wp_boss_shotgun"]
+	var is_ranged_weapon: bool = (weapon_range == "ranged")
+	var is_ranged_rare: bool = is_ranged_weapon and (wid in ["wp_gold_sandal", "wp_gold_guitar", "wp_boss_shotgun"])
 
 	var step: int = 0
 	if is_rare_weapon:
@@ -1980,8 +2127,18 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.10, _player_base_scale.y * 0.92), 0.06)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.12)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.12)
-				if vfx != null and vfx.has_method("spawn_projectile_trail") and _enemies_root != null:
-					vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, slash_col, "linear", 0.18)
+				if vfx != null and _enemies_root != null:
+					if vfx.has_method("spawn_ranged_projectile"):
+						vfx.call("spawn_ranged_projectile", _enemies_root, hand_pos, contact_pos, {
+							"icon_path": weapon_icon,
+							"color": slash_col,
+							"duration": 0.20,
+							"arc_height": 22.0 if wid == "wp_gold_sandal" else 0.0,
+							"spin_rad": 14.0 if wid == "wp_gold_sandal" else 2.0,
+							"is_crit": is_crit,
+						})
+					elif vfx.has_method("spawn_projectile_trail"):
+						vfx.call("spawn_projectile_trail", _enemies_root, hand_pos, contact_pos, slash_col, "linear", 0.18)
 			1:
 				# Hit 2: Boomerang 2-target arc (sandal) / Golden Soundwave Chord (guitar) / Wide Buckshot Blast (shotgun)
 				_last_choreography_tag = "%s_hit2_special" % wid
@@ -2085,6 +2242,25 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 						vfx.call("spawn_shockwave_ring", _enemies_root, Vector2(tx, FRONT_LANE_Y + 12.0), slash_col, 130.0)
 					if vfx.has_method("spawn_dust_puff"):
 						vfx.call("spawn_dust_puff", _enemies_root, Vector2(tx, FRONT_LANE_Y + 26.0), 14)
+	elif is_ranged_weapon:
+		# === STANDARD RANGED WEAPON (e.g. wp_glass_bottle): Safe-distance throw/shoot + spinning Projectile VFX ===
+		_last_choreography_tag = "%s_ranged_throw" % (wid if not wid.is_empty() else "ranged")
+		_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.88, _player_base_scale.y * 1.12), 0.05)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 8.0, 0.05)
+		_player_lunge_tween.tween_property(player_avatar, "position:x", _player_base_pos.x + 14.0, 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.08, _player_base_scale.y * 0.94), 0.06)
+		_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.12)
+		_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.12)
+		if vfx != null and vfx.has_method("spawn_ranged_projectile") and _enemies_root != null:
+			vfx.call("spawn_ranged_projectile", _enemies_root, hand_pos, contact_pos, {
+				"icon_path": weapon_icon,
+				"shape": "circle",
+				"color": Color("#4ade80") if wid == "wp_glass_bottle" else slash_col,
+				"duration": 0.22,
+				"arc_height": 32.0,
+				"spin_rad": 14.0,
+				"is_crit": is_crit,
+			})
 	else:
 		# === WEIGHTY STANDARD ATTACK: Anticipation Squash -> Dash Lunge + Slash Trail -> Hitstop ===
 		_last_choreography_tag = "standard_heavy_lunge"
@@ -2422,7 +2598,12 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		atk_interval = 0.25
 
 	var front_e: Dictionary = _get_front_enemy()
-	var front_in_melee: bool = not front_e.is_empty() and float(front_e.get("x", SWARM_SPAWN_X)) <= float(front_e.get("stop_x", SWARM_STOP_BASE_X)) + 36.0
+	var eq_w: Dictionary = _get_equipped_weapon_dict()
+	var eq_wid: String = str(eq_w.get("item_id", eq_w.get("id", "")))
+	var player_is_ranged: bool = str(eq_w.get("attack_range", ConfigManager.get_weapon_attack_range(eq_wid) if not eq_wid.is_empty() else "melee")).to_lower() == "ranged"
+	var front_x: float = float(front_e.get("x", SWARM_SPAWN_X)) if not front_e.is_empty() else SWARM_SPAWN_X
+	var front_stop_x: float = float(front_e.get("stop_x", SWARM_STOP_BASE_X)) if not front_e.is_empty() else SWARM_STOP_BASE_X
+	var front_in_melee: bool = not front_e.is_empty() and (front_x <= front_stop_x + 36.0 or (player_is_ranged and front_x <= 430.0))
 	_attack_accum += delta
 	if _attack_accum >= atk_interval and front_in_melee:
 		_attack_accum = 0.0
@@ -2455,11 +2636,8 @@ func _enemy_perform_attack(ent: Dictionary, bypass_qte: bool = false) -> void:
 			_start_perfect_counter_qte(ent, raw_dmg * 1.45)
 			return
 
-	# Enemy lunge forward toward player
-	var node: Node2D = ent.get("node", null) as Node2D
-	if node != null and is_instance_valid(node):
-		var cur_x: float = float(ent.get("x", 240.0))
-		ent["x"] = maxf(cur_x - 16.0, PLAYER_BASE_X + 52.0)
+	# Patch H: Unique enemy attack choreography (Melee vs Ranged)
+	_play_enemy_attack_animation(ent)
 
 	# Animal trait: temple_monkey steals 5–15 Cash on hit!
 	if str(edata.get("trait", "")) == "cash_thief":
@@ -2478,6 +2656,173 @@ func _enemy_perform_attack(ent: Dictionary, bypass_qte: bool = false) -> void:
 		_trigger_screen_shake(4.5, 0.14)
 
 	apply_incoming_damage(raw_dmg, is_boss_or_rival, false)
+
+
+func _play_enemy_attack_animation(ent: Dictionary) -> void:
+	var edata: Dictionary = ent.get("data", {}) as Dictionary
+	var anim_id: String = str(ent.get("attack_anim", edata.get("attack_anim", "street_combo"))).strip_edges().to_lower()
+	if anim_id.is_empty():
+		anim_id = "street_combo"
+	_last_enemy_attack_anim = anim_id
+
+	var node: Node2D = ent.get("node", null) as Node2D
+	var visual: Node2D = ent.get("visual", node) as Node2D
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	var ex: float = float(ent.get("x", 240.0))
+	var ey: float = float(ent.get("y", FRONT_LANE_Y))
+	var from_pos := Vector2(ex - 14.0, ey - 26.0)
+	var to_pos := _player_base_pos + Vector2(12.0, -24.0)
+
+	match anim_id:
+		"dive_bomb":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-36.0, -44.0), 0.10)
+				tw.tween_property(visual, "position", Vector2(to_pos.x - ex + 26.0, -8.0), 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.20).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
+				vfx.call("spawn_impact_starburst", _enemies_root, to_pos, Color("#f8fafc"), false)
+		"throw_banana":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "rotation_degrees", 16.0, 0.08)
+				tw.tween_property(visual, "rotation_degrees", -18.0, 0.08)
+				tw.tween_property(visual, "rotation_degrees", 0.0, 0.12)
+			if vfx != null and vfx.has_method("spawn_ranged_projectile") and _enemies_root != null:
+				vfx.call("spawn_ranged_projectile", _enemies_root, from_pos, to_pos, {
+					"shape": "banana",
+					"color": Color("#facc15"),
+					"duration": 0.28,
+					"arc_height": 54.0,
+					"spin_rad": 14.0,
+				})
+		"sonic_ring":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position:y", -18.0, 0.10)
+				tw.tween_property(visual, "position:y", 0.0, 0.14)
+			if vfx != null and vfx.has_method("spawn_ranged_projectile") and _enemies_root != null:
+				vfx.call("spawn_ranged_projectile", _enemies_root, from_pos, to_pos, {
+					"shape": "sonic_ring",
+					"color": Color("#a855f7"),
+					"duration": 0.25,
+					"arc_height": 0.0,
+					"spin_rad": 6.0,
+				})
+		"throw_basket":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position:x", 10.0, 0.07)
+				tw.tween_property(visual, "position:x", -14.0, 0.09)
+				tw.tween_property(visual, "position:x", 0.0, 0.12)
+			if vfx != null and vfx.has_method("spawn_ranged_projectile") and _enemies_root != null:
+				vfx.call("spawn_ranged_projectile", _enemies_root, from_pos, to_pos, {
+					"shape": "basket",
+					"color": Color("#d97706"),
+					"duration": 0.26,
+					"arc_height": 26.0,
+					"spin_rad": 16.0,
+				})
+		"whistle_baton":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "scale", Vector2(1.12, 0.90), 0.08)
+				tw.tween_property(visual, "scale", Vector2(1.0, 1.0), 0.14)
+			if vfx != null and _enemies_root != null:
+				if vfx.has_method("spawn_shockwave_ring"):
+					vfx.call("spawn_shockwave_ring", _enemies_root, from_pos, Color("#38bdf8"), 78.0)
+				if vfx.has_method("spawn_ranged_projectile"):
+					vfx.call("spawn_ranged_projectile", _enemies_root, from_pos, to_pos, {
+						"shape": "baton",
+						"color": Color("#38bdf8"),
+						"duration": 0.24,
+						"arc_height": 14.0,
+						"spin_rad": 18.0,
+					})
+		"pounce_bite":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "scale", Vector2(1.15, 0.80), 0.07)
+				tw.tween_property(visual, "position", Vector2(-34.0, -22.0), 0.10)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.14)
+				tw.parallel().tween_property(visual, "scale", Vector2(1.0, 1.0), 0.14)
+		"claw_backflip":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position:x", -28.0, 0.06)
+				tw.tween_property(visual, "position:x", -14.0, 0.05)
+				tw.tween_property(visual, "position:x", -32.0, 0.06)
+				tw.tween_property(visual, "rotation_degrees", 360.0, 0.20)
+				tw.parallel().tween_property(visual, "position", Vector2.ZERO, 0.20)
+				tw.tween_callback(func() -> void:
+					if is_instance_valid(visual):
+						visual.rotation_degrees = 0.0
+				)
+		"air_spur_kick":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-12.0, -42.0), 0.10)
+				tw.tween_property(visual, "position", Vector2(-38.0, -14.0), 0.08)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.14)
+		"wing_rapid_peck":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				for _i in range(3):
+					tw.tween_property(visual, "position:x", -26.0, 0.05)
+					tw.tween_property(visual, "position:x", -4.0, 0.05)
+				tw.tween_property(visual, "position:x", 0.0, 0.08)
+		"tail_whip":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "rotation_degrees", -24.0, 0.08)
+				tw.tween_property(visual, "position:x", -30.0, 0.09)
+				tw.parallel().tween_property(visual, "rotation_degrees", 18.0, 0.09)
+				tw.tween_property(visual, "position:x", 0.0, 0.14)
+				tw.parallel().tween_property(visual, "rotation_degrees", 0.0, 0.14)
+			if vfx != null and vfx.has_method("spawn_dust_puff") and _enemies_root != null:
+				vfx.call("spawn_dust_puff", _enemies_root, Vector2(ex - 20.0, ey + 18.0), 10)
+			_trigger_screen_shake(5.0, 0.16)
+		"bull_charge":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position:x", 14.0, 0.10)
+				tw.tween_property(visual, "position:x", -44.0, 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				tw.tween_property(visual, "position:x", 0.0, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			if vfx != null and vfx.has_method("spawn_dust_puff") and _enemies_root != null:
+				vfx.call("spawn_dust_puff", _enemies_root, Vector2(ex, ey + 20.0), 14)
+			_trigger_screen_shake(7.5, 0.22)
+		"zigzag_sting":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-18.0, -24.0), 0.06)
+				tw.tween_property(visual, "position", Vector2(-34.0, 6.0), 0.06)
+				tw.tween_property(visual, "position", Vector2(-14.0, -16.0), 0.06)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.10)
+		"scurry_nip":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-28.0, -10.0), 0.06)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.10)
+		"flying_kick":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-36.0, -28.0), 0.09)
+				tw.parallel().tween_property(visual, "rotation_degrees", -22.0, 0.09)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.15)
+				tw.parallel().tween_property(visual, "rotation_degrees", 0.0, 0.15)
+		"tiger_slash", "alpha_maul":
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position", Vector2(-42.0, -18.0), 0.09)
+				tw.tween_property(visual, "position", Vector2.ZERO, 0.16)
+			if vfx != null and vfx.has_method("spawn_slash_arc") and _enemies_root != null:
+				vfx.call("spawn_slash_arc", _enemies_root, to_pos, Color("#ef4444"), 54.0, 120.0, 240.0, 11.0, 0.20)
+			_trigger_screen_shake(6.0, 0.18)
+		_:
+			if visual != null and is_instance_valid(visual):
+				var tw: Tween = create_tween()
+				tw.tween_property(visual, "position:x", -24.0, 0.07)
+				tw.tween_property(visual, "position:x", 0.0, 0.12)
 
 
 func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force_invuln_block: bool = false) -> Dictionary:
@@ -2942,6 +3287,11 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
 	if is_boss:
 		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
+		var boss_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(SaveManager.get_current_stage())
+		var boss_stone_grade: String = str(boss_bracket.get("primary_shard", "C")).strip_edges().to_upper()
+		var boss_stone_amt: int = randi_range(1, 2)
+		NetworkService.grant_enhance_stones(boss_stone_grade, boss_stone_amt, "boss")
+		_spawn_floating_text("+%d หินตีบวกเกรด %s!" % [boss_stone_amt, boss_stone_grade], Vector2(180.0, 186.0), ConfigManager.get_rarity_color(boss_stone_grade), 14)
 
 	NetworkService.grant_combat_reward(cash_gain, exp_gain, reward_shards, "boss" if is_boss else ("wave9" if is_rival else "wave"))
 	NetworkService.grant_stat_exp("CHA", 5)

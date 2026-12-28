@@ -71,7 +71,7 @@ func _setup_auto_save_timer() -> void:
 func _create_default_state() -> Dictionary:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
 	var brawl_max: int = int(stamina_cfg.get("brawl_max", 5))
 
 	var default_gender: String = "male"
@@ -127,6 +127,8 @@ func _create_default_state() -> Dictionary:
 		"tutorial_first_steal_done": false,
 		"tier_guarantees_claimed": [],
 		"shards": {"C": 0, "B": 0, "A": 0, "S": 0, "LEGEND": 0, "MYTHIC": 0},
+		"enhance_stones": {"C": 0, "B": 0, "A": 0, "S": 0, "LEGEND": 0, "MYTHIC": 0},
+		"daily_cash_shop": {"day": "", "counts": {}},
 		"item_shards": {},
 		"single_part_cash_reroll": {"day": "", "count": 0},
 		"black_market_listings": [],
@@ -351,6 +353,37 @@ func _normalize_onboarding_and_gender_fields() -> void:
 		bp_dict["tattoo"] = null
 	state["body_parts"] = bp_dict
 
+	# Patch H migration: ensure enhance_stones (6 grades) and daily_cash_shop exist
+	var es_raw: Variant = state.get("enhance_stones", {})
+	var es_dict: Dictionary = es_raw as Dictionary if es_raw is Dictionary else {}
+	for g_key in ["C", "B", "A", "S", "LEGEND", "MYTHIC"]:
+		es_dict[g_key] = maxi(int(es_dict.get(g_key, 0)), 0)
+	state["enhance_stones"] = es_dict
+
+	var dcs_raw: Variant = state.get("daily_cash_shop", {})
+	var dcs_dict: Dictionary = dcs_raw as Dictionary if dcs_raw is Dictionary else {}
+	if not (dcs_dict.get("counts", null) is Dictionary):
+		dcs_dict["counts"] = {}
+	if not dcs_dict.has("day"):
+		dcs_dict["day"] = ""
+	state["daily_cash_shop"] = dcs_dict
+
+	# Patch H migration: ensure inventory & equipped weapons have attack_range from catalog
+	var inv_raw: Variant = state.get("inventory", [])
+	if inv_raw is Array:
+		var inv_arr: Array = inv_raw as Array
+		for i in range(inv_arr.size()):
+			if inv_arr[i] is Dictionary:
+				inv_arr[i] = normalize_equipment_instance(inv_arr[i] as Dictionary)
+		state["inventory"] = inv_arr
+	var eq_raw: Variant = state.get("equipment", {})
+	if eq_raw is Dictionary:
+		var eq_dict: Dictionary = eq_raw as Dictionary
+		for cat_k in eq_dict.keys():
+			if eq_dict[cat_k] is Dictionary and not (eq_dict[cat_k] as Dictionary).is_empty():
+				eq_dict[cat_k] = normalize_equipment_instance(eq_dict[cat_k] as Dictionary)
+		state["equipment"] = eq_dict
+
 
 func complete_onboarding(gender: String, player_name: String, province: String, selected_parts: Dictionary) -> Dictionary:
 	var valid_genders: Array[String] = ConfigManager.get_genders()
@@ -493,7 +526,7 @@ func _process_active_tick(delta_sec: float) -> void:
 func _refill_stamina(now_ts: int) -> bool:
 	var changed: bool = false
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
 	var steal_refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 2100)), 1)
 	var brawl_max: int = int(stamina_cfg.get("brawl_max", 5))
 	var brawl_refill_sec: int = maxi(int(stamina_cfg.get("brawl_refill_sec", 1200)), 1)
@@ -840,10 +873,10 @@ func recalculate_stats() -> Dictionary:
 	var total_lck: int = int(stats["LCK"])
 	var total_aura: int = int(stats["AURA"])
 
-	var base_max_hp: float = 100.0 + float(player_lv * 18) + float(total_pwr * 6) + float(total_aura * 4)
+	var base_max_hp: float = 100.0 + 18.0 + float(maxi(player_lv - 1, 0) * 11) + float(total_pwr * 6) + float(total_aura * 4)
 	var hp_mult: float = 1.0 + float(stats["brawl_hp_pct"]) + altar_bonus_pct
 	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 100)
-	stats["base_dmg"] = 12 + (total_pwr * 3)
+	stats["base_dmg"] = 8 + int(round(float(total_pwr) * 2.15))
 	stats["atk_speed_bonus"] = float(total_agi) * 0.03
 	stats["accuracy_bonus"] = float(total_dex) * 0.005
 	stats["crit_chance_stat"] = float(total_lck) * 0.005 + float(stats["crew_crit_bonus"])
@@ -987,7 +1020,7 @@ func get_stamina_snapshot() -> Dictionary:
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	return {
 		"steal_current": int(stamina_dict.get("steal_current", 0)),
-		"steal_max": int(stamina_cfg.get("steal_max", 3)),
+		"steal_max": int(stamina_cfg.get("steal_max", 5)),
 		"brawl_current": int(stamina_dict.get("brawl_current", 0)),
 		"brawl_max": int(stamina_cfg.get("brawl_max", 5)),
 	}
@@ -1618,7 +1651,7 @@ func has_combo(combo_id: String) -> bool:
 
 func get_steal_stamina_refill_remaining() -> int:
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
 	var refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 2100)), 1)
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	var steal_cur: int = int(stamina_dict.get("steal_current", steal_max))
@@ -1682,7 +1715,7 @@ func buy_oliang_energy_drink() -> Dictionary:
 	add_gems(-OLIANG_DRINK_GEM_COST)
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	stamina_dict["steal_current"] = steal_max
 	stamina_dict["steal_last_ts"] = now_ts
@@ -1751,7 +1784,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		return {"ok": false, "reason": "no_stamina", "refill_remaining": get_steal_stamina_refill_remaining()}
 
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 3))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
 	if steal_cur >= steal_max:
 		stamina_dict["steal_last_ts"] = now_ts
 	if not is_first_steal_ftue:
@@ -1800,6 +1833,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"cash_gained": 0,
 		"fine_paid": 0,
 		"shards_gained": {},
+		"enhance_stones_gained": {},
 		"dropped_item": {},
 		"is_rare_celebration": false,
 		"pending_counter": {},
@@ -1870,6 +1904,19 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 			"item_shards_total": item_sh_total,
 			"item_shards_req": item_sh_req,
 		}
+
+		# Patch H: Pickpocket drops Enhance Stones (100% on Gold sweet spot, 50% on normal/green)
+		var drop_stone_ok: bool = (clean_zone == "gold") or (randf() < 0.50)
+		if drop_stone_ok:
+			var stone_grade: String = shard_rarity
+			var stone_amt: int = randi_range(1, 2) if clean_zone == "gold" else 1
+			var stone_total: int = add_enhance_stones(stone_grade, stone_amt)
+			result["enhance_stones_gained"] = {
+				"grade": stone_grade,
+				"amount": stone_amt,
+				"total": stone_total,
+				"icon_path": ConfigManager.get_enhance_stone_icon_path(stone_grade),
+			}
 
 		# Track consecutive steals -> 3 in a row posts a Wanted Poster via NetworkService!
 		var streak: int = int(state.get("steal_consecutive_count", 0)) + 1
@@ -4270,6 +4317,80 @@ func add_shards(shard_type: String, amount: int) -> void:
 	EventBus.shards_changed.emit(shards)
 
 
+func get_enhance_stones() -> Dictionary:
+	var raw: Variant = state.get("enhance_stones", {})
+	var d: Dictionary = raw as Dictionary if raw is Dictionary else {}
+	return {
+		"C": maxi(int(d.get("C", 0)), 0),
+		"B": maxi(int(d.get("B", 0)), 0),
+		"A": maxi(int(d.get("A", 0)), 0),
+		"S": maxi(int(d.get("S", 0)), 0),
+		"LEGEND": maxi(int(d.get("LEGEND", 0)), 0),
+		"MYTHIC": maxi(int(d.get("MYTHIC", 0)), 0),
+	}
+
+
+func get_enhance_stone_count(grade: String) -> int:
+	var key: String = grade.strip_edges().to_upper()
+	return int(get_enhance_stones().get(key, 0))
+
+
+func add_enhance_stones(grade: String, amount: int) -> int:
+	var key: String = grade.strip_edges().to_upper()
+	if not (key in ["C", "B", "A", "S", "LEGEND", "MYTHIC"]):
+		return 0
+	var stones: Dictionary = get_enhance_stones()
+	stones[key] = maxi(int(stones.get(key, 0)) + amount, 0)
+	state["enhance_stones"] = stones
+	EventBus.enhance_stones_changed.emit(stones)
+	return int(stones[key])
+
+
+func format_enhance_error_th(res: Dictionary) -> String:
+	var msg: String = str(res.get("message_th", "")).strip_edges()
+	if not msg.is_empty():
+		return msg
+	var reason: String = str(res.get("reason", ""))
+	match reason:
+		"not_enough_enhance_stones", "not_enough_shards":
+			var sg: String = str(res.get("stone_grade", res.get("shard_type", "C")))
+			var req: int = int(res.get("stones_cost", res.get("shards_cost", 1)))
+			var have: int = int(res.get("stones_have", get_enhance_stone_count(sg)))
+			return "หินตีบวกเกรด %s ไม่พอ! ต้องการ %d ก้อน (มี %d ก้อน)" % [sg, req, have]
+		"not_enough_cash":
+			return "Cash ไม่พอ! ต้องการ %d Cash" % int(res.get("cash_cost", 0))
+		"item_broken":
+			return "อุปกรณ์ชำรุดอยู่ กรุณาซ่อมก่อนตีบวก"
+		"max_enhance_reached":
+			return "ตีบวกถึงระดับสูงสุดแล้ว!"
+		"not_found":
+			return "ไม่พบอุปกรณ์นี้ในกระเป๋า"
+		_:
+			return "ไม่สามารถตีบวกได้ในขณะนี้"
+
+
+func format_merge_error_th(res: Dictionary) -> String:
+	var msg: String = str(res.get("message_th", "")).strip_edges()
+	if not msg.is_empty():
+		return msg
+	var reason: String = str(res.get("reason", ""))
+	match reason:
+		"not_enough_cash":
+			return "Cash ไม่พอสำหรับผสมดาว! ต้องการ %d Cash" % int(res.get("cash_fee", 0))
+		"item_broken":
+			return "อุปกรณ์ชำรุดอยู่ ไม่สามารถผสมดาวได้"
+		"max_star_reached":
+			return "อุปกรณ์นี้ถึง 5 ดาวสูงสุดแล้ว!"
+		"star_mismatch":
+			return "ต้องใช้อุปกรณ์ชนิดเดียวกันและระดับดาวเท่ากัน 2 ชิ้น"
+		"item_id_mismatch":
+			return "ต้องใช้อุปกรณ์รุ่นเดียวกัน 2 ชิ้นในการผสมดาว"
+		"not_found", "invalid_uids":
+			return "ไม่พบชิ้นส่วนซ้ำที่พร้อมผสมดาวในกระเป๋า"
+		_:
+			return "ไม่สามารถผสมดาวได้ในขณะนี้"
+
+
 func get_item_shards() -> Dictionary:
 	var raw: Variant = state.get("item_shards", {})
 	var out: Dictionary = {}
@@ -4507,7 +4628,7 @@ func craft_item_from_shards(target_rarity: String, chosen_slot_id: String = "") 
 	if int(shards.get(rarity_key, 0)) < shards_req:
 		return {"ok": false, "reason": "not_enough_shards", "shards_req": shards_req}
 	if int(state.get("cash", 0)) < cash_fee:
-		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee}
+		return {"ok": false, "reason": "not_enough_cash", "cash_fee": cash_fee, "message_th": "Cash ไม่พอสำหรับผสมดาว! ต้องการ %d Cash" % cash_fee}
 
 	var slot_to_craft: String = ""
 	var norm_choice: String = ConfigManager.normalize_equipment_category(chosen_slot_id)
@@ -4682,7 +4803,7 @@ func get_player_max_hp() -> int:
 	var lv: int = maxi(int(state.get("level", 1)), 1)
 	var pwr: int = int(computed_stats.get("PWR", 1))
 	var aura: int = int(computed_stats.get("AURA", 1))
-	return maxi(100 + (lv * 18) + (pwr * 6) + (aura * 4), 100)
+	return maxi(100 + 18 + (maxi(lv - 1, 0) * 11) + (pwr * 6) + (aura * 4), 100)
 
 
 func get_stat_effect_summary(stat_key: String) -> String:
@@ -4690,7 +4811,7 @@ func get_stat_effect_summary(stat_key: String) -> String:
 	var val: int = int(computed_stats.get(clean_key, 0))
 	match clean_key:
 		"PWR":
-			return "DMG +%d • HP +%d" % [val * 3, val * 6]
+			return "DMG +%d • HP +%d" % [int(round(float(val) * 2.15)), val * 6]
 		"AGI":
 			return "ตีไว +%.2f/วิ • ลด CD ล้วง" % (float(val) * 0.03)
 		"DEX":
@@ -5435,7 +5556,7 @@ func claim_daily_share_reward() -> Dictionary:
 	if oliang_gain > 0:
 		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
 		var stam_dict: Dictionary = state.get("stamina", {})
-		stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 3))
+		stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 5))
 		state["stamina"] = stam_dict
 		state["steal_cooldown_end_ts"] = 0.0
 		_emit_stamina_sync()
@@ -5593,7 +5714,7 @@ func claim_daily_quest_chest(chest_points: int) -> Dictionary:
 	if oliang_gain > 0:
 		var now_ts: int = int(Time.get_unix_time_from_system())
 		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
-		var steal_max: int = int(stam_cfg.get("steal_max", 3))
+		var steal_max: int = int(stam_cfg.get("steal_max", 5))
 		var stam_dict: Dictionary = state.get("stamina", {})
 		stam_dict["steal_current"] = steal_max
 		stam_dict["steal_last_ts"] = now_ts
@@ -6387,6 +6508,11 @@ func normalize_equipment_instance(item_data: Dictionary) -> Dictionary:
 	d["enhance"] = clampi(int(d.get("enhance", 0)), 0, 10)
 	d["broken_until_ts"] = maxi(int(d.get("broken_until_ts", 0)), 0)
 	d["bound"] = bool(d.get("bound", false))
+	var cat_norm: String = str(d.get("category", d.get("slot_id", ""))).strip_edges().to_lower()
+	if cat_norm == "weapon":
+		var cur_rng: String = str(d.get("attack_range", "")).strip_edges().to_lower()
+		if cur_rng != "ranged" and cur_rng != "melee":
+			d["attack_range"] = ConfigManager.get_weapon_attack_range(iid)
 	return d
 
 
@@ -6490,7 +6616,7 @@ func find_merge_candidates(item_uid: String) -> Array[Dictionary]:
 
 func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 	if uid_a.is_empty() or uid_b.is_empty() or uid_a == uid_b:
-		return {"ok": false, "reason": "invalid_uids"}
+		return {"ok": false, "reason": "invalid_uids", "message_th": "ไม่พบชิ้นส่วนซ้ำที่พร้อมผสมดาวในกระเป๋า"}
 	var inv: Array = state.get("inventory", [])
 	var idx_a: int = _find_inventory_index_by_uid(uid_a)
 	var idx_b: int = _find_inventory_index_by_uid(uid_b)
@@ -6501,21 +6627,21 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 	var item_b: Dictionary = normalize_equipment_instance(inv[idx_b] as Dictionary)
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	if is_item_broken(item_a, now_ts) or is_item_broken(item_b, now_ts):
-		return {"ok": false, "reason": "item_broken"}
+		return {"ok": false, "reason": "item_broken", "message_th": "อุปกรณ์ชำรุดอยู่ ไม่สามารถผสมดาวได้"}
 
 	var id_a: String = str(item_a.get("item_id", ""))
 	var id_b: String = str(item_b.get("item_id", ""))
 	if id_a.is_empty() or id_a != id_b:
-		return {"ok": false, "reason": "item_id_mismatch"}
+		return {"ok": false, "reason": "item_id_mismatch", "message_th": "ต้องใช้อุปกรณ์รุ่นเดียวกัน 2 ชิ้นในการผสมดาว"}
 
 	var star_a: int = int(item_a.get("star", 1))
 	var star_b: int = int(item_b.get("star", 1))
 	if star_a != star_b:
-		return {"ok": false, "reason": "star_mismatch"}
+		return {"ok": false, "reason": "star_mismatch", "message_th": "ต้องใช้อุปกรณ์ระดับดาวเท่ากัน 2 ชิ้นในการผสมดาว"}
 
 	var max_star: int = int(ConfigManager.get_star_merge_config().get("max_star", 5))
 	if star_a >= max_star:
-		return {"ok": false, "reason": "max_star_reached"}
+		return {"ok": false, "reason": "max_star_reached", "message_th": "อุปกรณ์นี้ถึง 5 ดาวสูงสุดแล้ว!"}
 
 	var new_star: int = star_a + 1
 	var rarity: String = str(item_a.get("rarity", "C")).strip_edges().to_upper()
@@ -6560,11 +6686,11 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 		EventBus.post_auto_log(broadcast_msg, "star_merge_5")
 	else:
 		EventBus.post_auto_log(
-			"%s ผสมดาวสำเร็จ! %s → %d★ (%s • +%d%% Stat)" % [
+			"%s ผสมดาวสำเร็จ! %s → %d ดาว (%s • +%d%% Stat)" % [
 				player_name,
 				item_name,
 				new_star,
-				str(aura_info.get("name_th", "%d★" % new_star)),
+				str(aura_info.get("name_th", "%d ดาว" % new_star)),
 				int(round(float(aura_info.get("stat_bonus_pct", 0.0)) * 100.0)),
 			],
 			"equipment"
@@ -6588,7 +6714,7 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Dictionary:
 	var idx: int = _find_inventory_index_by_uid(item_uid)
 	if idx < 0:
-		return {"ok": false, "reason": "not_found"}
+		return {"ok": false, "reason": "not_found", "message_th": "ไม่พบอุปกรณ์นี้ในกระเป๋า"}
 
 	var inv: Array = state.get("inventory", [])
 	var item: Dictionary = normalize_equipment_instance(inv[idx] as Dictionary)
@@ -6597,6 +6723,7 @@ func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Diction
 		return {
 			"ok": false,
 			"reason": "item_broken",
+			"message_th": "อุปกรณ์กำลังชำรุด กรุณาซ่อมก่อนตีบวก",
 			"broken_until_ts": int(item.get("broken_until_ts", 0)),
 			"remaining_sec": get_item_break_remaining_sec(item, now_ts),
 		}
@@ -6605,25 +6732,39 @@ func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Diction
 	var max_enh: int = int(enh_cfg.get("max_enhance", 10))
 	var cur_enh: int = int(item.get("enhance", 0))
 	if cur_enh >= max_enh:
-		return {"ok": false, "reason": "max_enhance_reached"}
+		return {"ok": false, "reason": "max_enhance_reached", "message_th": "ตีบวกถึงระดับสูงสุด (+%d) แล้ว!" % max_enh}
 
 	var target_lv: int = cur_enh + 1
 	var rarity: String = str(item.get("rarity", "C")).strip_edges().to_upper()
 	var cost_info: Dictionary = ConfigManager.get_enhance_cost(rarity, target_lv)
 	var cash_cost: int = int(cost_info["cash_cost"])
-	var shard_type: String = str(cost_info["shard_type"])
-	var shards_cost: int = int(cost_info["shards_cost"])
+	var stone_grade: String = str(cost_info.get("stone_grade", cost_info.get("shard_type", rarity)))
+	var stones_cost: int = int(cost_info.get("stones_cost", cost_info.get("shards_cost", 1)))
 	var success_rate: float = float(cost_info["success_rate"])
 	var can_break: bool = bool(cost_info["can_break"])
 
 	if int(state.get("cash", 0)) < cash_cost:
-		return {"ok": false, "reason": "not_enough_cash", "cash_cost": cash_cost}
-	var shards: Dictionary = get_shards()
-	if int(shards.get(shard_type, 0)) < shards_cost:
-		return {"ok": false, "reason": "not_enough_shards", "shard_type": shard_type, "shards_cost": shards_cost}
+		return {
+			"ok": false,
+			"reason": "not_enough_cash",
+			"cash_cost": cash_cost,
+			"message_th": "Cash ไม่พอ! ต้องการ %d Cash" % cash_cost,
+		}
+	var stones_have: int = get_enhance_stone_count(stone_grade)
+	if stones_have < stones_cost:
+		return {
+			"ok": false,
+			"reason": "not_enough_enhance_stones",
+			"stone_grade": stone_grade,
+			"stones_cost": stones_cost,
+			"stones_have": stones_have,
+			"shard_type": stone_grade,
+			"shards_cost": stones_cost,
+			"message_th": "หินตีบวกเกรด %s ไม่พอ! ต้องการ %d ก้อน (มี %d ก้อน)" % [stone_grade, stones_cost, stones_have],
+		}
 
 	add_cash(-cash_cost)
-	add_shards(shard_type, -shards_cost)
+	add_enhance_stones(stone_grade, -stones_cost)
 
 	var roll_val: float = randf()
 	if override_roll >= 0.0 and DisplayServer.get_name() == "headless":
@@ -6699,8 +6840,10 @@ func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Diction
 		"target_level": target_lv,
 		"success_rate": success_rate,
 		"cash_spent": cash_cost,
-		"shard_type": shard_type,
-		"shards_spent": shards_cost,
+		"stone_grade": stone_grade,
+		"stones_spent": stones_cost,
+		"shard_type": stone_grade,
+		"shards_spent": stones_cost,
 		"broken_until_ts": broken_until_ts,
 		"repair_gems": repair_gems,
 		"broadcast_message": broadcast_msg,
@@ -7355,4 +7498,144 @@ func check_and_emit_new_feature_unlocks() -> Array[Dictionary]:
 	return newly_unlocked
 
 
+# ==============================================================================
+# PATCH H: Daily Cash Shop (Enhance Stones C/B/A + Escalating Cash Steal Refill)
+# ==============================================================================
 
+
+func _get_today_date_key() -> String:
+	return Time.get_date_string_from_system()
+
+
+func _ensure_daily_cash_shop_state() -> Dictionary:
+	var today: String = _get_today_date_key()
+	var raw: Variant = state.get("daily_cash_shop", {})
+	var d: Dictionary = raw as Dictionary if raw is Dictionary else {}
+	if str(d.get("day", "")) != today or not (d.get("counts", null) is Dictionary):
+		d = {"day": today, "counts": {}}
+		state["daily_cash_shop"] = d
+	return d
+
+
+func get_daily_cash_shop_item_price(item_cfg: Dictionary, bought_today: int) -> int:
+	var esc_v: Variant = item_cfg.get("escalating_cash_costs", [])
+	if esc_v is Array and not (esc_v as Array).is_empty():
+		var arr: Array = esc_v as Array
+		var idx: int = clampi(bought_today, 0, arr.size() - 1)
+		return maxi(int(arr[idx]), 0)
+	return maxi(int(item_cfg.get("cash_cost", 1500)), 0)
+
+
+func get_daily_cash_shop_status() -> Array[Dictionary]:
+	var d: Dictionary = _ensure_daily_cash_shop_state()
+	var counts: Dictionary = d.get("counts", {}) as Dictionary
+	var cur_cash: int = int(state.get("cash", 0))
+	var out: Array[Dictionary] = []
+	for cfg in ConfigManager.get_daily_cash_shop_items():
+		var iid: String = str(cfg.get("id", ""))
+		var limit: int = maxi(int(cfg.get("daily_limit", 1)), 1)
+		var bought: int = clampi(int(counts.get(iid, 0)), 0, limit)
+		var rem: int = maxi(limit - bought, 0)
+		var price: int = get_daily_cash_shop_item_price(cfg, bought)
+		var row: Dictionary = cfg.duplicate(true)
+		row["bought_today"] = bought
+		row["remaining_today"] = rem
+		row["daily_limit"] = limit
+		row["current_cash_cost"] = price
+		row["sold_out"] = rem <= 0
+		row["can_afford"] = (rem > 0) and (cur_cash >= price)
+		out.append(row)
+	return out
+
+
+func get_daily_cash_steal_refill_info() -> Dictionary:
+	for row in get_daily_cash_shop_status():
+		if str(row.get("id", "")) == "cash_steal_refill":
+			return row
+	return {}
+
+
+func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
+	var cfg: Dictionary = ConfigManager.get_daily_cash_shop_item(item_id)
+	if cfg.is_empty():
+		return {"ok": false, "reason": "invalid_item", "message_th": "ไม่พบสินค้าในร้านช่างซอย"}
+
+	var d: Dictionary = _ensure_daily_cash_shop_state()
+	var counts: Dictionary = d.get("counts", {}) as Dictionary
+	var limit: int = maxi(int(cfg.get("daily_limit", 1)), 1)
+	var bought: int = maxi(int(counts.get(item_id, 0)), 0)
+	if bought >= limit:
+		return {
+			"ok": false,
+			"reason": "daily_limit_reached",
+			"bought_today": bought,
+			"daily_limit": limit,
+			"message_th": "ซื้อครบโควตารายวัน (%d/%d) แล้ว พรุ่งนี้ค่อยมาใหม่!" % [bought, limit],
+		}
+
+	var price: int = get_daily_cash_shop_item_price(cfg, bought)
+	if int(state.get("cash", 0)) < price:
+		return {
+			"ok": false,
+			"reason": "not_enough_cash",
+			"cash_cost": price,
+			"message_th": "Cash ไม่พอ! ต้องการ %d Cash" % price,
+		}
+
+	var reward_type: String = str(cfg.get("reward_type", ""))
+	if reward_type == "steal_refill":
+		var stam: Dictionary = get_stamina_snapshot()
+		var cd_rem: float = get_steal_cooldown_remaining()
+		if int(stam.get("steal_current", 0)) >= int(stam.get("steal_max", 5)) and cd_rem <= 0.0:
+			return {
+				"ok": false,
+				"reason": "already_full",
+				"message_th": "พลังล้วงกระเป๋าเต็มและพร้อมใช้งานอยู่แล้ว!",
+			}
+
+	add_cash(-price)
+	counts[item_id] = bought + 1
+	d["counts"] = counts
+	state["daily_cash_shop"] = d
+
+	var res: Dictionary = {
+		"ok": true,
+		"item_id": item_id,
+		"name_th": str(cfg.get("name_th", item_id)),
+		"reward_type": reward_type,
+		"cash_spent": price,
+		"bought_today": bought + 1,
+		"daily_limit": limit,
+		"remaining_today": maxi(limit - (bought + 1), 0),
+	}
+
+	if reward_type == "enhance_stone":
+		var grade: String = str(cfg.get("grade", "C")).strip_edges().to_upper()
+		var amt: int = maxi(int(cfg.get("amount", 1)), 1)
+		var new_total: int = add_enhance_stones(grade, amt)
+		res["grade"] = grade
+		res["amount"] = amt
+		res["total_stones"] = new_total
+		EventBus.post_auto_log(
+			"ซื้อ %s x%d (-%d Cash • คงเหลือ %d/%d วันนี้)" % [str(res["name_th"]), amt, price, int(res["remaining_today"]), limit],
+			"shop"
+		)
+	elif reward_type == "steal_refill":
+		var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
+		var steal_max: int = int(stamina_cfg.get("steal_max", 5))
+		var stamina_dict: Dictionary = state.get("stamina", {})
+		stamina_dict["steal_current"] = steal_max
+		stamina_dict["steal_last_ts"] = int(Time.get_unix_time_from_system())
+		state["stamina"] = stamina_dict
+		state["steal_cooldown_end_ts"] = 0.0
+		_emit_stamina_sync()
+		res["steal_current"] = steal_max
+		res["steal_max"] = steal_max
+		EventBus.post_auto_log(
+			"ใช้คูปอง Cash เติมพลังล้วงเต็ม %d/%d (-%d Cash • คงเหลือ %d/%d วันนี้)" % [steal_max, steal_max, price, int(res["remaining_today"]), limit],
+			"shop"
+		)
+
+	save_game()
+	EventBus.cash_sinks_updated.emit()
+	return res

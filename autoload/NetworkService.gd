@@ -598,6 +598,27 @@ func evolve_next_tier(paid_card_confirmed: bool = false, callback: Callable = Ca
 	return pending
 
 
+func buy_daily_cash_shop_item(item_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.buy_daily_cash_shop_item(item_id)
+		_finish("shop/daily_cash_buy", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "item_id": item_id}
+	_finish("shop/daily_cash_buy", false, pending, callback)
+	return pending
+
+
+func grant_enhance_stones(grade: String, amount: int, source: String = "boss", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var total: int = SaveManager.add_enhance_stones(grade, amount)
+		var res: Dictionary = {"ok": true, "grade": grade, "amount": amount, "total": total, "source": source}
+		_finish("inventory/enhance_stones", true, res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "grade": grade, "amount": amount}
+	_finish("inventory/enhance_stones", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

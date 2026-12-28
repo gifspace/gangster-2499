@@ -110,7 +110,7 @@
     "free_envelope_interval_sec": 14400,
     "safe_deposit_fee_pct": 0.05,
     "stamina": {
-      "steal_max": 3,
+      "steal_max": 5,
       "steal_refill_sec": 2100,
       "brawl_max": 5,
       "brawl_refill_sec": 1200,
@@ -224,7 +224,7 @@
       "cash_req": 0,
       "target_active_pace": "เริ่มต้น",
       "unlock_type": "free",
-      "steal_cooldown_sec": 60,
+      "steal_cooldown_sec": 45,
       "base_item_drop_rate": 0.01,
       "unlocked_body_slots": 5,
       "tattoo_unlocked": false,
@@ -241,7 +241,7 @@
       "cash_req": 15000,
       "target_active_pace": "~3 ชม.",
       "unlock_type": "free",
-      "steal_cooldown_sec": 48,
+      "steal_cooldown_sec": 35,
       "base_item_drop_rate": 0.025,
       "unlocked_body_slots": 6,
       "tattoo_unlocked": true,
@@ -257,7 +257,7 @@
       "cash_req": 180000,
       "target_active_pace": "~1 วัน",
       "unlock_type": "free",
-      "steal_cooldown_sec": 38,
+      "steal_cooldown_sec": 28,
       "base_item_drop_rate": 0.045,
       "unlocked_body_slots": 6,
       "tattoo_unlocked": true,
@@ -273,7 +273,7 @@
       "cash_req": 1200000,
       "target_active_pace": "~3 วัน",
       "unlock_type": "free",
-      "steal_cooldown_sec": 28,
+      "steal_cooldown_sec": 20,
       "base_item_drop_rate": 0.065,
       "unlocked_body_slots": 6,
       "tattoo_unlocked": true,
@@ -716,7 +716,8 @@
         "passive_value": 0.0,
         "passive_desc_th": "อาวุธพื้นฐานตีไว",
         "vfx_tag": "hit_wood",
-        "icon_path": "res://assets/items/weapon/wp_bamboo_stick.webp"
+        "icon_path": "res://assets/items/weapon/wp_bamboo_stick.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_glass_bottle",
@@ -732,7 +733,8 @@
         "passive_value": 0.0,
         "passive_desc_th": "ฟาดเสียงดังสะใจ",
         "vfx_tag": "hit_glass",
-        "icon_path": "res://assets/items/weapon/wp_glass_bottle.webp"
+        "icon_path": "res://assets/items/weapon/wp_glass_bottle.webp",
+        "attack_range": "ranged"
       },
       {
         "id": "wp_iron_pipe",
@@ -748,7 +750,8 @@
         "passive_value": 0.0,
         "passive_desc_th": "หนักแน่นกระแทกจุก",
         "vfx_tag": "hit_metal",
-        "icon_path": "res://assets/items/weapon/wp_iron_pipe.webp"
+        "icon_path": "res://assets/items/weapon/wp_iron_pipe.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_chain_whip",
@@ -764,7 +767,8 @@
         "passive_value": 0.0,
         "passive_desc_th": "เหวี่ยงไวแม่นยำ",
         "vfx_tag": "hit_chain",
-        "icon_path": "res://assets/items/weapon/wp_chain_whip.webp"
+        "icon_path": "res://assets/items/weapon/wp_chain_whip.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_snooker_cue",
@@ -780,7 +784,8 @@
         "passive_value": 0.06,
         "passive_desc_th": "เพิ่มโอกาสคริติคอล +6%",
         "vfx_tag": "hit_cue",
-        "icon_path": "res://assets/items/weapon/wp_snooker_cue.webp"
+        "icon_path": "res://assets/items/weapon/wp_snooker_cue.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_brass_knuckles",
@@ -796,7 +801,8 @@
         "passive_value": 0.07,
         "passive_desc_th": "ต่อยหนัก เพิ่มโอกาสคริ +7%",
         "vfx_tag": "hit_brass",
-        "icon_path": "res://assets/items/weapon/wp_brass_knuckles.webp"
+        "icon_path": "res://assets/items/weapon/wp_brass_knuckles.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_gold_sandal",
@@ -812,7 +818,8 @@
         "passive_value": 2.0,
         "passive_desc_th": "ปาช้างดาวชิ่งโดน 2 เป้าหมายพร้อมกัน",
         "vfx_tag": "gold_sandal_bounce",
-        "icon_path": "res://assets/items/weapon/wp_gold_sandal.webp"
+        "icon_path": "res://assets/items/weapon/wp_gold_sandal.webp",
+        "attack_range": "ranged"
       },
       {
         "id": "wp_barbed_bat",
@@ -828,7 +835,8 @@
         "passive_value": 0.25,
         "passive_desc_th": "ตีติดสถานะเลือดไหล DoT +25% ดาเมจต่อเนื่อง",
         "vfx_tag": "barbed_bleed",
-        "icon_path": "res://assets/items/weapon/wp_barbed_bat.webp"
+        "icon_path": "res://assets/items/weapon/wp_barbed_bat.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_gold_guitar",
@@ -844,7 +852,8 @@
         "passive_value": 5.0,
         "passive_desc_th": "ทุก 5 ฮิตปล่อยคลื่นเสียง AoE กระแทกทั้งฝูง",
         "vfx_tag": "gold_guitar_wave",
-        "icon_path": "res://assets/items/weapon/wp_gold_guitar.webp"
+        "icon_path": "res://assets/items/weapon/wp_gold_guitar.webp",
+        "attack_range": "ranged"
       },
       {
         "id": "wp_port_katana",
@@ -860,7 +869,8 @@
         "passive_value": 2.5,
         "passive_desc_th": "ฟันติดคริติคอลแรงขึ้นเป็น 2.5x",
         "vfx_tag": "katana_slash",
-        "icon_path": "res://assets/items/weapon/wp_port_katana.webp"
+        "icon_path": "res://assets/items/weapon/wp_port_katana.webp",
+        "attack_range": "melee"
       },
       {
         "id": "wp_boss_shotgun",
@@ -876,7 +886,8 @@
         "passive_value": 1.6,
         "passive_desc_th": "ยิงทะลุคลื่นศัตรูทั้งเวฟ แรง x1.6",
         "vfx_tag": "boss_shotgun_blast",
-        "icon_path": "res://assets/items/weapon/wp_boss_shotgun.webp"
+        "icon_path": "res://assets/items/weapon/wp_boss_shotgun.webp",
+        "attack_range": "ranged"
       },
       {
         "id": "wp_lek_lai_knuckles",
@@ -892,7 +903,8 @@
         "passive_value": 3.0,
         "passive_desc_th": "หมัดรัวเหล็กไหล 3 ชุด + ช็อตซูมขิงพิเศษ",
         "vfx_tag": "leklai_barrage",
-        "icon_path": "res://assets/items/weapon/wp_lek_lai_knuckles.webp"
+        "icon_path": "res://assets/items/weapon/wp_lek_lai_knuckles.webp",
+        "attack_range": "melee"
       },
       {
         "id": "am_sai_sin_soi",
@@ -1687,6 +1699,55 @@
           "LCK": 0.005
         }
       }
+    ],
+    "daily_cash_shop": [
+      {
+        "id": "daily_stone_c",
+        "name_th": "หินตีบวกเกรด C",
+        "desc_th": "ใช้ตีบวกอุปกรณ์เกรด C",
+        "reward_type": "enhance_stone",
+        "grade": "C",
+        "amount": 1,
+        "cash_cost": 1500,
+        "daily_limit": 10,
+        "icon_path": "res://assets/ui/stone_c.webp"
+      },
+      {
+        "id": "daily_stone_b",
+        "name_th": "หินตีบวกเกรด B",
+        "desc_th": "ใช้ตีบวกอุปกรณ์เกรด B",
+        "reward_type": "enhance_stone",
+        "grade": "B",
+        "amount": 1,
+        "cash_cost": 5000,
+        "daily_limit": 8,
+        "icon_path": "res://assets/ui/stone_b.webp"
+      },
+      {
+        "id": "daily_stone_a",
+        "name_th": "หินตีบวกเกรด A",
+        "desc_th": "ใช้ตีบวกอุปกรณ์เกรด A",
+        "reward_type": "enhance_stone",
+        "grade": "A",
+        "amount": 1,
+        "cash_cost": 18000,
+        "daily_limit": 5,
+        "icon_path": "res://assets/ui/stone_a.webp"
+      },
+      {
+        "id": "cash_steal_refill",
+        "name_th": "เติมพลังล้วงเต็มหลอด (คูปอง Cash)",
+        "desc_th": "เติมพลังล้วงกระเป๋าเต็ม 5/5 ทันที",
+        "reward_type": "steal_refill",
+        "amount": 1,
+        "escalating_cash_costs": [
+          5000,
+          15000,
+          40000
+        ],
+        "daily_limit": 3,
+        "icon_path": "res://assets/ui/move_hot_oliang.webp"
+      }
     ]
   },
   "occupations": [
@@ -2406,7 +2467,9 @@
         "swarm_max": 2,
         "cash_base": 45,
         "exp_base": 25,
-        "sprite_path": "res://assets/enemies/soi_dog.webp"
+        "sprite_path": "res://assets/enemies/soi_dog.webp",
+        "attack_range": "melee",
+        "attack_anim": "pounce_bite"
       },
       {
         "id": "stray_cat",
@@ -2422,7 +2485,9 @@
         "swarm_max": 1,
         "cash_base": 60,
         "exp_base": 32,
-        "sprite_path": "res://assets/enemies/stray_cat.webp"
+        "sprite_path": "res://assets/enemies/stray_cat.webp",
+        "attack_range": "melee",
+        "attack_anim": "claw_backflip"
       },
       {
         "id": "black_crow",
@@ -2439,7 +2504,9 @@
         "swarm_max": 2,
         "cash_base": 55,
         "exp_base": 30,
-        "sprite_path": "res://assets/enemies/black_crow.webp"
+        "sprite_path": "res://assets/enemies/black_crow.webp",
+        "attack_range": "ranged",
+        "attack_anim": "dive_bomb"
       },
       {
         "id": "fighting_cock",
@@ -2455,7 +2522,9 @@
         "swarm_max": 2,
         "cash_base": 58,
         "exp_base": 28,
-        "sprite_path": "res://assets/enemies/fighting_cock.webp"
+        "sprite_path": "res://assets/enemies/fighting_cock.webp",
+        "attack_range": "melee",
+        "attack_anim": "air_spur_kick"
       },
       {
         "id": "sewer_rat",
@@ -2471,7 +2540,9 @@
         "swarm_max": 3,
         "cash_base": 35,
         "exp_base": 18,
-        "sprite_path": "res://assets/enemies/sewer_rat.webp"
+        "sprite_path": "res://assets/enemies/sewer_rat.webp",
+        "attack_range": "melee",
+        "attack_anim": "scurry_nip"
       },
       {
         "id": "canal_monitor",
@@ -2489,7 +2560,9 @@
         "cash_base": 95,
         "exp_base": 46,
         "tint": "#4d7c0f",
-        "sprite_path": "res://assets/enemies/canal_monitor.webp"
+        "sprite_path": "res://assets/enemies/canal_monitor.webp",
+        "attack_range": "melee",
+        "attack_anim": "tail_whip"
       },
       {
         "id": "guard_goose",
@@ -2507,7 +2580,9 @@
         "cash_base": 62,
         "exp_base": 30,
         "tint": "#fef3c7",
-        "sprite_path": "res://assets/enemies/guard_goose.webp"
+        "sprite_path": "res://assets/enemies/guard_goose.webp",
+        "attack_range": "melee",
+        "attack_anim": "wing_rapid_peck"
       },
       {
         "id": "temple_monkey",
@@ -2527,7 +2602,9 @@
         "cash_base": 70,
         "exp_base": 34,
         "tint": "#b45309",
-        "sprite_path": "res://assets/enemies/temple_monkey.webp"
+        "sprite_path": "res://assets/enemies/temple_monkey.webp",
+        "attack_range": "ranged",
+        "attack_anim": "throw_banana"
       },
       {
         "id": "mosquito_swarm",
@@ -2545,7 +2622,9 @@
         "cash_base": 38,
         "exp_base": 20,
         "tint": "#334155",
-        "sprite_path": "res://assets/enemies/mosquito_swarm.webp"
+        "sprite_path": "res://assets/enemies/mosquito_swarm.webp",
+        "attack_range": "melee",
+        "attack_anim": "zigzag_sting"
       },
       {
         "id": "cinema_bat",
@@ -2563,7 +2642,9 @@
         "cash_base": 78,
         "exp_base": 38,
         "tint": "#312e81",
-        "sprite_path": "res://assets/enemies/cinema_bat.webp"
+        "sprite_path": "res://assets/enemies/cinema_bat.webp",
+        "attack_range": "ranged",
+        "attack_anim": "sonic_ring"
       },
       {
         "id": "runaway_buffalo",
@@ -2582,7 +2663,9 @@
         "cash_base": 150,
         "exp_base": 72,
         "tint": "#1f2937",
-        "sprite_path": "res://assets/enemies/runaway_buffalo.webp"
+        "sprite_path": "res://assets/enemies/runaway_buffalo.webp",
+        "attack_range": "melee",
+        "attack_anim": "bull_charge"
       },
       {
         "id": "alley_thug",
@@ -2598,7 +2681,9 @@
         "swarm_max": 1,
         "cash_base": 75,
         "exp_base": 40,
-        "sprite_path": "res://assets/enemies/alley_thug.webp"
+        "sprite_path": "res://assets/enemies/alley_thug.webp",
+        "attack_range": "melee",
+        "attack_anim": "street_combo"
       },
       {
         "id": "broom_auntie",
@@ -2614,7 +2699,9 @@
         "swarm_max": 1,
         "cash_base": 85,
         "exp_base": 44,
-        "sprite_path": "res://assets/enemies/broom_auntie.webp"
+        "sprite_path": "res://assets/enemies/broom_auntie.webp",
+        "attack_range": "ranged",
+        "attack_anim": "throw_basket"
       },
       {
         "id": "poser_biker",
@@ -2630,7 +2717,9 @@
         "swarm_max": 1,
         "cash_base": 80,
         "exp_base": 42,
-        "sprite_path": "res://assets/enemies/poser_biker.webp"
+        "sprite_path": "res://assets/enemies/poser_biker.webp",
+        "attack_range": "melee",
+        "attack_anim": "flying_kick"
       }
     ],
     "stage_bosses": [
@@ -2643,7 +2732,9 @@
         "cash_base": 600,
         "exp_base": 280,
         "s_shard": 1,
-        "sprite_path": "res://assets/enemies/boss_market_matron.webp"
+        "sprite_path": "res://assets/enemies/boss_market_matron.webp",
+        "attack_range": "ranged",
+        "attack_anim": "throw_basket"
       },
       {
         "id": "boss_sergeant_choey",
@@ -2654,7 +2745,9 @@
         "cash_base": 720,
         "exp_base": 320,
         "s_shard": 1,
-        "sprite_path": "res://assets/enemies/boss_sergeant_choey.webp"
+        "sprite_path": "res://assets/enemies/boss_sergeant_choey.webp",
+        "attack_range": "ranged",
+        "attack_anim": "whistle_baton"
       },
       {
         "id": "boss_black_tiger",
@@ -2665,7 +2758,9 @@
         "cash_base": 850,
         "exp_base": 380,
         "s_shard": 2,
-        "sprite_path": "res://assets/enemies/boss_black_tiger.webp"
+        "sprite_path": "res://assets/enemies/boss_black_tiger.webp",
+        "attack_range": "melee",
+        "attack_anim": "tiger_slash"
       },
       {
         "id": "boss_one_eyed_alpha",
@@ -2676,7 +2771,9 @@
         "cash_base": 680,
         "exp_base": 300,
         "s_shard": 1,
-        "sprite_path": "res://assets/enemies/boss_one_eyed_alpha.webp"
+        "sprite_path": "res://assets/enemies/boss_one_eyed_alpha.webp",
+        "attack_range": "melee",
+        "attack_anim": "alpha_maul"
       }
     ],
     "wave9_rival": {
@@ -2699,46 +2796,79 @@
     "difficulty_curve": {
       "stages": {
         "1": {
-          "hp_mult": 0.78,
-          "atk_mult": 0.75,
-          "boss_hp_mult": 2.6,
+          "hp_mult": 0.72,
+          "atk_mult": 0.7,
+          "boss_hp_mult": 2.4,
           "label": "ซอยฝึกหัด (ผ่านไว สอนล้วง & อัป Stat)"
         },
         "2": {
-          "hp_mult": 0.95,
-          "atk_mult": 0.88,
-          "boss_hp_mult": 3.0,
+          "hp_mult": 0.9,
+          "atk_mult": 0.84,
+          "boss_hp_mult": 2.8,
           "label": "ตลาดเช้าซอย 2 (ลองอาวุธเกรด B)"
         },
         "3": {
-          "hp_mult": 1.15,
-          "atk_mult": 1.02,
-          "boss_hp_mult": 3.5,
+          "hp_mult": 1.12,
+          "atk_mult": 1.0,
+          "boss_hp_mult": 3.3,
           "label": "ท้ายซอยเริ่มตึง (เตรียมทีมลุยกำแพงแรก)"
         },
         "4": {
-          "hp_mult": 1.85,
-          "atk_mult": 1.55,
-          "boss_hp_mult": 4.8,
+          "hp_mult": 1.75,
+          "atk_mult": 1.48,
+          "boss_hp_mult": 4.4,
           "label": "กำแพงแรก! อัป Stat / จ้างลูกน้อง / ตีบวก +3"
         },
         "5": {
-          "hp_mult": 2.65,
-          "atk_mult": 2.05,
-          "boss_hp_mult": 5.8,
+          "hp_mult": 2.55,
+          "atk_mult": 1.95,
+          "boss_hp_mult": 5.4,
           "label": "บอสวัดฝีมือ! ตีบวก +3 + ลูกน้องช่วยลุย"
-        },
-        "6": {
-          "hp_mult": 4.1,
-          "atk_mult": 2.75,
-          "boss_hp_mult": 6.4,
-          "label": "โซนขาโจ๋! เลื่อนขั้น 2 + พระเครื่อง + ตีบวก +5 / 2 ดาว"
         }
       },
-      "post_stage6_hp_growth": 1.42,
-      "post_stage6_atk_growth": 1.28,
+      "post_stage5_hp_base": 1.38,
+      "post_stage5_atk_base": 1.26,
+      "post_stage6_hp_growth": 1.38,
+      "post_stage6_atk_growth": 1.26,
       "post_stage6_boss_hp_mult": 6.6
-    }
+    },
+    "stage_districts": [
+      {
+        "min_stage": 1,
+        "max_stage": 10,
+        "id": "district_1_10",
+        "name_th": "ซอยสภากาแฟ 2499",
+        "bg_path": "res://assets/bg/soi_1956_bg.webp"
+      },
+      {
+        "min_stage": 11,
+        "max_stage": 20,
+        "id": "district_11_20",
+        "name_th": "ตลาดสดริมคลอง & ท่าเรือไม้ 2499",
+        "bg_path": "res://assets/bg/bg_stage_11_20.webp"
+      },
+      {
+        "min_stage": 21,
+        "max_stage": 30,
+        "id": "district_21_30",
+        "name_th": "หน้าโรงหนังเก่า & งานวัดยามเย็น",
+        "bg_path": "res://assets/bg/bg_stage_21_30.webp"
+      },
+      {
+        "min_stage": 31,
+        "max_stage": 40,
+        "id": "district_31_40",
+        "name_th": "ย่านเยาวราช 2499 ยามค่ำ",
+        "bg_path": "res://assets/bg/bg_stage_31_40.webp"
+      },
+      {
+        "min_stage": 41,
+        "max_stage": 9999,
+        "id": "district_41_plus",
+        "name_th": "คฤหาสน์เจ้าพ่อ & ท่าเรือมืด 2499",
+        "bg_path": "res://assets/bg/bg_stage_41_plus.webp"
+      }
+    ]
   },
   "combat_moves": {
     "slot_unlock_tiers": [

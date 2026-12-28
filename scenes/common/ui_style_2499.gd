@@ -28,6 +28,12 @@ const TEX_HUD_CASH_PILL := "res://assets/ui/hud_cash_pill.webp"
 const TEX_HUD_GEM_PILL := "res://assets/ui/hud_gem_pill.webp"
 const TEX_HUD_HP_BAR := "res://assets/ui/hud_hp_bar.webp"
 const TEX_ICON_STAR := "res://assets/ui/icon_star.webp"
+const TEX_STONE_C := "res://assets/ui/stone_c.webp"
+const TEX_STONE_B := "res://assets/ui/stone_b.webp"
+const TEX_STONE_A := "res://assets/ui/stone_a.webp"
+const TEX_STONE_S := "res://assets/ui/stone_s.webp"
+const TEX_STONE_LEGEND := "res://assets/ui/stone_legend.webp"
+const TEX_STONE_MYTHIC := "res://assets/ui/stone_mythic.webp"
 const TEX_ICON_SHARD := "res://assets/ui/icon_shard_generic.webp"
 
 # Kunio-kun 1956 Retro Arcade Palette
@@ -417,3 +423,22 @@ static func attach_touch_scroll_all(root_node: Node) -> void:
 		TouchScrollHelper.attach(root_node as ScrollContainer)
 	for ch in root_node.get_children():
 		attach_touch_scroll_all(ch)
+
+
+static func get_enhance_stone_tex(grade: String) -> Texture2D:
+	var g: String = grade.strip_edges().to_upper()
+	match g:
+		"C":
+			return load_tex(TEX_STONE_C)
+		"B":
+			return load_tex(TEX_STONE_B)
+		"A":
+			return load_tex(TEX_STONE_A)
+		"S":
+			return load_tex(TEX_STONE_S)
+		"LEGEND":
+			return load_tex(TEX_STONE_LEGEND)
+		"MYTHIC":
+			return load_tex(TEX_STONE_MYTHIC)
+		_:
+			return load_tex(TEX_STONE_C)

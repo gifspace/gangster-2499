@@ -649,6 +649,7 @@ func create_equipment_instance(item_id: String) -> Dictionary:
 		"extra_passives": (extra_var as Dictionary).duplicate(true) if extra_var is Dictionary else {},
 		"vfx_tag": str(def.get("vfx_tag", "")),
 		"icon_path": str(def.get("icon_path", "")),
+		"attack_range": str(def.get("attack_range", "melee" if cat_id == "weapon" else "")),
 	}
 
 
@@ -1656,11 +1657,14 @@ func get_enhance_cost(rarity: String, target_level: int) -> Dictionary:
 	var base_cash: float = float((cash_map as Dictionary).get(str(lv), 300)) if cash_map is Dictionary else 300.0
 	var r_mult: float = float((mult_map as Dictionary).get(r_key, 1.0)) if mult_map is Dictionary else 1.0
 	var shards_req: int = int((shard_map as Dictionary).get(str(lv), 1)) if shard_map is Dictionary else 1
+	var stones_req: int = maxi(shards_req, 1)
 	return {
 		"target_level": lv,
 		"cash_cost": maxi(int(round(base_cash * r_mult)), 100),
+		"stone_grade": r_key,
+		"stones_cost": stones_req,
 		"shard_type": r_key,
-		"shards_cost": maxi(shards_req, 1),
+		"shards_cost": stones_req,
 		"success_rate": get_enhance_success_rate(lv),
 		"can_break": lv >= int(cfg.get("break_min_target_level", 6)),
 	}
@@ -1893,15 +1897,13 @@ func get_stage_difficulty_multipliers(stage_num: int) -> Dictionary:
 			"boss_hp_mult": float(entry.get("boss_hp_mult", 4.2)),
 			"label": str(entry.get("label", "")),
 		}
-	# Stage 7+: scale cleanly from Stage 6 anchor
-	var s6: Dictionary = stages_map.get("6", {"hp_mult": 4.10, "atk_mult": 2.75, "boss_hp_mult": 6.4}) as Dictionary
-	var extra: int = maxi(st - 6, 0)
-	var hp_g: float = float(curve.get("post_stage6_hp_growth", 1.42))
-	var atk_g: float = float(curve.get("post_stage6_atk_growth", 1.28))
+	# Stage 6+: Patch H exponential curve pow(1.38, st - 1) / pow(1.26, st - 1)
+	var hp_base: float = float(curve.get("post_stage5_hp_base", curve.get("post_stage6_hp_growth", 1.38)))
+	var atk_base: float = float(curve.get("post_stage5_atk_base", curve.get("post_stage6_atk_growth", 1.26)))
 	return {
 		"stage": st,
-		"hp_mult": float(s6.get("hp_mult", 4.10)) * pow(hp_g, float(extra)),
-		"atk_mult": float(s6.get("atk_mult", 2.75)) * pow(atk_g, float(extra)),
+		"hp_mult": pow(hp_base, float(st - 1)),
+		"atk_mult": pow(atk_base, float(st - 1)),
 		"boss_hp_mult": float(curve.get("post_stage6_boss_hp_mult", 6.6)),
 		"label": "Stage %d เขตอิทธิพลสูง" % st,
 	}
@@ -1924,4 +1926,79 @@ func get_feature_unlock_by_id(feature_id: String) -> Dictionary:
 	return {}
 
 
+# ==============================================================================
+# Patch H Helpers: Ranged Weapons, Enhance Stones, Stage Districts, Daily Cash Shop
+# ==============================================================================
 
+func get_weapon_attack_range(item_id: String) -> String:
+	var def: Dictionary = get_equipment_catalog_item(item_id)
+	if def.is_empty():
+		return "melee"
+	var rng: String = str(def.get("attack_range", "")).strip_edges().to_lower()
+	if rng == "ranged" or rng == "melee":
+		return rng
+	return "melee"
+
+
+func get_enhance_stone_icon_path(grade: String) -> String:
+	var g: String = grade.strip_edges().to_upper()
+	match g:
+		"C":
+			return "res://assets/ui/stone_c.webp"
+		"B":
+			return "res://assets/ui/stone_b.webp"
+		"A":
+			return "res://assets/ui/stone_a.webp"
+		"S":
+			return "res://assets/ui/stone_s.webp"
+		"LEGEND":
+			return "res://assets/ui/stone_legend.webp"
+		"MYTHIC":
+			return "res://assets/ui/stone_mythic.webp"
+		_:
+			return "res://assets/ui/stone_c.webp"
+
+
+func get_stage_district_info(stage_num: int) -> Dictionary:
+	var st: int = maxi(stage_num, 1)
+	var idle_cfg: Dictionary = _config.get("idle_combat", {}) as Dictionary
+	var list_v: Variant = idle_cfg.get("stage_districts", [])
+	if list_v is Array:
+		for entry in (list_v as Array):
+			if entry is Dictionary:
+				var d: Dictionary = entry as Dictionary
+				var min_s: int = int(d.get("min_stage", 1))
+				var max_s: int = int(d.get("max_stage", 9999))
+				if st >= min_s and st <= max_s:
+					return d.duplicate(true)
+	return {
+		"min_stage": 1,
+		"max_stage": 10,
+		"id": "district_1_10",
+		"name_th": "ซอยสภากาแฟ 2499",
+		"bg_path": "res://assets/bg/soi_1956_bg.webp",
+	}
+
+
+func get_stage_background_path(stage_num: int) -> String:
+	var info: Dictionary = get_stage_district_info(stage_num)
+	return str(info.get("bg_path", "res://assets/bg/soi_1956_bg.webp"))
+
+
+func get_daily_cash_shop_items() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var cs_v: Variant = _config.get("cash_sinks", {})
+	if cs_v is Dictionary:
+		var arr_v: Variant = (cs_v as Dictionary).get("daily_cash_shop", [])
+		if arr_v is Array:
+			for entry in (arr_v as Array):
+				if entry is Dictionary:
+					out.append((entry as Dictionary).duplicate(true))
+	return out
+
+
+func get_daily_cash_shop_item(item_id: String) -> Dictionary:
+	for it in get_daily_cash_shop_items():
+		if str(it.get("id", "")) == item_id:
+			return it
+	return {}

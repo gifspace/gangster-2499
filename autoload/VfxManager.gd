@@ -1152,6 +1152,33 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	cash_lbl.add_theme_color_override("font_color", Color("#1c1917"))
 	cash_row.add_child(cash_lbl)
 
+	# Patch H: Enhance Stone reward row (if dropped from pickpocket)
+	var es_info: Dictionary = steal_result.get("enhance_stones_gained", {}) as Dictionary
+	var es_amt: int = int(es_info.get("amount", 0))
+	if es_amt > 0:
+		var es_grade: String = str(es_info.get("grade", "C")).to_upper()
+		var es_total: int = int(es_info.get("total", 0))
+		var es_icon: String = str(es_info.get("icon_path", ""))
+		if es_icon.is_empty() and cfg != null and cfg.has_method("get_enhance_stone_icon_path"):
+			es_icon = str(cfg.call("get_enhance_stone_icon_path", es_grade))
+		var es_col: Color = cfg.call("get_rarity_color", es_grade) as Color if (cfg != null and cfg.has_method("get_rarity_color")) else Color("#d97706")
+		var es_row := HBoxContainer.new()
+		es_row.name = "EnhanceStoneRewardRow"
+		es_row.add_theme_constant_override("separation", 8)
+		rw_vb.add_child(es_row)
+		if not es_icon.is_empty() and ResourceLoader.exists(es_icon):
+			var es_rect := TextureRect.new()
+			es_rect.texture = load(es_icon) as Texture2D
+			es_rect.custom_minimum_size = Vector2(28, 28)
+			es_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			es_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			es_row.add_child(es_rect)
+		var es_lbl := Label.new()
+		es_lbl.text = "หินตีบวกเกรด %s: +%d ก้อน (มี %d ก้อน)" % [es_grade, es_amt, es_total]
+		es_lbl.add_theme_font_size_override("font_size", 16)
+		es_lbl.add_theme_color_override("font_color", es_col.darkened(0.25))
+		es_row.add_child(es_lbl)
+
 	# Optional Full Item Drop card
 	if not dropped.is_empty():
 		var d_rar: String = str(dropped.get("rarity", "C")).to_upper()
@@ -1255,3 +1282,141 @@ func show_steal_reward_popup(steal_result: Dictionary) -> Control:
 	return overlay
 
 
+func spawn_ranged_projectile(parent: Node, from_pos: Vector2, to_pos: Vector2, opts: Dictionary = {}) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+
+	var icon_path: String = str(opts.get("icon_path", "")).strip_edges()
+	var shape: String = str(opts.get("shape", "circle")).strip_edges().to_lower()
+	var col: Color = opts.get("color", Color("#fde047")) as Color
+	var trail_col: Color = opts.get("trail_color", Color(col.r, col.g, col.b, 0.72)) as Color
+	var duration: float = clampf(float(opts.get("duration", 0.24)), 0.10, 0.65)
+	var arc_h: float = float(opts.get("arc_height", 0.0))
+	var spin_rad: float = float(opts.get("spin_rad", 11.0))
+	var is_crit: bool = bool(opts.get("is_crit", false))
+	var proj_scale: float = float(opts.get("scale", 1.15 if is_crit else 1.0))
+
+	var root := Node2D.new()
+	root.name = "RangedProjectileVfx"
+	root.position = from_pos
+	root.z_index = 46
+	parent.add_child(root)
+
+	# Trail Line2D in parent space (WebGL 2 safe)
+	var trail := Line2D.new()
+	trail.name = "ProjectileTrail"
+	trail.z_index = 44
+	trail.width = 7.0 if is_crit else 4.5
+	trail.default_color = trail_col
+	trail.begin_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.end_cap_mode = Line2D.LINE_CAP_ROUND
+	trail.add_point(from_pos)
+	trail.add_point(from_pos)
+	parent.add_child(trail)
+
+	var has_sprite: bool = false
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		var tex: Texture2D = load(icon_path) as Texture2D
+		if tex != null:
+			var spr := Sprite2D.new()
+			spr.texture = tex
+			var max_dim: float = maxf(float(tex.get_width()), float(tex.get_height()))
+			var target_px: float = 38.0 * proj_scale
+			var sc: float = target_px / maxf(max_dim, 1.0)
+			spr.scale = Vector2(sc, sc)
+			root.add_child(spr)
+			has_sprite = true
+
+	if not has_sprite:
+		match shape:
+			"ring", "sonic_ring", "note":
+				var ring := Line2D.new()
+				ring.width = 4.5
+				ring.default_color = col
+				ring.closed = true
+				var pts := PackedVector2Array()
+				for i in range(16):
+					var ang: float = (TAU * float(i)) / 16.0
+					pts.append(Vector2(cos(ang) * 14.0 * proj_scale, sin(ang) * 14.0 * proj_scale))
+				ring.points = pts
+				root.add_child(ring)
+			"banana":
+				var poly := Polygon2D.new()
+				poly.color = col
+				poly.polygon = PackedVector2Array([
+					Vector2(-12, 4), Vector2(-4, -10), Vector2(10, -10),
+					Vector2(14, -2), Vector2(4, -2), Vector2(-4, 8),
+				])
+				poly.scale = Vector2(proj_scale, proj_scale)
+				root.add_child(poly)
+			"baton":
+				var poly := Polygon2D.new()
+				poly.color = col
+				poly.polygon = PackedVector2Array([
+					Vector2(-16, -4), Vector2(16, -4), Vector2(16, 4), Vector2(-16, 4),
+				])
+				poly.scale = Vector2(proj_scale, proj_scale)
+				root.add_child(poly)
+			"basket":
+				var poly := Polygon2D.new()
+				poly.color = col
+				poly.polygon = PackedVector2Array([
+					Vector2(-14, -9), Vector2(14, -9), Vector2(11, 10), Vector2(-11, 10),
+				])
+				poly.scale = Vector2(proj_scale, proj_scale)
+				root.add_child(poly)
+			_:
+				var poly := Polygon2D.new()
+				poly.color = col
+				var pts := PackedVector2Array()
+				for i in range(10):
+					var ang: float = (TAU * float(i)) / 10.0
+					pts.append(Vector2(cos(ang) * 9.0 * proj_scale, sin(ang) * 9.0 * proj_scale))
+				poly.polygon = pts
+				root.add_child(poly)
+
+	var step_fn := func(t: float) -> void:
+		if not is_instance_valid(root):
+			return
+		var cur_pos: Vector2 = from_pos.lerp(to_pos, t)
+		if arc_h != 0.0:
+			cur_pos.y -= sin(t * PI) * arc_h
+		root.position = cur_pos
+		root.rotation = t * spin_rad
+		if is_instance_valid(trail):
+			trail.add_point(cur_pos)
+			while trail.get_point_count() > 8:
+				trail.remove_point(0)
+	var tw: Tween = parent.create_tween()
+	tw.tween_method(step_fn, 0.0, 1.0, duration)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(root):
+			root.queue_free()
+		if is_instance_valid(trail):
+			trail.queue_free()
+		if is_instance_valid(parent):
+			spawn_impact_starburst(parent, to_pos, col, is_crit)
+			var burst := CPUParticles2D.new()
+			burst.position = to_pos
+			burst.z_index = 47
+			burst.one_shot = true
+			burst.explosiveness = 0.92
+			burst.amount = 14 if is_crit else 8
+			burst.lifetime = 0.28
+			burst.direction = Vector2(0.0, -1.0)
+			burst.spread = 180.0
+			burst.initial_velocity_min = 60.0
+			burst.initial_velocity_max = 175.0
+			burst.scale_amount_min = 2.5
+			burst.scale_amount_max = 5.5
+			burst.color = col
+			parent.add_child(burst)
+			burst.emitting = true
+			var cleanup_tw: Tween = parent.create_tween()
+			cleanup_tw.tween_interval(0.35)
+			cleanup_tw.tween_callback(func() -> void:
+				if is_instance_valid(burst):
+					burst.queue_free()
+			)
+	)

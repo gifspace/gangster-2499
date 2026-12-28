@@ -155,7 +155,7 @@ func _run_tests() -> void:
 		)
 
 	# Grant plenty of S shards & create an S-tier weapon with passive to test +1..+10 & break/repair stats
-	save.call("add_shards", "S", 200)
+	save.call("add_enhance_stones", "S", 200)
 	var s_wp: Dictionary = cfg.call("create_equipment_instance", "wp_gold_sandal") as Dictionary
 	var s_uid: String = str(s_wp["uid"])
 	save.call("add_item_to_inventory", s_wp)

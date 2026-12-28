@@ -47,6 +47,7 @@ func _ready() -> void:
 	pending_verify_btn.pressed.connect(_on_verify_pending_promptpay_pressed)
 	EventBus.currency_changed.connect(_on_currency_changed)
 	EventBus.shop_purchase_completed.connect(_on_shop_purchase_completed)
+	EventBus.cash_sinks_updated.connect(refresh_all)
 	refresh_all()
 
 
@@ -128,6 +129,11 @@ func _rebuild_catalog() -> void:
 		EventBus.open_black_market_requested.emit()
 	)
 	items_vbox.add_child(btn_bm)
+
+	# 0.5 Patch H: Daily Cash Shop (ร้านช่างซอย — ซื้อด้วย Cash รายวัน)
+	_add_section_header("ร้านช่างซอย (ซื้อด้วย Cash รายวัน)")
+	for cash_item in SaveManager.get_daily_cash_shop_status():
+		_add_daily_cash_shop_card(cash_item)
 
 	# 1. VIP Real-Money Cards (Tier 4 Boss Card + Custom Face Card)
 	_add_section_header("บัตรพิเศษเจ้าพ่อ (เงินจริง / Telegram Stars & PromptPay)")
@@ -430,3 +436,80 @@ func _on_shop_purchase_completed(_receipt: Dictionary) -> void:
 func _on_close_pressed() -> void:
 	modal_closed.emit()
 	queue_free()
+
+
+func _add_daily_cash_shop_card(item: Dictionary) -> void:
+	var item_id: String = str(item.get("id", ""))
+	var name_th: String = str(item.get("name_th", item_id))
+	var desc_th: String = str(item.get("desc_th", ""))
+	var icon_path: String = str(item.get("icon_path", ""))
+	var price: int = int(item.get("current_cash_cost", 1500))
+	var bought: int = int(item.get("bought_today", 0))
+	var limit: int = int(item.get("daily_limit", 1))
+	var rem: int = int(item.get("remaining_today", 0))
+	var sold_out: bool = bool(item.get("sold_out", false))
+
+	var card := PanelContainer.new()
+	card.name = "DailyCashCard_%s" % item_id
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD_BRIGHT, 8, 2))
+	items_vbox.add_child(card)
+
+	var pad := MarginContainer.new()
+	for s in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		pad.add_theme_constant_override(s, 8)
+	card.add_child(pad)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	pad.add_child(row)
+
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		var ic := TextureRect.new()
+		ic.texture = load(icon_path) as Texture2D
+		ic.custom_minimum_size = Vector2(44, 44)
+		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		row.add_child(ic)
+
+	var info_vb := VBoxContainer.new()
+	info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	info_vb.add_theme_constant_override("separation", 2)
+	row.add_child(info_vb)
+
+	var title_lb := Label.new()
+	title_lb.text = "%s (%d/%d วันนี้)" % [name_th, bought, limit]
+	title_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title_lb.add_theme_font_size_override("font_size", 15)
+	title_lb.add_theme_color_override("font_color", COLOR_DARK)
+	info_vb.add_child(title_lb)
+
+	var desc_lb := Label.new()
+	desc_lb.text = "%s • คงเหลือ %d ครั้ง" % [desc_th, rem]
+	desc_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc_lb.add_theme_font_size_override("font_size", 13)
+	desc_lb.add_theme_color_override("font_color", Color("#57534e"))
+	info_vb.add_child(desc_lb)
+
+	var btn := Button.new()
+	btn.name = "BtnBuyDaily_%s" % item_id
+	btn.custom_minimum_size = Vector2(118, 44)
+	btn.disabled = sold_out
+	btn.text = "หมดวันนี้" if sold_out else ("%d Cash" % price)
+	UIStyle2499.apply_button(btn, "dark_wood" if sold_out else "gold", 14)
+	btn.pressed.connect(func() -> void:
+		var res: Dictionary = NetworkService.buy_daily_cash_shop_item(item_id)
+		if bool(res.get("ok", false)):
+			status_label.text = "ซื้อ %s สำเร็จ! (-%d Cash • เหลือ %d/%d วันนี้)" % [
+				str(res.get("name_th", name_th)),
+				int(res.get("cash_spent", price)),
+				int(res.get("remaining_today", 0)),
+				int(res.get("daily_limit", limit)),
+			]
+			status_label.add_theme_color_override("font_color", COLOR_OK)
+		else:
+			status_label.text = str(res.get("message_th", "ไม่สามารถซื้อได้ในขณะนี้"))
+			status_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+		refresh_all()
+	)
+	row.add_child(btn)

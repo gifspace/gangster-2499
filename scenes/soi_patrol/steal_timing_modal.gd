@@ -161,7 +161,7 @@ func open_for_target(target_data: Dictionary) -> Dictionary:
 		float(_layout["gold_width"]) * 100.0,
 		anti_txt,
 	]
-	result_label.text = "กด [ล้วงจังหวะนี้!] ให้ตรงแถบเขียวหรือทอง (แดง = โดนตบสวน!)"
+	result_label.text = "กดให้ตรงแถบเขียวหรือทอง! ทอง = เศษ x2 + การันตีหินตีบวก 100%!"
 	result_label.add_theme_color_override("font_color", COLOR_DARK)
 	btn_strike.disabled = false
 
@@ -187,7 +187,7 @@ func _finish_with_zone(zone: String) -> void:
 	var am: Node = get_node_or_null("/root/AudioManager")
 	match zone:
 		"gold":
-			result_label.text = "จังหวะทอง! ล้วงสำเร็จ + Shards x2 & บูสต์ดรอปไอเทม!"
+			result_label.text = "จังหวะทอง! เศษ x2 + การันตีหินตีบวก 100% & บูสต์ดรอปไอเทม!"
 			result_label.add_theme_color_override("font_color", COLOR_GOLD)
 			if am != null and am.has_method("play_sfx"):
 				am.call("play_sfx", "gacha_ssr")

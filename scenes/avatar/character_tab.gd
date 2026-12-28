@@ -655,6 +655,7 @@ func _connect_signals() -> void:
 	EventBus.gender_changed.connect(_on_gender_changed)
 	EventBus.shards_changed.connect(_on_shards_changed)
 	EventBus.item_shards_changed.connect(func(_d: Dictionary) -> void: _refresh_shards_section())
+	EventBus.enhance_stones_changed.connect(func(_es: Dictionary) -> void: _refresh_shards_section())
 	EventBus.stats_recalculated.connect(_on_stats_recalculated)
 	EventBus.tier_upgraded.connect(_on_tier_upgraded)
 	EventBus.body_parts_changed.connect(_on_body_parts_changed)
@@ -1816,6 +1817,7 @@ func _refresh_shards_section() -> void:
 		owned_item_shard_kinds, c_cnt, b_cnt, a_cnt, s_cnt, l_cnt, m_cnt
 	]
 	_ensure_shard_icons_row()
+	_refresh_enhance_stones_bar()
 	_refresh_item_specific_shards_list(item_shards)
 
 	var rec_c: Dictionary = ConfigManager.get_shard_craft_recipe("C")
@@ -2961,7 +2963,7 @@ func _on_merge_star_pressed(uid_a: String, uid_b: String) -> void:
 			vfx.call("play_merge_cutscene", upgraded, old_s, new_s)
 		refresh_all()
 	else:
-		shards_feedback_label.text = "ผสมดาวไม่ได้: %s" % str(res.get("reason", "error"))
+		shards_feedback_label.text = SaveManager.format_merge_error_th(res)
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 
@@ -2987,7 +2989,7 @@ func _on_enhance_item_pressed(item_uid: String) -> void:
 			shards_feedback_label.add_theme_color_override("font_color", COLOR_GOLD)
 		refresh_all()
 	else:
-		shards_feedback_label.text = "ตีบวกไม่ได้: %s" % str(res.get("reason", "error"))
+		shards_feedback_label.text = SaveManager.format_enhance_error_th(res)
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
 
@@ -3008,3 +3010,104 @@ func _on_repair_item_pressed(item_uid: String) -> void:
 		]
 		shards_feedback_label.add_theme_color_override("font_color", COLOR_WARN)
 
+
+func _refresh_enhance_stones_bar() -> void:
+	if shards_summary_label == null or not is_instance_valid(shards_summary_label):
+		return
+	var parent_box: Node = shards_summary_label.get_parent()
+	if parent_box == null:
+		return
+	var panel: PanelContainer = parent_box.get_node_or_null("EnhanceStonesBarPanel") as PanelContainer
+	if panel == null:
+		panel = PanelContainer.new()
+		panel.name = "EnhanceStonesBarPanel"
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pst := StyleBoxFlat.new()
+		pst.bg_color = Color("#24150e")
+		pst.border_color = Color("#b45309")
+		pst.set_corner_radius_all(8)
+		pst.set_border_width_all(2)
+		pst.content_margin_left = 8
+		pst.content_margin_right = 8
+		pst.content_margin_top = 6
+		pst.content_margin_bottom = 6
+		panel.add_theme_stylebox_override("panel", pst)
+
+		var vb := VBoxContainer.new()
+		vb.name = "StonesBarVBox"
+		vb.add_theme_constant_override("separation", 5)
+		panel.add_child(vb)
+
+		var title := Label.new()
+		title.text = "หินตีบวก (Enhance Stones — ใช้ตีบวก +1 ถึง +10)"
+		title.add_theme_font_size_override("font_size", 13)
+		title.add_theme_color_override("font_color", Color("#fef08a"))
+		vb.add_child(title)
+
+		var grid := GridContainer.new()
+		grid.name = "EnhanceStonesGrid"
+		grid.columns = 3
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 4)
+		vb.add_child(grid)
+
+		parent_box.add_child(panel)
+		parent_box.move_child(panel, shards_summary_label.get_index() + 1)
+
+	var grid_n: GridContainer = panel.get_node_or_null("StonesBarVBox/EnhanceStonesGrid") as GridContainer
+	if grid_n == null:
+		return
+	for child in grid_n.get_children():
+		child.queue_free()
+
+	var stones: Dictionary = SaveManager.get_enhance_stones()
+	var grade_specs: Array = [
+		{"grade": "C", "short": "C", "color": Color("#cbd5e1")},
+		{"grade": "B", "short": "B", "color": Color("#4ade80")},
+		{"grade": "A", "short": "A", "color": Color("#38bdf8")},
+		{"grade": "S", "short": "S", "color": Color("#facc15")},
+		{"grade": "LEGEND", "short": "L", "color": Color("#fb7185")},
+		{"grade": "MYTHIC", "short": "M", "color": Color("#c084fc")},
+	]
+	for spec_v in grade_specs:
+		var spec: Dictionary = spec_v as Dictionary
+		var g: String = str(spec["grade"])
+		var short_lbl: String = str(spec["short"])
+		var g_col: Color = spec["color"] as Color
+		var cnt: int = int(stones.get(g, 0))
+
+		var pill := PanelContainer.new()
+		pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var pill_st := StyleBoxFlat.new()
+		pill_st.bg_color = Color("#3b2316")
+		pill_st.border_color = g_col
+		pill_st.set_corner_radius_all(6)
+		pill_st.set_border_width_all(1)
+		pill_st.content_margin_left = 5
+		pill_st.content_margin_right = 5
+		pill_st.content_margin_top = 3
+		pill_st.content_margin_bottom = 3
+		pill.add_theme_stylebox_override("panel", pill_st)
+
+		var hb := HBoxContainer.new()
+		hb.alignment = BoxContainer.ALIGNMENT_CENTER
+		hb.add_theme_constant_override("separation", 4)
+		pill.add_child(hb)
+
+		var tex: Texture2D = UIStyle2499.get_enhance_stone_tex(g)
+		if tex != null:
+			var ic := TextureRect.new()
+			ic.texture = tex
+			ic.custom_minimum_size = Vector2(20, 20)
+			ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			hb.add_child(ic)
+
+		var lb := Label.new()
+		lb.text = "%s: %d" % [short_lbl, cnt]
+		lb.add_theme_font_size_override("font_size", 13)
+		lb.add_theme_color_override("font_color", g_col)
+		hb.add_child(lb)
+
+		grid_n.add_child(pill)
