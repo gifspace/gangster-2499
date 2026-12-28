@@ -98,7 +98,32 @@ func _apply_retro_theme() -> void:
 	appearance_panel.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD, 10, 2))
 	appearance_title_label.add_theme_color_override("font_color", COLOR_CRIMSON)
 
+	_style_line_edit(name_line_edit)
+	_style_option_button(province_option)
 	_style_button(btn_gacha_start, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
+
+
+func _style_line_edit(edit: LineEdit) -> void:
+	if edit == null:
+		return
+	edit.add_theme_stylebox_override("normal", _make_box(Color("#fffdf8"), COLOR_GOLD, 8, 2))
+	edit.add_theme_stylebox_override("focus", _make_box(Color("#ffffff"), COLOR_CRIMSON, 8, 2))
+	edit.add_theme_color_override("font_color", COLOR_DARK)
+	edit.add_theme_color_override("font_placeholder_color", COLOR_MUTED)
+	edit.add_theme_color_override("caret_color", COLOR_CRIMSON)
+
+
+func _style_option_button(opt: OptionButton) -> void:
+	if opt == null:
+		return
+	opt.add_theme_stylebox_override("normal", _make_box(Color("#fffdf8"), COLOR_GOLD, 8, 2))
+	opt.add_theme_stylebox_override("hover", _make_box(Color("#fef3c7"), COLOR_GOLD_BRIGHT, 8, 2))
+	opt.add_theme_stylebox_override("pressed", _make_box(Color("#fde68a"), COLOR_CRIMSON, 8, 2))
+	opt.add_theme_stylebox_override("focus", _make_box(Color("#fffdf8"), COLOR_CRIMSON, 8, 2))
+	opt.add_theme_color_override("font_color", COLOR_DARK)
+	opt.add_theme_color_override("font_hover_color", COLOR_DARK)
+	opt.add_theme_color_override("font_pressed_color", COLOR_CRIMSON)
+	opt.add_theme_color_override("font_focus_color", COLOR_DARK)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -143,6 +168,7 @@ func _setup_appearance_selectors() -> void:
 	_face_base_option.fit_to_longest_item = false
 	_face_base_option.clip_text = true
 	_face_base_option.add_theme_constant_override("icon_max_width", 30)
+	_style_option_button(_face_base_option)
 	for fb in ConfigManager.get_face_bases():
 		var fid: String = str(fb.get("id", ""))
 		_face_base_option.add_item(str(fb.get("name", fid)))
@@ -164,6 +190,7 @@ func _setup_appearance_selectors() -> void:
 	_hair_base_option.fit_to_longest_item = false
 	_hair_base_option.clip_text = true
 	_hair_base_option.add_theme_constant_override("icon_max_width", 30)
+	_style_option_button(_hair_base_option)
 	for hb in ConfigManager.get_hair_bases():
 		var hid: String = str(hb.get("id", ""))
 		_hair_base_option.add_item(str(hb.get("name", hid)))

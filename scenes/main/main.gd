@@ -74,8 +74,10 @@ func _ready() -> void:
 	_build_patch_d_debug_row()
 	_connect_signals()
 	_refresh_hud()
-	_select_tab("soi_patrol")
-	_check_and_show_onboarding()
+	if bool(SaveManager.state.get("onboarding_completed", false)):
+		_select_tab("soi_patrol")
+	else:
+		_show_onboarding_creator()
 	_check_and_show_welcome_back()
 	_handle_telegram_start_param()
 	EventBus.post_auto_log("ยินดีต้อนรับสู่ %s — พร้อมลุยซอย!" % str(ConfigManager.get_meta_info().get("project", "2499")), "system")
@@ -116,11 +118,25 @@ func _check_and_show_welcome_back() -> void:
 		open_welcome_back_modal(SaveManager.get_pending_idle_reward())
 
 
+func _set_main_shell_paused_for_onboarding(paused: bool) -> void:
+	var main_vbox: Control = get_node_or_null("MainVBox") as Control
+	if main_vbox != null:
+		main_vbox.visible = not paused
+		main_vbox.process_mode = Node.PROCESS_MODE_DISABLED if paused else Node.PROCESS_MODE_INHERIT
+	if paused and sub_scene_container != null:
+		for child in sub_scene_container.get_children():
+			child.queue_free()
+		_active_sub_scene = null
+
+
 func _show_onboarding_creator() -> void:
+	_set_main_shell_paused_for_onboarding(true)
 	if _onboarding_overlay != null and is_instance_valid(_onboarding_overlay):
 		_onboarding_overlay.visible = true
+		_onboarding_overlay.z_index = 100
 		return
 	var creator: Control = CHARACTER_CREATOR_SCENE.instantiate() as Control
+	creator.z_index = 100
 	add_child(creator)
 	_onboarding_overlay = creator
 	if creator.has_signal("onboarding_finished"):
@@ -131,6 +147,7 @@ func _on_onboarding_finished() -> void:
 	if _onboarding_overlay != null and is_instance_valid(_onboarding_overlay):
 		_onboarding_overlay.queue_free()
 	_onboarding_overlay = null
+	_set_main_shell_paused_for_onboarding(false)
 	_refresh_hud()
 	_select_tab("soi_patrol")
 

@@ -122,6 +122,7 @@ scale = Vector2(0.86, 0.86)
 
 [node name="StageOverlay" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel"]
 unique_name_in_owner = true
+z_index = 20
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -360,6 +361,7 @@ autowrap_mode = 3
 [node name="CelebrationOverlay" type="ColorRect" parent="."]
 unique_name_in_owner = true
 visible = false
+z_index = 75
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0

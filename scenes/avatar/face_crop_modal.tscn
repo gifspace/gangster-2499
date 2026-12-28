@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scenes/avatar/face_crop_modal.gd" id="1_crop"]
 
 [node name="FaceCropModal" type="ColorRect"]
+z_index = 85
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

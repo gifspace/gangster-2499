@@ -174,7 +174,8 @@ func _run_tests() -> void:
 	cc.queue_free()
 	await process_frame
 
-	# 6. Main DBG hidden + Hot-Time inside DBG + [?] InfoPopupModal for all 5 topics
+	# 6. Main DBG hidden + Hot-Time inside DBG + Onboarding Isolation & Modal z_index Layering
+	save.call("reset_save")
 	var main_packed: PackedScene = load("res://scenes/main/main.tscn") as PackedScene
 	var main_inst: Control = main_packed.instantiate() as Control
 	root.add_child(main_inst)
@@ -182,6 +183,47 @@ func _run_tests() -> void:
 	var dbg_panel: Control = main_inst.get_node_or_null("%DebugBarPanel") as Control
 	var dbg_hot_btn: Node = dbg_panel.find_child("BtnDebugHotTimeToggle", true, false) if dbg_panel != null else null
 	_assert(dbg_panel != null and not dbg_panel.visible and dbg_hot_btn != null, "DBG hidden by default and contains สลับ Hot-Time test button")
+	var main_vbox: Control = main_inst.get_node_or_null("MainVBox") as Control
+	var onboard_ov: Control = main_inst.call("get_onboarding_overlay") as Control
+	_assert(
+		onboard_ov != null
+		and onboard_ov.visible
+		and onboard_ov.z_index >= 100
+		and main_vbox != null
+		and not main_vbox.visible
+		and main_vbox.process_mode == Node.PROCESS_MODE_DISABLED
+		and main_inst.get("_active_sub_scene") == null,
+		"Onboarding isolates CharacterCreator (z_index >= 100) and pauses/hides MainVBox & SoiPatrolTab (zero sprite bleed)"
+	)
+	onboard_ov.call("_on_confirm_start_pressed")
+	await process_frame
+	var active_patrol: Control = main_inst.get("_active_sub_scene") as Control
+	var stage_ov: Control = active_patrol.get_node_or_null("%StageOverlay") as Control if active_patrol != null else null
+	_assert(
+		main_vbox != null
+		and main_vbox.visible
+		and main_vbox.process_mode == Node.PROCESS_MODE_INHERIT
+		and stage_ov != null
+		and stage_ov.z_index >= 20,
+		"Finishing onboarding restores MainVBox and loads SoiPatrolTab with StageOverlay z_index >= 20"
+	)
+	var modal_paths: Array[String] = [
+		"res://scenes/soi_patrol/steal_timing_modal.tscn",
+		"res://scenes/main/shop_modal.tscn",
+		"res://scenes/main/welcome_back_modal.tscn",
+		"res://scenes/avatar/face_crop_modal.tscn",
+		"res://scenes/common/info_popup_modal.tscn",
+		"res://scenes/avatar/amulet_inspect_modal.tscn",
+		"res://scenes/onboarding/character_creator.tscn",
+	]
+	var all_modals_above: bool = true
+	for mp in modal_paths:
+		var m_inst: Control = (load(mp) as PackedScene).instantiate() as Control
+		if m_inst == null or m_inst.z_index < 70:
+			all_modals_above = false
+		if m_inst != null:
+			m_inst.queue_free()
+	_assert(all_modals_above, "All 7 full-screen modals use z_index >= 70 (strictly above street sprites & StageOverlay)")
 	main_inst.queue_free()
 	await process_frame
 

@@ -4,6 +4,7 @@
 
 [node name="AmuletInspectModal" type="Control"]
 visible = false
+z_index = 95
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

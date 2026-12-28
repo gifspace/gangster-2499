@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://scenes/avatar/kunio_avatar.tscn" id="2_kunio"]
 
 [node name="CharacterCreator" type="Control"]
+z_index = 100
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
