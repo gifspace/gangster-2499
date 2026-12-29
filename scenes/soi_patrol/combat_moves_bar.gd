@@ -163,6 +163,39 @@ func _sync_auto_toggle_visual() -> void:
 	UIStyle2499.apply_button(_btn_auto_toggle, "gold" if on else "dark_wood", 11)
 
 
+func _get_skill_slot_colors(move_data: Dictionary) -> Dictionary:
+	var eff: String = str(move_data.get("effect", "")).strip_edges().to_lower()
+	match eff:
+		"multi_hit_crit":
+			return {"bg": Color("#3B1117"), "border": Color("#F87171"), "lip": Color("#991B1B")}
+		"aoe_swarm":
+			return {"bg": Color("#0F2E2A"), "border": Color("#34D399"), "lip": Color("#065F46")}
+		"heavy_stun":
+			return {"bg": Color("#3D2407"), "border": Color("#FACC15"), "lip": Color("#B45309")}
+		"anti_evade":
+			return {"bg": Color("#0C2742"), "border": Color("#38BDF8"), "lip": Color("#0369A1")}
+		"aoe_shock", "soundwave":
+			return {"bg": Color("#2A1447"), "border": Color("#C084FC"), "lip": Color("#6B21A8")}
+		_:
+			return {"bg": Color("#3A1612"), "border": Color("#FB923C"), "lip": Color("#9A3412")}
+
+
+func _apply_skill_slot_style(btn: Button, move_data: Dictionary) -> void:
+	var cols: Dictionary = _get_skill_slot_colors(move_data)
+	var bg_col: Color = cols["bg"] as Color
+	var border_col: Color = cols["border"] as Color
+	var lip_col: Color = cols["lip"] as Color
+	var normal_sb := UIStyle2499.make_arcade_box(bg_col, border_col, 8, 2, 2, 2, 4, 0.0, 0.0, 0.0, 0.0, Vector2(2, 2), Color("#111111"))
+	var hover_sb := UIStyle2499.make_arcade_box(bg_col.lightened(0.14), border_col.lightened(0.15), 8, 2, 2, 2, 4, 0.0, 0.0, 0.0, 0.0, Vector2(2, 2), Color("#111111"))
+	var press_sb := UIStyle2499.make_arcade_box(lip_col, border_col, 8, 2, 3, 2, 2, 0.0, 0.0, 0.0, 0.0, Vector2(1, 1), Color("#111111"))
+	var dis_sb := UIStyle2499.make_arcade_box(bg_col.darkened(0.25), border_col.darkened(0.35), 8, 2, 2, 2, 3, 0.0, 0.0, 0.0, 0.0, Vector2(1, 1), Color("#111111"))
+	btn.add_theme_stylebox_override("normal", normal_sb)
+	btn.add_theme_stylebox_override("hover", hover_sb)
+	btn.add_theme_stylebox_override("pressed", press_sb)
+	btn.add_theme_stylebox_override("focus", hover_sb)
+	btn.add_theme_stylebox_override("disabled", dis_sb)
+
+
 func refresh_slots() -> void:
 	for ch in slots_row.get_children():
 		ch.queue_free()
@@ -178,6 +211,7 @@ func refresh_slots() -> void:
 	var unlocked: int = SaveManager.get_unlocked_move_slot_count()
 	var unlock_tiers: Array[int] = ConfigManager.get_combat_move_slot_unlock_tiers()
 	var equipped: Array[String] = SaveManager.get_equipped_moves()
+	var bold_f: Font = UIStyle2499.get_bold_font()
 
 	for i in range(3):
 		var btn := Button.new()
@@ -197,31 +231,33 @@ func refresh_slots() -> void:
 			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
 			var lv: int = SaveManager.get_combat_move_level(mid)
 			btn.tooltip_text = "%s (Lv.%d)" % [str(md.get("name", mid)), lv]
-			UIStyle2499.apply_button(btn, "crimson", 12)
+			_apply_skill_slot_style(btn, md)
 
+			# 6px inner padding (pos 6,6 / size 52x52 inside 64x64 button) with EXPAND_IGNORE_SIZE set BEFORE texture!
 			var icon_tr := TextureRect.new()
 			icon_tr.name = "SkillIcon"
-			icon_tr.texture = _load_move_icon(md)
 			icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			icon_tr.position = Vector2(5.0, 4.0)
-			icon_tr.size = Vector2(54.0, 52.0)
 			icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			icon_tr.position = Vector2(6.0, 6.0)
+			icon_tr.custom_minimum_size = Vector2(52.0, 52.0)
+			icon_tr.size = Vector2(52.0, 52.0)
+			icon_tr.texture = _load_move_icon(md)
 			btn.add_child(icon_tr)
 
-			# Corner Lv.X badge (bottom-right)
+			# Corner Lv.X pill (bottom-right, compact)
 			var lv_bg := PanelContainer.new()
 			lv_bg.name = "LvBadge"
 			lv_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lv_bg.position = Vector2(26.0, 43.0)
-			lv_bg.custom_minimum_size = Vector2(34.0, 16.0)
+			lv_bg.position = Vector2(28.0, 44.0)
+			lv_bg.custom_minimum_size = Vector2(32.0, 16.0)
 			var lv_sb := StyleBoxFlat.new()
-			lv_sb.bg_color = Color(0.06, 0.09, 0.16, 0.90)
+			lv_sb.bg_color = Color(0.06, 0.09, 0.16, 0.92)
 			lv_sb.border_color = Color("#F59E0B")
 			lv_sb.set_border_width_all(1)
-			lv_sb.set_corner_radius_all(3)
-			lv_sb.content_margin_left = 2.0
-			lv_sb.content_margin_right = 2.0
+			lv_sb.set_corner_radius_all(4)
+			lv_sb.content_margin_left = 3.0
+			lv_sb.content_margin_right = 3.0
 			lv_sb.content_margin_top = 0.0
 			lv_sb.content_margin_bottom = 0.0
 			lv_bg.add_theme_stylebox_override("panel", lv_sb)
@@ -230,20 +266,23 @@ func refresh_slots() -> void:
 			lv_lbl = Label.new()
 			lv_lbl.name = "LvLabel"
 			lv_lbl.text = "Lv.%d" % lv
+			lv_lbl.clip_text = false
 			lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			lv_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			lv_lbl.add_theme_font_size_override("font_size", 10)
+			if bold_f != null:
+				lv_lbl.add_theme_font_override("font", bold_f)
+			lv_lbl.add_theme_font_size_override("font_size", 9)
 			lv_lbl.add_theme_color_override("font_color", Color("#FDE047"))
 			lv_bg.add_child(lv_lbl)
 
-			# Dark cooldown fill overlay
+			# Dark translucent cooldown fill overlay
 			cd_ov = ColorRect.new()
 			cd_ov.name = "CooldownOverlay"
-			cd_ov.color = Color(0.04, 0.06, 0.10, 0.74)
+			cd_ov.color = Color(0.04, 0.06, 0.10, 0.76)
 			cd_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			cd_ov.position = Vector2(3.0, 3.0)
-			cd_ov.size = Vector2(58.0, 58.0)
+			cd_ov.position = Vector2(2.0, 2.0)
+			cd_ov.size = Vector2(60.0, 60.0)
 			cd_ov.visible = false
 			btn.add_child(cd_ov)
 
@@ -251,11 +290,12 @@ func refresh_slots() -> void:
 			cd_lbl = Label.new()
 			cd_lbl.name = "CooldownSecondsLabel"
 			cd_lbl.text = ""
-			cd_lbl.position = Vector2(0.0, 0.0)
-			cd_lbl.size = Vector2(64.0, 64.0)
+			cd_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			cd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			cd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 			cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			if bold_f != null:
+				cd_lbl.add_theme_font_override("font", bold_f)
 			cd_lbl.add_theme_font_size_override("font_size", 16)
 			cd_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 			cd_lbl.add_theme_color_override("font_outline_color", Color("#111111"))

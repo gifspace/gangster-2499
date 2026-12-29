@@ -566,80 +566,91 @@ func reset_crit_cascade() -> void:
 	_crit_cascade_last_msec = 0
 
 
-func spawn_ro_crit_damage(parent: Node, dmg_text: String, pos: Vector2, cascade_step: int = -1, duration_sec: float = 1.02) -> Control:
+func spawn_ro_crit_damage(parent: Node, dmg_text: String, pos: Vector2, cascade_step: int = -1, duration_sec: float = 0.55) -> Control:
 	if parent == null or not is_instance_valid(parent):
 		return null
 	_vfx_spawn_count += 1
 	var now_ms: int = Time.get_ticks_msec()
 	var step: int = cascade_step
 	if step < 0:
-		if now_ms - _crit_cascade_last_msec <= 700:
+		if now_ms - _crit_cascade_last_msec <= 550:
 			_crit_cascade_index = (_crit_cascade_index + 1) % 6
 		else:
 			_crit_cascade_index = 0
 		_crit_cascade_last_msec = now_ms
 		step = _crit_cascade_index
 
-	# Diagonal RO Katar staircase cascade: each consecutive crit steps up-right cleanly
-	var stair_offset := Vector2(float(step) * 14.0, -float(step) * 26.0)
+	# Compact RO Katar staircase cascade (~42% of native 192x144 starburst -> 82x60)
+	var stair_offset := Vector2(float(step) * 11.0, -float(step) * 18.0)
 	var spawn_pos: Vector2 = pos + stair_offset
+	var life: float = clampf(duration_sec, 0.35, 0.65)
 
 	var holder := Control.new()
 	holder.name = "RoCritPopup"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.position = spawn_pos
-	holder.size = Vector2(116.0, 74.0)
-	holder.pivot_offset = Vector2(58.0, 37.0)
+	holder.size = Vector2(82.0, 60.0)
+	holder.pivot_offset = Vector2(41.0, 30.0)
 	holder.z_index = 60 + step
-	holder.scale = Vector2(0.40, 0.40)
+	holder.scale = Vector2(0.55, 0.55)
 	holder.set_meta("cascade_step", step)
 	holder.set_meta("is_ro_crit", true)
+	holder.set_meta("lifetime_sec", life)
 	parent.add_child(holder)
 
 	var burst_tex: Texture2D = _get_ro_crit_burst_texture()
 	if burst_tex != null:
 		var burst := TextureRect.new()
 		burst.name = "CritBurstSprite"
-		burst.texture = burst_tex
 		burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		burst.position = Vector2(4.0, 2.0)
-		burst.size = Vector2(108.0, 70.0)
+		# IMPORTANT: set expand_mode BEFORE texture & size so starburst stays strictly 82x60 (~42% of 192x144)!
 		burst.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		burst.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		burst.position = Vector2(0.0, 0.0)
+		burst.custom_minimum_size = Vector2(82.0, 60.0)
+		burst.size = Vector2(82.0, 60.0)
+		burst.texture = burst_tex
 		holder.add_child(burst)
+
+	var bold_f: Font = UIStyle2499.get_bold_font()
 
 	var tag_lbl := Label.new()
 	tag_lbl.name = "CritTagLabel"
 	tag_lbl.text = "CRIT!"
 	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag_lbl.position = Vector2(0.0, -2.0)
-	tag_lbl.size = Vector2(116.0, 18.0)
+	tag_lbl.position = Vector2(0.0, 3.0)
+	tag_lbl.size = Vector2(82.0, 14.0)
 	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag_lbl.add_theme_font_size_override("font_size", 11)
+	if bold_f != null:
+		tag_lbl.add_theme_font_override("font", bold_f)
+	tag_lbl.add_theme_font_size_override("font_size", 9)
 	tag_lbl.add_theme_color_override("font_color", Color("#FEF08A"))
 	tag_lbl.add_theme_color_override("font_outline_color", Color("#7F1D1D"))
-	tag_lbl.add_theme_constant_override("outline_size", 4)
+	tag_lbl.add_theme_constant_override("outline_size", 3)
 	holder.add_child(tag_lbl)
 
+	# Center bold crit damage directly in the middle of the 82x60 starburst (center Y = 30)
 	var num_lbl := Label.new()
 	num_lbl.name = "CritDmgLabel"
 	num_lbl.text = dmg_text
 	num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	num_lbl.position = Vector2(-10.0, 14.0)
-	num_lbl.size = Vector2(136.0, 44.0)
+	num_lbl.position = Vector2(-14.0, 10.0)
+	num_lbl.size = Vector2(110.0, 40.0)
 	num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	num_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	num_lbl.add_theme_font_size_override("font_size", 26)
-	num_lbl.add_theme_color_override("font_color", Color("#FEF9C3"))
+	if bold_f != null:
+		num_lbl.add_theme_font_override("font", bold_f)
+	num_lbl.add_theme_font_size_override("font_size", 20)
+	num_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
 	num_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
-	num_lbl.add_theme_constant_override("outline_size", 6)
+	num_lbl.add_theme_constant_override("outline_size", 5)
 	holder.add_child(num_lbl)
 
 	var tw: Tween = holder.create_tween()
-	tw.tween_property(holder, "scale", Vector2(1.35, 1.35), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(holder, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(holder, "position:y", spawn_pos.y - 54.0, duration_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(holder, "modulate:a", 0.0, duration_sec * 0.45).set_delay(duration_sec * 0.55)
+	tw.tween_property(holder, "scale", Vector2(1.18, 1.18), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "position:y", spawn_pos.y - 34.0, life).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "modulate:a", 0.0, life * 0.42).set_delay(life * 0.58)
 	tw.tween_callback(holder.queue_free)
 	return holder
 
@@ -648,7 +659,7 @@ func spawn_punchy_damage_text(parent: Node, text: String, pos: Vector2, color: C
 	if parent == null or not is_instance_valid(parent):
 		return
 	if is_crit:
-		spawn_ro_crit_damage(parent, text, pos - Vector2(36.0, 18.0), -1, maxf(duration_sec, 1.0))
+		spawn_ro_crit_damage(parent, text, pos - Vector2(24.0, 14.0), -1, 0.55)
 		return
 	_vfx_spawn_count += 1
 	var lbl := Label.new()

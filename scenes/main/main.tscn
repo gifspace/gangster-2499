@@ -120,27 +120,24 @@ theme_override_constants/separation = 5
 [node name="CashLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
-text = "Cash: 0"
-text_overrun_behavior = 3
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 13
+text = "0"
 
 [node name="GemsLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
-text = "Gems: 0"
-text_overrun_behavior = 3
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 13
+text = "0"
 
 [node name="StaminaLabel" type="Label" parent="MainVBox/TopHudPanel/HudMargin/HudVBox/ResourceRow"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 11
-text = "ขโมย 3/3 | ตี 5/5"
-horizontal_alignment = 2
-text_overrun_behavior = 3
+size_flags_horizontal = 4
+theme_override_font_sizes/font_size = 12
+text = "10/10"
+horizontal_alignment = 1
 
 [node name="DebugBarPanel" type="PanelContainer" parent="MainVBox"]
 unique_name_in_owner = true

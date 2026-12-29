@@ -169,20 +169,68 @@
     "stat_base_max": 99,
     "stat_points_per_level": 5,
     "stat_points_level_tiers": [
-      {"min_lv": 1, "max_lv": 20, "points": 5},
-      {"min_lv": 21, "max_lv": 50, "points": 8},
-      {"min_lv": 51, "max_lv": 9999, "points": 12}
+      {
+        "min_lv": 1,
+        "max_lv": 20,
+        "points": 5
+      },
+      {
+        "min_lv": 21,
+        "max_lv": 50,
+        "points": 8
+      },
+      {
+        "min_lv": 51,
+        "max_lv": 9999,
+        "points": 12
+      }
     ],
     "stat_point_cost_curve": [
-      {"min_base": 1, "max_base": 10, "cost": 1},
-      {"min_base": 11, "max_base": 20, "cost": 2},
-      {"min_base": 21, "max_base": 30, "cost": 4},
-      {"min_base": 31, "max_base": 40, "cost": 8},
-      {"min_base": 41, "max_base": 50, "cost": 16},
-      {"min_base": 51, "max_base": 60, "cost": 24},
-      {"min_base": 61, "max_base": 70, "cost": 32},
-      {"min_base": 71, "max_base": 80, "cost": 40},
-      {"min_base": 81, "max_base": 99, "cost": 50}
+      {
+        "min_base": 1,
+        "max_base": 10,
+        "cost": 1
+      },
+      {
+        "min_base": 11,
+        "max_base": 20,
+        "cost": 2
+      },
+      {
+        "min_base": 21,
+        "max_base": 30,
+        "cost": 4
+      },
+      {
+        "min_base": 31,
+        "max_base": 40,
+        "cost": 8
+      },
+      {
+        "min_base": 41,
+        "max_base": 50,
+        "cost": 16
+      },
+      {
+        "min_base": 51,
+        "max_base": 60,
+        "cost": 24
+      },
+      {
+        "min_base": 61,
+        "max_base": 70,
+        "cost": 32
+      },
+      {
+        "min_base": 71,
+        "max_base": 80,
+        "cost": 40
+      },
+      {
+        "min_base": 81,
+        "max_base": 99,
+        "cost": 50
+      }
     ],
     "stat_points_reset_gems": 30,
     "stat_points_tier_bonus": {
@@ -194,9 +242,15 @@
     },
     "aura_def_per_point": 1.5,
     "aura_def_dr_cap": 0.55,
-    "aura_skill_cdr_per_point": 0.008,
-    "aura_skill_cdr_cap": 0.40,
-    "aura_hp_per_point": 6
+    "aura_skill_cdr_per_point": 0.0022,
+    "aura_skill_cdr_cap": 0.4,
+    "aura_hp_per_point": 6.0,
+    "aura_dr_denom": 150.0,
+    "aspd_base": 0.95,
+    "aspd_per_agi": 0.03,
+    "aspd_cap": 3.5,
+    "agi_excess_evade_per_pt": 0.006,
+    "evade_cap": 0.45
   },
   "genders": [
     {
@@ -381,28 +435,28 @@
     },
     "stat_bonus_percent": {
       "C": [
-        2,
-        5
+        1,
+        3
       ],
       "B": [
+        3,
+        6
+      ],
+      "A": [
         6,
         10
       ],
-      "A": [
-        12,
-        18
-      ],
       "S": [
-        20,
-        30
+        10,
+        15
       ],
       "LEGEND": [
-        35,
-        45
+        15,
+        22
       ],
       "MYTHIC": [
-        50,
-        65
+        22,
+        30
       ]
     },
     "slots": [
@@ -448,42 +502,42 @@
         "C": {
           "visual_tier": "basic",
           "icon_path": "res://assets/sprites/body_parts/arm_basic.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_basic.webp",
           "aura_color": "#94A3B8",
           "flavor_name": "แขนพับเสื้อเชิ้ต 2499"
         },
         "B": {
           "visual_tier": "basic",
           "icon_path": "res://assets/sprites/body_parts/arm_basic.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_basic.webp",
           "aura_color": "#22C55E",
           "flavor_name": "แขนยกกระสอบท่าเรือ"
         },
         "A": {
           "visual_tier": "cool",
           "icon_path": "res://assets/sprites/body_parts/arm_cool.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_cool.webp",
           "aura_color": "#3B82F6",
           "flavor_name": "แขนพันผ้ามวยวัดโพธิ์"
         },
         "S": {
           "visual_tier": "epic",
           "icon_path": "res://assets/sprites/body_parts/arm_epic.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_epic.webp",
           "aura_color": "#F59E0B",
           "flavor_name": "แขนเส้นเลือดปูดเดือดจัด"
         },
         "LEGEND": {
           "visual_tier": "legend",
           "icon_path": "res://assets/sprites/body_parts/arm_legend.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_legend.webp",
           "aura_color": "#EF4444",
           "flavor_name": "ปลอกแขนทองคำไฟลุก 2499"
         },
         "MYTHIC": {
           "visual_tier": "legend",
           "icon_path": "res://assets/sprites/body_parts/arm_legend.webp",
-          "overlay_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_wrap_legend.webp",
           "aura_color": "#A855F7",
           "flavor_name": "แขนเทวะเจ้าพ่อไฟบรรลัยกัลป์"
         }
@@ -738,7 +792,7 @@
         "2": {
           "star": 2,
           "name_th": "2★ ออร่ามรกต",
-          "stat_bonus_pct": 0.2,
+          "stat_bonus_pct": 0.1,
           "color": "#22C55E",
           "has_aura": true,
           "spark_particles": false,
@@ -748,7 +802,7 @@
         "3": {
           "star": 3,
           "name_th": "3★ สายฟ้าคราม",
-          "stat_bonus_pct": 0.45,
+          "stat_bonus_pct": 0.22,
           "color": "#38BDF8",
           "has_aura": true,
           "spark_particles": true,
@@ -758,7 +812,7 @@
         "4": {
           "star": 4,
           "name_th": "4★ ม่วงนักเลง",
-          "stat_bonus_pct": 0.8,
+          "stat_bonus_pct": 0.38,
           "color": "#A855F7",
           "has_aura": true,
           "spark_particles": true,
@@ -768,7 +822,7 @@
         "5": {
           "star": 5,
           "name_th": "5★ ออร่าจักรพรรดิ",
-          "stat_bonus_pct": 1.3,
+          "stat_bonus_pct": 0.6,
           "color": "#FACC15",
           "has_aura": true,
           "spark_particles": true,
@@ -779,7 +833,7 @@
     },
     "enhancement": {
       "max_enhance": 10,
-      "stat_bonus_per_level": 0.12,
+      "stat_bonus_per_level": 0.06,
       "break_min_target_level": 6,
       "broadcast_levels": [
         7,
@@ -2052,10 +2106,10 @@
       },
       {
         "id": "cash_steal_refill",
-        "name_th": "เติมพลังล้วงเต็มหลอด (คูปอง Cash)",
-        "desc_th": "เติมพลังล้วงกระเป๋าเต็ม 5/5 ทันที",
+        "name_th": "ตั๋วล้วงกระเป๋า +3 (Cash)",
+        "desc_th": "เพิ่มแต้มล้วงกระเป๋า +3 ทันที (จำกัด 3 ครั้ง/วัน)",
         "reward_type": "steal_refill",
-        "amount": 1,
+        "amount": 3,
         "escalating_cash_costs": [
           5000,
           15000,
@@ -3301,7 +3355,8 @@
         "freeze_duration": 1.5,
         "tint": "#38bdf8",
         "short_tag": "โอเลี้ยง",
-        "status_icon": "res://assets/sprites/status/status_ice.webp"
+        "status_icon": "res://assets/sprites/status/status_ice.webp",
+        "portrait_path": "res://assets/sprites/crew/portrait_oliang_kid.webp"
       },
       {
         "id": "crew_somtum_auntie",
@@ -3322,7 +3377,8 @@
         "poison_max_stacks": 5,
         "tint": "#22c55e",
         "short_tag": "ป้าส้มตำ",
-        "status_icon": "res://assets/sprites/status/status_poison.webp"
+        "status_icon": "res://assets/sprites/status/status_poison.webp",
+        "portrait_path": "res://assets/sprites/crew/portrait_somtum_auntie.webp"
       },
       {
         "id": "crew_tech_student",
@@ -3342,7 +3398,8 @@
         "burn_duration": 5.0,
         "tint": "#f97316",
         "short_tag": "ไอ้ช้าง",
-        "status_icon": "res://assets/sprites/status/status_fire.webp"
+        "status_icon": "res://assets/sprites/status/status_fire.webp",
+        "portrait_path": "res://assets/sprites/crew/portrait_tech_student.webp"
       },
       {
         "id": "crew_win_moto",
@@ -3363,7 +3420,8 @@
         "shock_duration": 4.5,
         "tint": "#facc15",
         "short_tag": "พี่วิน",
-        "status_icon": "res://assets/sprites/status/status_shock.webp"
+        "status_icon": "res://assets/sprites/status/status_shock.webp",
+        "portrait_path": "res://assets/sprites/crew/portrait_win_moto.webp"
       },
       {
         "id": "crew_fortune_teller",
@@ -3384,7 +3442,8 @@
         "hex_duration": 5.0,
         "tint": "#a855f7",
         "short_tag": "หมอดู",
-        "status_icon": "res://assets/sprites/status/status_hex.webp"
+        "status_icon": "res://assets/sprites/status/status_hex.webp",
+        "portrait_path": "res://assets/sprites/crew/portrait_fortune_teller.webp"
       }
     ]
   },

@@ -1991,10 +1991,32 @@ func get_aura_tank_config() -> Dictionary:
 	return {
 		"def_per_point": float(get_constant("aura_def_per_point", 1.5)),
 		"def_dr_cap": clampf(float(get_constant("aura_def_dr_cap", 0.55)), 0.0, 0.90),
-		"skill_cdr_per_point": float(get_constant("aura_skill_cdr_per_point", 0.008)),
+		"dr_denom": maxf(float(get_constant("aura_dr_denom", 150.0)), 1.0),
+		"skill_cdr_per_point": float(get_constant("aura_skill_cdr_per_point", 0.0022)),
 		"skill_cdr_cap": clampf(float(get_constant("aura_skill_cdr_cap", 0.40)), 0.0, 0.80),
 		"hp_per_point": float(get_constant("aura_hp_per_point", 6.0)),
 	}
+
+
+func get_aspd_config() -> Dictionary:
+	return {
+		"base_aps": float(get_constant("aspd_base", 0.95)),
+		"per_agi": float(get_constant("aspd_per_agi", 0.03)),
+		"aspd_cap": float(get_constant("aspd_cap", 3.5)),
+		"excess_agi_evade_per_pt": float(get_constant("agi_excess_evade_per_pt", 0.006)),
+		"evade_cap": clampf(float(get_constant("evade_cap", 0.45)), 0.0, 0.75),
+	}
+
+
+func compute_stat_milestone_bonus_pct(level: int) -> float:
+	var lv: int = maxi(level, 1)
+	if lv >= 50:
+		return 0.25
+	if lv >= 25:
+		return 0.15
+	if lv >= 10:
+		return 0.08
+	return 0.0
 
 
 func get_stage_difficulty_multipliers(stage_num: int) -> Dictionary:

@@ -86,6 +86,8 @@ var _placeholder_body: Label
 
 func _ready() -> void:
 	_apply_retro_theme()
+	var show_dbg: bool = is_debug_ui_allowed()
+	debug_toggle_button.visible = show_dbg
 	debug_bar_panel.visible = false
 	_setup_hud_currency_icons()
 	_setup_audio_toggle_button()
@@ -102,6 +104,10 @@ func _ready() -> void:
 	_check_and_show_welcome_back()
 	_handle_telegram_start_param()
 	EventBus.post_auto_log("ยินดีต้อนรับสู่ %s — พร้อมลุยซอย!" % str(ConfigManager.get_meta_info().get("project", "2499")), "system")
+
+
+func is_debug_ui_allowed() -> bool:
+	return UIStyle2499.is_debug_ui_allowed()
 
 
 func _process(delta: float) -> void:
@@ -125,12 +131,12 @@ func _exit_tree() -> void:
 
 
 func _setup_hud_currency_icons() -> void:
-	_wrap_label_in_hud_pill(cash_label, "cash_pill", "CashPill", Color("#FDE047"), UIStyle2499.TEX_ICON_CASH, "IconCash", 0.95)
-	_wrap_label_in_hud_pill(gems_label, "gem_pill", "GemPill", Color("#7DD3FC"), UIStyle2499.TEX_ICON_GEM, "IconGem", 0.65)
+	_wrap_label_in_hud_pill(cash_label, "cash_pill", "CashPill", Color("#FACC15"), UIStyle2499.TEX_ICON_CASH, "IconCash", 1.05)
+	_wrap_label_in_hud_pill(gems_label, "gem_pill", "GemPill", Color("#FFFFFF"), UIStyle2499.TEX_ICON_GEM, "IconGem", 0.70)
 	_wrap_stamina_in_dual_icon_pill()
 
 
-func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name: String, font_col: Color = Color("#FEF9C3"), icon_path: String = "", icon_name: String = "HudIcon", stretch_ratio: float = 1.0) -> void:
+func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name: String, font_col: Color = Color("#FFFFFF"), icon_path: String = "", icon_name: String = "HudIcon", stretch_ratio: float = 1.0) -> void:
 	if target_lbl == null or target_lbl.get_parent() == null:
 		return
 	var parent: Node = target_lbl.get_parent()
@@ -141,8 +147,8 @@ func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name:
 	pill.name = pill_name
 	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pill.size_flags_stretch_ratio = stretch_ratio
-	pill.custom_minimum_size = Vector2(0, 24)
-	pill.clip_contents = true
+	pill.custom_minimum_size = Vector2(0, 26)
+	pill.clip_contents = false
 	UIStyle2499.apply_panel(pill, pill_variant)
 	parent.add_child(pill)
 	parent.move_child(pill, idx)
@@ -150,26 +156,32 @@ func _wrap_label_in_hud_pill(target_lbl: Label, pill_variant: String, pill_name:
 	parent.remove_child(target_lbl)
 
 	var hb := HBoxContainer.new()
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
-	hb.add_theme_constant_override("separation", 4)
+	hb.add_theme_constant_override("separation", 5)
 	pill.add_child(hb)
 
 	var ic_tex: Texture2D = UIStyle2499.load_tex(icon_path)
 	if ic_tex != null:
 		var tr := TextureRect.new()
 		tr.name = icon_name
-		tr.texture = ic_tex
-		tr.custom_minimum_size = Vector2(16, 16)
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.custom_minimum_size = Vector2(16, 16)
 		tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr.texture = ic_tex
 		hb.add_child(tr)
 
+	target_lbl.clip_text = false
+	target_lbl.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	target_lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	target_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	target_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	target_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	target_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	target_lbl.add_theme_font_size_override("font_size", 12)
+	var bold_f: Font = UIStyle2499.get_bold_font()
+	if bold_f != null:
+		target_lbl.add_theme_font_override("font", bold_f)
+	target_lbl.add_theme_font_size_override("font_size", 13)
 	target_lbl.add_theme_color_override("font_color", font_col)
 	target_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 	target_lbl.add_theme_constant_override("outline_size", 2)
@@ -190,8 +202,8 @@ func _wrap_stamina_in_dual_icon_pill() -> void:
 	pill.name = "StaminaPill"
 	pill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pill.size_flags_stretch_ratio = 1.65
-	pill.custom_minimum_size = Vector2(0, 24)
-	pill.clip_contents = true
+	pill.custom_minimum_size = Vector2(0, 26)
+	pill.clip_contents = false
 	UIStyle2499.apply_panel(pill, "stamina_pill")
 	parent.add_child(pill)
 	parent.move_child(pill, idx)
@@ -199,26 +211,34 @@ func _wrap_stamina_in_dual_icon_pill() -> void:
 	parent.remove_child(stamina_label)
 
 	var hb := HBoxContainer.new()
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_theme_constant_override("separation", 4)
 	pill.add_child(hb)
+
+	var bold_f: Font = UIStyle2499.get_bold_font()
 
 	var steal_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STEAL)
 	if steal_tex != null:
 		var tr_s := TextureRect.new()
 		tr_s.name = "IconSteal"
-		tr_s.texture = steal_tex
-		tr_s.custom_minimum_size = Vector2(16, 16)
 		tr_s.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr_s.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_s.custom_minimum_size = Vector2(16, 16)
 		tr_s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr_s.texture = steal_tex
 		hb.add_child(tr_s)
 
+	stamina_label.clip_text = false
+	stamina_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	stamina_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	stamina_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	stamina_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	stamina_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	stamina_label.add_theme_font_size_override("font_size", 11)
-	stamina_label.add_theme_color_override("font_color", Color("#FEF3C7"))
+	if bold_f != null:
+		stamina_label.add_theme_font_override("font", bold_f)
+	stamina_label.add_theme_font_size_override("font_size", 12)
+	stamina_label.add_theme_color_override("font_color", Color("#FFFFFF"))
 	stamina_label.add_theme_color_override("font_outline_color", Color("#111111"))
 	stamina_label.add_theme_constant_override("outline_size", 2)
 	hb.add_child(stamina_label)
@@ -227,27 +247,36 @@ func _wrap_stamina_in_dual_icon_pill() -> void:
 		stamina_label.unique_name_in_owner = true
 
 	var sep := Label.new()
-	sep.text = "•"
-	sep.add_theme_font_size_override("font_size", 10)
-	sep.add_theme_color_override("font_color", Color("#94A3B8"))
+	sep.text = "|"
+	sep.clip_text = false
+	sep.add_theme_font_size_override("font_size", 11)
+	sep.add_theme_color_override("font_color", Color("#CBD5E1"))
+	sep.add_theme_color_override("font_outline_color", Color("#111111"))
+	sep.add_theme_constant_override("outline_size", 1)
 	hb.add_child(sep)
 
 	var fight_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_FIGHT)
 	if fight_tex != null:
 		var tr_f := TextureRect.new()
 		tr_f.name = "IconFight"
-		tr_f.texture = fight_tex
-		tr_f.custom_minimum_size = Vector2(16, 16)
 		tr_f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr_f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_f.custom_minimum_size = Vector2(16, 16)
 		tr_f.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tr_f.texture = fight_tex
 		hb.add_child(tr_f)
 
 	_fight_stamina_label = Label.new()
 	_fight_stamina_label.name = "FightStaminaLabel"
 	_fight_stamina_label.text = "5/5"
-	_fight_stamina_label.add_theme_font_size_override("font_size", 11)
-	_fight_stamina_label.add_theme_color_override("font_color", Color("#FCA5A5"))
+	_fight_stamina_label.clip_text = false
+	_fight_stamina_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_fight_stamina_label.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_fight_stamina_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if bold_f != null:
+		_fight_stamina_label.add_theme_font_override("font", bold_f)
+	_fight_stamina_label.add_theme_font_size_override("font_size", 12)
+	_fight_stamina_label.add_theme_color_override("font_color", Color("#FACC15"))
 	_fight_stamina_label.add_theme_color_override("font_outline_color", Color("#111111"))
 	_fight_stamina_label.add_theme_constant_override("outline_size", 2)
 	hb.add_child(_fight_stamina_label)
@@ -915,14 +944,15 @@ func _update_stamina_label() -> void:
 	var stam: Dictionary = SaveManager.get_stamina_snapshot()
 	var s_cur: int = int(stam["steal_current"])
 	var s_max: int = int(stam["steal_max"])
+	stamina_label.text = "%d/%d" % [s_cur, s_max]
 	if s_cur < s_max:
 		var rem_s: int = int(stam.get("steal_refill_remaining_sec", SaveManager.get_steal_stamina_refill_remaining()))
 		@warning_ignore("integer_division")
 		var mins: int = rem_s / 60
 		var secs: int = rem_s % 60
-		stamina_label.text = "%d/%d (%02d:%02d)" % [s_cur, s_max, mins, secs]
+		stamina_label.tooltip_text = "แต้มล้วง %d/%d • เติม +1 ใน %02d:%02d" % [s_cur, s_max, mins, secs]
 	else:
-		stamina_label.text = "%d/%d" % [s_cur, s_max]
+		stamina_label.tooltip_text = "แต้มล้วงเต็ม %d/%d" % [s_cur, s_max]
 	if _fight_stamina_label != null:
 		_fight_stamina_label.text = "%d/%d" % [int(stam["brawl_current"]), int(stam["brawl_max"])]
 

@@ -62,6 +62,50 @@ const COLOR_BAR_BG := Color("#1F2937")
 
 static var _tex_cache: Dictionary = {}
 static var _stylebox_cache: Dictionary = {}
+static var _bold_font: Font = null
+
+
+static func get_bold_font() -> Font:
+	if _bold_font != null:
+		return _bold_font
+	var base_f: Font = load("res://assets/fonts/Sarabun-Regular.ttf") as Font if ResourceLoader.exists("res://assets/fonts/Sarabun-Regular.ttf") else ThemeDB.fallback_font
+	if base_f != null:
+		var fv := FontVariation.new()
+		fv.base_font = base_f
+		fv.variation_embolden = 0.55
+		_bold_font = fv
+	return _bold_font
+
+
+static func is_debug_ui_allowed() -> bool:
+	if OS.is_debug_build():
+		return true
+	if OS.has_feature("web"):
+		var js_res: Variant = JavaScriptBridge.eval("typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1'")
+		if js_res is bool and bool(js_res):
+			return true
+	for arg in OS.get_cmdline_args():
+		var s: String = str(arg).strip_edges().to_lower()
+		if s == "--debug-ui" or s == "debug=1" or s == "?debug=1":
+			return true
+	return false
+
+
+static func get_crew_portrait_tex(crew_id: String) -> Texture2D:
+	var cid: String = crew_id.strip_edges().to_lower()
+	var path: String = ""
+	match cid:
+		"crew_oliang_kid":
+			path = "res://assets/sprites/crew/portrait_oliang_kid.webp"
+		"crew_somtum_auntie":
+			path = "res://assets/sprites/crew/portrait_somtum_auntie.webp"
+		"crew_tech_student":
+			path = "res://assets/sprites/crew/portrait_tech_student.webp"
+		"crew_win_moto":
+			path = "res://assets/sprites/crew/portrait_win_moto.webp"
+		"crew_fortune_teller":
+			path = "res://assets/sprites/crew/portrait_fortune_teller.webp"
+	return load_tex(path)
 
 
 static func load_tex(path: String) -> Texture2D:

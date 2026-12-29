@@ -130,8 +130,12 @@ func _rebuild_catalog() -> void:
 	)
 	items_vbox.add_child(btn_bm)
 
-	# 0.5 Patch H: Daily Cash Shop (ร้านช่างซอย — ซื้อด้วย Cash รายวัน)
-	_add_section_header("ร้านช่างซอย (ซื้อด้วย Cash รายวัน)")
+	# 0.5 Patch L: ร้านโชห่วยปากซอย (Cash Buff Shop — moved cleanly from ลูกน้อง tab)
+	_add_section_header("ร้านโชห่วยปากซอย (ซื้อบัฟด้วย Cash)")
+	_add_corner_shop_buffs_section()
+
+	# 0.6 Patch H: Daily Cash Shop (ร้านหินตีบวก & ตั๋วล้วง — ซื้อด้วย Cash รายวัน)
+	_add_section_header("ร้านหินตีบวก & ตั๋วล้วง (Cash รายวัน)")
 	for cash_item in SaveManager.get_daily_cash_shop_status():
 		_add_daily_cash_shop_card(cash_item)
 
@@ -141,7 +145,7 @@ func _rebuild_catalog() -> void:
 		_add_real_money_card(item)
 
 	# 2. Gem Packs
-	_add_section_header("แพ็ก Gems (รีโรล/ล็อค • ช่องอุปกรณ์ 2–3 • บิดดิ้ง • ของใช้ซอย)")
+	_add_section_header("ร้านเพชร & แพ็ก Gems (รีโรล/ล็อค • ช่องอุปกรณ์ 2–3 • บิดดิ้ง)")
 	for pack in ConfigManager.get_shop_gem_packs():
 		_add_real_money_card(pack)
 
@@ -466,10 +470,10 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
 		var ic := TextureRect.new()
-		ic.texture = load(icon_path) as Texture2D
-		ic.custom_minimum_size = Vector2(44, 44)
 		ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		ic.custom_minimum_size = Vector2(44, 44)
+		ic.texture = load(icon_path) as Texture2D
 		row.add_child(ic)
 
 	var info_vb := VBoxContainer.new()
@@ -495,7 +499,7 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 	btn.name = "BtnBuyDaily_%s" % item_id
 	btn.custom_minimum_size = Vector2(118, 44)
 	btn.disabled = sold_out
-	btn.text = "หมดวันนี้" if sold_out else ("%d Cash" % price)
+	btn.text = "หมดวันนี้" if sold_out else ("%s Cash" % UIStyle2499.format_cash_compact(price))
 	UIStyle2499.apply_button(btn, "dark_wood" if sold_out else "gold", 14)
 	btn.pressed.connect(func() -> void:
 		var res: Dictionary = NetworkService.buy_daily_cash_shop_item(item_id)
@@ -513,3 +517,57 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 		refresh_all()
 	)
 	row.add_child(btn)
+
+
+func _add_corner_shop_buffs_section() -> void:
+	var card := PanelContainer.new()
+	card.name = "CornerShopBuffsCard"
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD_BRIGHT, 8, 2))
+	items_vbox.add_child(card)
+
+	var pad := MarginContainer.new()
+	for s in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
+		pad.add_theme_constant_override(s, 8)
+	card.add_child(pad)
+
+	var grid := GridContainer.new()
+	grid.name = "CornerShopBuffsGrid"
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	pad.add_child(grid)
+
+	var eff_desc_map: Dictionary = {
+		"oliang_cold": "ลด CD ล้วง -15% (10 นาที)",
+		"american_fried_rice": "EXP กิจกรรม +20% (15 นาที)",
+		"tiger_balm": "หายเจ็บทันที!",
+		"milk_toast": "ป็อปอัปเงินถี่ +25% (10 นาที)",
+	}
+	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+	for bcfg in ConfigManager.get_corner_shop_buffs():
+		var bid: String = str(bcfg.get("id", ""))
+		var bname: String = str(bcfg.get("name", bid))
+		var bcost: int = int(bcfg.get("cash_cost", 0))
+		var rem: int = int(ceil(SaveManager.get_corner_shop_buff_remaining(bid)))
+
+		var btn := Button.new()
+		btn.name = "BtnCornerBuff_%s" % bid
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.custom_minimum_size = Vector2(0, 52)
+		var sub_txt: String = "เหลือ %ds" % rem if rem > 0 else str(eff_desc_map.get(bid, ""))
+		btn.text = "%s (%s$)\n%s" % [bname, UIStyle2499.format_cash_compact(bcost), sub_txt]
+		btn.disabled = cur_cash < bcost and rem <= 0
+		UIStyle2499.apply_button(btn, "blue" if rem > 0 else "gold", 12)
+		btn.pressed.connect(func() -> void:
+			var res: Dictionary = SaveManager.buy_corner_shop_buff(bid)
+			if bool(res.get("ok", false)):
+				status_label.text = "[OK] ซื้อ %s สำเร็จ! (-%d Cash)" % [bname, bcost]
+				status_label.add_theme_color_override("font_color", COLOR_OK)
+			else:
+				status_label.text = "Cash ไม่พอซื้อ %s (ต้องใช้ %d$)" % [bname, bcost]
+				status_label.add_theme_color_override("font_color", COLOR_CRIMSON)
+			refresh_all()
+		)
+		grid.add_child(btn)

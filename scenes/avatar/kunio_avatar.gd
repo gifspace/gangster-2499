@@ -293,7 +293,7 @@ func _ensure_body_part_overlays() -> void:
 		layer_flex_aura_bodyguard.add_child(_body_part_aura_glow)
 
 	var slot_parents: Dictionary = {
-		"arm": {"parent": layer_arm, "name": "arm_overlay", "pos": Vector2(-28, 6), "scale": Vector2(0.32, 0.32), "z": 0},
+		"arm": {"parent": layer_arm, "name": "arm_overlay", "pos": BODY_SPRITE_POS, "scale": BODY_SPRITE_SCALE, "z": 0},
 		"hand": {"parent": layer_hand, "name": "hand_overlay", "pos": Vector2(18, 6), "scale": Vector2(0.26, 0.26), "z": 0},
 		"leg": {"parent": layer_leg, "name": "leg_overlay", "pos": Vector2(0, 46), "scale": Vector2(0.42, 0.42), "z": 0},
 		"face": {"parent": layer_head_face, "name": "face_overlay", "pos": Vector2(0, -45), "scale": Vector2(0.44, 0.44), "z": 0},
@@ -563,6 +563,11 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 	var ov_path: String = str(part_data.get("overlay_path", vis.get("overlay_path", ""))).strip_edges()
 	var vtier: String = str(vis.get("visual_tier", "basic"))
 	var aura_col_hex: String = str(part_data.get("aura_color", vis.get("aura_color", "#94A3B8")))
+	# Patch L: Always use fitted dual-forearm wrap/aura overlays for arm_overlay so character never sprouts a 3rd arm!
+	if slot_id == "arm":
+		var fitted_wrap_path: String = "res://assets/sprites/body_parts/arm_wrap_%s.webp" % vtier
+		if ResourceLoader.exists(fitted_wrap_path):
+			ov_path = fitted_wrap_path
 	var tex: Texture2D = _load_cached_texture(ov_path)
 	spr.texture = tex
 	spr.visible = (tex != null)
@@ -573,9 +578,9 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 	# Tune per-slot & per-tier alignment on the 128x128 Kunio paper-doll proportions
 	match slot_id:
 		"arm":
-			spr.position = Vector2(-28, 6)
-			spr.scale = Vector2(0.36, 0.36) if vtier == "legend" else (Vector2(0.33, 0.33) if vtier == "epic" else Vector2(0.30, 0.30))
-			spr.modulate = Color(1.08, 1.05, 0.96, 1.0) if vtier == "legend" else Color.WHITE
+			spr.position = BODY_SPRITE_POS
+			spr.scale = BODY_SPRITE_SCALE
+			spr.modulate = Color(1.06, 1.04, 0.96, 1.0) if vtier == "legend" else Color.WHITE
 		"hand":
 			spr.position = Vector2(18, 6)
 			spr.scale = Vector2(0.28, 0.28) if vtier == "legend" else Vector2(0.25, 0.25)

@@ -708,25 +708,25 @@ func recalculate_stats() -> Dictionary:
 		var stage_mult: float = 1.0
 		match occ_stage:
 			2:
-				stage_mult = 1.35
+				stage_mult = 1.15
 			3:
-				stage_mult = 1.75
+				stage_mult = 1.35
 			4:
-				stage_mult = 2.5
+				stage_mult = 1.65
 		if is_secret_occ:
 			match occ_id:
 				"secret_male_gambler":
-					stats["LCK"] = float(stats["LCK"]) + (12.0 * stage_mult)
+					stats["LCK"] = float(stats["LCK"]) + (6.0 * stage_mult)
 					stats["duel_loot_pct"] = float(stats["duel_loot_pct"]) + (0.25 * stage_mult)
 				"secret_female_heartbreaker":
-					stats["CHA"] = float(stats["CHA"]) + (12.0 * stage_mult)
+					stats["CHA"] = float(stats["CHA"]) + (6.0 * stage_mult)
 					stats["bid_value_pct"] = float(stats["bid_value_pct"]) + 0.45
 					stats["counter_reclaim_pct"] = float(stats["counter_reclaim_pct"]) + 0.60
 				"secret_queen_empress":
-					stats["AURA"] = float(stats["AURA"]) + (15.0 * stage_mult)
+					stats["AURA"] = float(stats["AURA"]) + (8.0 * stage_mult)
 					stats["soi_atk_pct"] = float(stats["soi_atk_pct"]) + 0.08
 				"secret_tomdee_roadking":
-					stats["AGI"] = float(stats["AGI"]) + (12.0 * stage_mult)
+					stats["AGI"] = float(stats["AGI"]) + (6.0 * stage_mult)
 					stats["cooldown_reduce_pct"] = float(stats["cooldown_reduce_pct"]) + 0.15
 					stats["escape_pct"] = float(stats["escape_pct"]) + 0.25
 				"soi_casanova":
@@ -743,28 +743,28 @@ func recalculate_stats() -> Dictionary:
 					stats["recover_reduce_pct"] = float(stats["recover_reduce_pct"]) + (0.15 * stage_mult)
 					stats["brawl_hp_pct"] = float(stats["brawl_hp_pct"]) + (0.08 * stage_mult)
 				"boxer_line":
-					stats["PWR"] = float(stats["PWR"]) + (8.0 * stage_mult)
+					stats["PWR"] = float(stats["PWR"]) + (4.0 * stage_mult)
 					stats["duel_loot_pct"] = float(stats["duel_loot_pct"]) + (0.10 * stage_mult)
 				"diva_line":
-					stats["CHA"] = float(stats["CHA"]) + (8.0 * stage_mult)
+					stats["CHA"] = float(stats["CHA"]) + (4.0 * stage_mult)
 					stats["bid_value_pct"] = float(stats["bid_value_pct"]) + (0.12 * stage_mult)
 				"vespa_line":
-					stats["AGI"] = float(stats["AGI"]) + (8.0 * stage_mult)
+					stats["AGI"] = float(stats["AGI"]) + (4.0 * stage_mult)
 					stats["cooldown_reduce_pct"] = float(stats["cooldown_reduce_pct"]) + (0.06 * stage_mult)
 				"bar_boss_line":
 					stats["idle_cash_pct"] = float(stats["idle_cash_pct"]) + (0.12 * stage_mult)
 					stats["popup_cash_pct"] = float(stats["popup_cash_pct"]) + (0.10 * stage_mult)
 				"stylist_line":
-					stats["LCK"] = float(stats["LCK"]) + (6.0 * stage_mult)
+					stats["LCK"] = float(stats["LCK"]) + (3.5 * stage_mult)
 					stats["active_exp_pct"] = float(stats["active_exp_pct"]) + (0.10 * stage_mult)
 				"thief_line":
-					stats["DEX"] = float(stats["DEX"]) + (8.0 * stage_mult)
+					stats["DEX"] = float(stats["DEX"]) + (4.0 * stage_mult)
 					stats["steal_success_pct"] = float(stats["steal_success_pct"]) + (0.06 * stage_mult)
 				"herbalist_line":
 					stats["soi_atk_pct"] = float(stats["soi_atk_pct"]) + (0.06 * stage_mult)
-					stats["AURA"] = float(stats["AURA"]) + (6.0 * stage_mult)
+					stats["AURA"] = float(stats["AURA"]) + (3.5 * stage_mult)
 				"gambler_line":
-					stats["LCK"] = float(stats["LCK"]) + (8.0 * stage_mult)
+					stats["LCK"] = float(stats["LCK"]) + (4.0 * stage_mult)
 					stats["popup_cash_pct"] = float(stats["popup_cash_pct"]) + (0.10 * stage_mult)
 				"spy_line":
 					stats["counter_window_bonus_sec"] = float(stats["counter_window_bonus_sec"]) + (45.0 * stage_mult)
@@ -822,21 +822,21 @@ func recalculate_stats() -> Dictionary:
 							if stats.has(ks):
 								stats[ks] = float(stats[ks]) + (float(milestones) * per_10)
 
-	# 5d. Patch B: Codex permanent account-wide stat bonuses (even unequipped)
+	# 5d. Patch B/L: Codex permanent account-wide stat bonuses (balanced so Base Stats remain 50%-65% of total)
 	var codex_var: Variant = state.get("codex_unlocked", {})
 	if codex_var is Dictionary:
 		var c_items: int = ((codex_var as Dictionary).get("items", []) as Array).size()
 		var c_parts: int = ((codex_var as Dictionary).get("body_parts", []) as Array).size()
 		var c_occs: int = ((codex_var as Dictionary).get("occupations", []) as Array).size()
 		if c_items > 0:
-			stats["PWR"] = float(stats["PWR"]) + float(c_items) * 1.0
-			stats["DEX"] = float(stats["DEX"]) + float(c_items) * 0.5
+			stats["PWR"] = float(stats["PWR"]) + minf(float(c_items) * 0.25, 10.0)
+			stats["DEX"] = float(stats["DEX"]) + minf(float(c_items) * 0.15, 6.0)
 		if c_parts > 0:
-			stats["CHA"] = float(stats["CHA"]) + float(c_parts) * 1.0
-			stats["AGI"] = float(stats["AGI"]) + float(c_parts) * 0.5
+			stats["CHA"] = float(stats["CHA"]) + minf(float(c_parts) * 0.25, 8.0)
+			stats["AGI"] = float(stats["AGI"]) + minf(float(c_parts) * 0.15, 6.0)
 		if c_occs > 0:
-			stats["AURA"] = float(stats["AURA"]) + float(c_occs) * 2.0
-			stats["LCK"] = float(stats["LCK"]) + float(c_occs) * 1.0
+			stats["AURA"] = float(stats["AURA"]) + minf(float(c_occs) * 0.5, 8.0)
+			stats["LCK"] = float(stats["LCK"]) + minf(float(c_occs) * 0.35, 6.0)
 
 	# 5e. Patch B: Corner Shop active buffs & Daily Chat EXP buff
 	var now_sec_stat: int = int(Time.get_unix_time_from_system())
@@ -853,29 +853,31 @@ func recalculate_stats() -> Dictionary:
 		var chat_cfg: Dictionary = ConfigManager.get_daily_chat_reward_config()
 		stats["active_exp_pct"] = float(stats["active_exp_pct"]) + float(chat_cfg.get("exp_buff_pct", 0.10))
 
-	# 5f. Patch D: Amulet Altar permanent collection bonus (+1% per unique amulet, capped at +25%)
-	# plus equipment all_stats_pct passive (e.g. dr_white_silk_suit +15%)
-	# and Patch F: Lv.10 / 25 / 50 permanent x2 milestone multiplier per stat!
+	# 5f. Patch L: RO-Balanced Base (50%-65%) vs Gear/Body/Bonus (35%-50%) scaling!
+	# Replace runaway x2/x4/x8 total multipliers with a clean Base Milestone Bonus (+8%/+15%/+25% of Base).
 	var altar_bonus_pct: float = get_amulet_altar_bonus_pct()
 	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
-	var total_all_stat_mult: float = 1.0 + altar_bonus_pct + equip_all_stats_pct
+	var total_all_stat_mult: float = 1.0 + (altar_bonus_pct * 0.5) + (equip_all_stats_pct * 0.5)
 	var stat_milestone_mults: Dictionary = {}
+	var stat_milestone_bonus_pcts: Dictionary = {}
 	var bonus_stats_map: Dictionary = {}
 	for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
 		var base_v: int = int(base_stats_map.get(base_k, 1))
-		var raw_val: float = maxf(float(stats[base_k]), float(base_v))
-		if total_all_stat_mult > 1.0:
-			raw_val *= total_all_stat_mult
-		var m_mult: int = ConfigManager.compute_milestone_multiplier(base_v)
-		stat_milestone_mults[base_k] = m_mult
-		raw_val *= float(m_mult)
-		# Patch E/K: All 6 stats are strictly flat integers; cleanly separate Base (1..99) + Bonus
-		var final_int: int = maxi(int(round(raw_val)), base_v)
+		var flat_gear_bonus: float = maxf(float(stats[base_k]) - float(base_v), 0.0)
+		var m_bonus_pct: float = ConfigManager.compute_stat_milestone_bonus_pct(base_v)
+		stat_milestone_bonus_pcts[base_k] = m_bonus_pct
+		stat_milestone_mults[base_k] = ConfigManager.compute_milestone_multiplier(base_v)
+		var milestone_add: float = float(base_v) * m_bonus_pct
+		var bonus_val: float = (flat_gear_bonus + milestone_add) * total_all_stat_mult
+		# Patch E/K/L: All 6 stats are strictly flat integers; Base (1..99) stays dominant for RO build diversity
+		var bonus_int: int = maxi(int(round(bonus_val)), 0)
+		var final_int: int = base_v + bonus_int
 		stats[base_k] = final_int
-		bonus_stats_map[base_k] = maxi(final_int - base_v, 0)
+		bonus_stats_map[base_k] = bonus_int
 	stats["base_stats"] = base_stats_map
 	stats["bonus_stats"] = bonus_stats_map
 	stats["stat_milestone_mults"] = stat_milestone_mults
+	stats["stat_milestone_bonus_pcts"] = stat_milestone_bonus_pcts
 
 	# 5f-2. Patch F/J: Gang Crew passive contributions (only from actively deployed 3/5 NPC crew)
 	var win_power: Dictionary = get_crew_power("crew_win_moto")
@@ -886,7 +888,7 @@ func recalculate_stats() -> Dictionary:
 	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0)) if fortune_active else 0.0
 	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0)) if fortune_active else 0.0
 
-	# 5g. Patch E/K: Concrete combat conversions, Player Max HP & AURA Tank/CDR Stat
+	# 5g. Patch E/K/L: Concrete combat conversions, ASPD Cap (3.5/s) + Excess AGI->Evade% (cap 45%), AURA DEF/CDR curve
 	var player_lv: int = maxi(int(state.get("level", 1)), 1)
 	var total_pwr: int = int(stats["PWR"])
 	var total_dex: int = int(stats["DEX"])
@@ -898,19 +900,38 @@ func recalculate_stats() -> Dictionary:
 	var aura_cfg: Dictionary = ConfigManager.get_aura_tank_config()
 	var aura_def_per_pt: float = float(aura_cfg.get("def_per_point", 1.5))
 	var aura_dr_cap: float = float(aura_cfg.get("def_dr_cap", 0.55))
-	var aura_cdr_per_pt: float = float(aura_cfg.get("skill_cdr_per_point", 0.008))
+	var aura_dr_denom: float = maxf(float(aura_cfg.get("dr_denom", 150.0)), 1.0)
+	var aura_cdr_per_pt: float = float(aura_cfg.get("skill_cdr_per_point", 0.0022))
 	var aura_cdr_cap: float = float(aura_cfg.get("skill_cdr_cap", 0.40))
 	var aura_hp_per_pt: float = float(aura_cfg.get("hp_per_point", 6.0))
 
+	# Patch L AURA curve: reaching 55% DR or -40% CDR requires genuine ~180-200 total AURA investment
 	var def_flat: float = snappedf(float(total_aura) * aura_def_per_pt, 0.1)
-	var def_dr_pct: float = clampf(def_flat / (def_flat + 120.0), 0.0, aura_dr_cap)
+	var def_dr_pct: float = clampf(float(total_aura) / (float(total_aura) + aura_dr_denom), 0.0, aura_dr_cap)
 	var skill_cdr_pct: float = clampf(float(total_aura) * aura_cdr_per_pt, 0.0, aura_cdr_cap)
+
+	# Patch L ASPD cap (3.5 attacks/sec) + excess AGI converted into Evade % (capped at 45%)
+	var aspd_cfg: Dictionary = ConfigManager.get_aspd_config()
+	var aspd_base: float = float(aspd_cfg.get("base_aps", 0.95))
+	var aspd_per_agi: float = float(aspd_cfg.get("per_agi", 0.03))
+	var aspd_cap: float = float(aspd_cfg.get("aspd_cap", 3.5))
+	var evade_per_excess: float = float(aspd_cfg.get("excess_agi_evade_per_pt", 0.006))
+	var evade_cap: float = float(aspd_cfg.get("evade_cap", 0.45))
+	var agi_for_cap: float = (aspd_cap - aspd_base) / maxf(aspd_per_agi, 0.001)
+	var raw_aps: float = aspd_base + float(total_agi) * aspd_per_agi
+	var effective_aps: float = minf(raw_aps, aspd_cap)
+	var excess_agi: float = maxf(float(total_agi) - agi_for_cap, 0.0)
+	var agi_evade_pct: float = clampf(excess_agi * evade_per_excess, 0.0, evade_cap)
 
 	var base_max_hp: float = 100.0 + 18.0 + float(maxi(player_lv - 1, 0) * 11) + float(total_pwr * 6) + float(total_aura) * aura_hp_per_pt
 	var hp_mult: float = 1.0 + float(stats["brawl_hp_pct"]) + altar_bonus_pct
 	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 100)
 	stats["base_dmg"] = 8 + int(round(float(total_pwr) * 2.15))
-	stats["atk_speed_bonus"] = float(total_agi) * 0.03
+	stats["effective_aps"] = effective_aps
+	stats["aspd_cap"] = aspd_cap
+	stats["atk_speed_bonus"] = maxf(effective_aps - aspd_base, 0.0)
+	stats["agi_excess"] = excess_agi
+	stats["evade_pct"] = agi_evade_pct
 	stats["accuracy_bonus"] = float(total_dex) * 0.005
 	stats["crit_chance_stat"] = float(total_lck) * 0.005 + float(stats["crew_crit_bonus"])
 	stats["cash_bonus_pct"] = float(total_cha) * 0.02 + float(stats["crew_cash_mult"])
@@ -4884,7 +4905,12 @@ func get_stat_effect_summary(stat_key: String) -> String:
 		"PWR":
 			return "DMG +%d • HP +%d" % [int(round(float(val) * 2.15)), val * 6]
 		"AGI":
-			return "ตีไว +%.2f/วิ • ลด CD ล้วง" % (float(val) * 0.03)
+			var eff_aps: float = float(computed_stats.get("effective_aps", minf(0.95 + float(val) * 0.03, 3.5)))
+			var aspd_cap_v: float = float(computed_stats.get("aspd_cap", 3.5))
+			var evade_p: float = float(computed_stats.get("evade_pct", 0.0)) * 100.0
+			if evade_p > 0.05:
+				return "ตีไว %.2f/%.1f/วิ • หลบ +%.1f%%" % [eff_aps, aspd_cap_v, evade_p]
+			return "ตีไว %.2f/%.1f/วิ • ลด CD ล้วง" % [eff_aps, aspd_cap_v]
 		"DEX":
 			return "แม่น +%.1f%% • โซนล้วงกว้าง" % (float(val) * 0.5)
 		"LCK":
@@ -6364,6 +6390,7 @@ func get_crew_power(crew_id: String) -> Dictionary:
 		"element": str(def.get("element", "")),
 		"element_tag": str(def.get("element_tag", "")),
 		"status_icon": str(def.get("status_icon", "")),
+		"portrait_path": str(def.get("portrait_path", "")),
 		"role": str(def.get("role", "")),
 		"desc": str(def.get("desc", "")),
 		"tint": str(def.get("tint", "#f59e0b")),
@@ -8392,16 +8419,21 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 	elif reward_type == "steal_refill":
 		var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
 		var steal_max: int = int(stamina_cfg.get("steal_max", 10))
+		var add_amt: int = maxi(int(cfg.get("amount", 3)), 1)
 		var stamina_dict: Dictionary = state.get("stamina", {})
-		stamina_dict["steal_current"] = steal_max
+		var cur_s: int = int(stamina_dict.get("steal_current", 0))
+		var new_s: int = mini(cur_s + add_amt, steal_max)
+		stamina_dict["steal_current"] = new_s
 		stamina_dict["steal_last_ts"] = int(Time.get_unix_time_from_system())
 		state["stamina"] = stamina_dict
 		state["steal_cooldown_end_ts"] = 0.0
 		_emit_stamina_sync()
-		res["steal_current"] = steal_max
+		res["steal_added"] = maxi(new_s - cur_s, 0)
+		res["ticket_amount"] = add_amt
+		res["steal_current"] = new_s
 		res["steal_max"] = steal_max
 		EventBus.post_auto_log(
-			"ใช้คูปอง Cash เติมพลังล้วงเต็ม %d/%d (-%d Cash • คงเหลือ %d/%d วันนี้)" % [steal_max, steal_max, price, int(res["remaining_today"]), limit],
+			"ซื้อตั๋วล้วงกระเป๋า +%d (แต้ม %d/%d • -%d Cash • เหลือ %d/%d วันนี้)" % [add_amt, new_s, steal_max, price, int(res["remaining_today"]), limit],
 			"shop"
 		)
 

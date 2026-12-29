@@ -120,6 +120,7 @@ var _counter_banner_timer: float = 0.0
 var _recent_logs: Array[String] = []
 var _quick_bag_btn: Button = null
 var _quick_bag_dot: Panel = null
+var _btn_steal_cash_ticket: Button = null
 
 
 func _ready() -> void:
@@ -308,8 +309,9 @@ func _apply_theme() -> void:
 
 	UIStyle2499.apply_button(btn_debug_hot_time, "crimson", 14)
 	btn_debug_hot_time.visible = false
-	UIStyle2499.apply_button(steal_popup_button, "crimson", 18)
-	steal_popup_button.custom_minimum_size = Vector2(158, 52)
+	UIStyle2499.apply_button(steal_popup_button, "crimson", 15)
+	steal_popup_button.custom_minimum_size = Vector2(118, 36)
+	steal_popup_button.size = Vector2(118, 36)
 	UIStyle2499.apply_button(active_event_button, "gold", 16)
 	active_event_button.custom_minimum_size = Vector2(228, 50)
 	UIStyle2499.apply_button(btn_oliang, "gold", 17)
@@ -810,9 +812,10 @@ func get_soi_pool_size() -> int:
 	return _soi_pool.size()
 
 
-const SIDEWALK_GROUND_Y := 304.0
+const SKY_LANE_Y := 62.0
+const SIDEWALK_GROUND_Y := 162.0
 const BACK_LANE_Y := SIDEWALK_GROUND_Y
-const BACK_LANE_SCALE := 0.78
+const BACK_LANE_SCALE := 0.62
 
 var _passerby_walk_phase: float = 0.0
 var _passerby_shadow: Polygon2D = null
@@ -834,15 +837,15 @@ func _spawn_next_passerby() -> void:
 	_passerby_stolen_this_pass = false
 	_passerby_walk_phase = randf() * TAU
 
-	# Sidewalk Lane (grounded at SIDEWALK_GROUND_Y, ~32px above FRONT_LANE_Y for natural depth — NEVER floating!)
+	# Upper Sidewalk Lane (26%-44% of stage height — strictly separated from Front Combat Lane 58%-88%)
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null and vfx.has_method("spawn_ground_shadow"):
 		var sh_holder := Node2D.new()
 		sh_holder.name = "PasserbyShadowAnchor"
 		sh_holder.z_index = 0
-		sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 44.0)
+		sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
 		passerby_root.add_child(sh_holder)
-		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 24.0, 7.5) as Polygon2D
+		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 20.0, 6.0) as Polygon2D
 
 	var avatar_inst: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 	avatar_inst.z_index = 1
@@ -893,24 +896,25 @@ func _update_passerby(delta: float) -> void:
 
 	_passerby_x -= PASSERBY_SPEED * delta
 	_passerby_walk_phase += delta * 10.5
-	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 4.5
+	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 3.5
 	_current_passerby_avatar.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + walk_bob)
 	if _passerby_shadow != null and is_instance_valid(_passerby_shadow) and _passerby_shadow.get_parent() is Node2D:
-		(_passerby_shadow.get_parent() as Node2D).position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 44.0)
+		(_passerby_shadow.get_parent() as Node2D).position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
-	var badge_w: float = maxf(passerby_info_panel.size.x, 138.0)
+	var badge_w: float = maxf(passerby_info_panel.size.x, 132.0)
 	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
-	var head_badge_y: float = SIDEWALK_GROUND_Y - 106.0
+	# Strictly inside Upper Sidewalk Lane (26%-44% -> y = 104..172)
+	var head_badge_y: float = 104.0
 	passerby_info_panel.position = Vector2(info_x, head_badge_y)
 
 	var in_encounter_zone: bool = _passerby_x >= 72.0 and _passerby_x <= (stage_w - 24.0)
 	var show_steal_btn: bool = in_encounter_zone and not _passerby_stolen_this_pass
 	steal_popup_button.visible = show_steal_btn
 	if show_steal_btn:
-		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 146.0)
+		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 118.0)
 		var btn_x: float = clampf(_passerby_x - btn_w * 0.5, 8.0, stage_w - btn_w - 8.0)
-		var steal_btn_y: float = head_badge_y - 48.0
+		var steal_btn_y: float = 132.0
 		steal_popup_button.position = Vector2(btn_x, steal_btn_y)
 		var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 		var stam: Dictionary = SaveManager.get_stamina_snapshot()
@@ -1020,27 +1024,53 @@ func _spawn_floating_text(msg: String, pos: Vector2, col: Color, font_sz: int = 
 
 func _ensure_steal_icons() -> void:
 	var steal_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STEAL)
+	var cash_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_CASH)
+	var gem_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_GEM)
 	if steal_tex != null:
 		if steal_popup_button != null and steal_popup_button.icon == null:
 			steal_popup_button.icon = steal_tex
 			steal_popup_button.expand_icon = true
-			steal_popup_button.add_theme_constant_override("icon_max_width", 22)
-		if btn_oliang != null and btn_oliang.icon == null:
-			btn_oliang.icon = steal_tex
-			btn_oliang.expand_icon = true
-			btn_oliang.add_theme_constant_override("icon_max_width", 18)
+			steal_popup_button.add_theme_constant_override("icon_max_width", 20)
 		if stamina_status_label != null and stamina_status_label.get_parent() != null:
 			var p: Node = stamina_status_label.get_parent()
 			if p.get_node_or_null("StealHandIcon") == null:
 				var ic := TextureRect.new()
 				ic.name = "StealHandIcon"
-				ic.texture = steal_tex
-				ic.custom_minimum_size = Vector2(18, 18)
 				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ic.custom_minimum_size = Vector2(18, 18)
 				ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				ic.texture = steal_tex
 				p.add_child(ic)
 				p.move_child(ic, stamina_status_label.get_index())
+
+	# Patch L: Ensure TWO side-by-side Steal Refill buttons exist cleanly in StealActionsRow:
+	# 1. [ซื้อตั๋ว +3 (Cash)] (escalating Cash cost, 3/day)
+	# 2. [เติมเต็ม 10/10 (15G)] (Gem instant full refill)
+	if btn_oliang != null and btn_oliang.get_parent() != null:
+		var actions_row: Node = btn_oliang.get_parent()
+		if _btn_steal_cash_ticket == null or not is_instance_valid(_btn_steal_cash_ticket):
+			_btn_steal_cash_ticket = actions_row.get_node_or_null("BtnStealCashTicket") as Button
+		if _btn_steal_cash_ticket == null:
+			_btn_steal_cash_ticket = Button.new()
+			_btn_steal_cash_ticket.name = "BtnStealCashTicket"
+			_btn_steal_cash_ticket.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_btn_steal_cash_ticket.custom_minimum_size = Vector2(0, 44)
+			if cash_tex != null:
+				_btn_steal_cash_ticket.icon = cash_tex
+				_btn_steal_cash_ticket.expand_icon = true
+				_btn_steal_cash_ticket.add_theme_constant_override("icon_max_width", 16)
+			UIStyle2499.apply_button(_btn_steal_cash_ticket, "gold", 13)
+			_btn_steal_cash_ticket.pressed.connect(_on_steal_cash_ticket_pressed)
+			actions_row.add_child(_btn_steal_cash_ticket)
+			actions_row.move_child(_btn_steal_cash_ticket, btn_oliang.get_index())
+		btn_oliang.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_oliang.custom_minimum_size = Vector2(0, 44)
+		UIStyle2499.apply_button(btn_oliang, "blue", 13)
+		if gem_tex != null:
+			btn_oliang.icon = gem_tex
+			btn_oliang.expand_icon = true
+			btn_oliang.add_theme_constant_override("icon_max_width", 16)
 
 
 func _refresh_cooldown_and_stamina() -> void:
@@ -1084,10 +1114,18 @@ func _refresh_cooldown_and_stamina() -> void:
 	var cash_refill_info: Dictionary = SaveManager.get_daily_cash_steal_refill_info()
 	var cash_rem: int = int(cash_refill_info.get("remaining_today", 0))
 	var cash_lim: int = int(cash_refill_info.get("daily_limit", 3))
-	if cash_rem > 0:
-		btn_oliang.text = "เติม %s$ (%d/%d)" % [UIStyle2499.format_cash_compact(int(cash_refill_info.get("current_cash_cost", 5000))), cash_rem, cash_lim]
-	else:
-		btn_oliang.text = "เติม (15G)"
+	var ticket_amt: int = maxi(int(cash_refill_info.get("amount", 3)), 1)
+	var cash_cost_str: String = UIStyle2499.format_cash_compact(int(cash_refill_info.get("current_cash_cost", 5000)))
+	if _btn_steal_cash_ticket != null and is_instance_valid(_btn_steal_cash_ticket):
+		if cash_rem > 0:
+			_btn_steal_cash_ticket.disabled = false
+			_btn_steal_cash_ticket.text = "ซื้อตั๋ว +%d (%s$ • %d/%d)" % [ticket_amt, cash_cost_str, cash_rem, cash_lim]
+			UIStyle2499.apply_button(_btn_steal_cash_ticket, "gold", 12)
+		else:
+			_btn_steal_cash_ticket.disabled = true
+			_btn_steal_cash_ticket.text = "ตั๋ว +%d หมด (0/%d)" % [ticket_amt, cash_lim]
+			UIStyle2499.apply_button(_btn_steal_cash_ticket, "dark_wood", 12)
+	btn_oliang.text = "เติมเต็ม %d/%d (15G)" % [max_s, max_s]
 
 
 func _refresh_hot_time_banner() -> void:
@@ -1290,20 +1328,26 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 	return res
 
 
+func _on_steal_cash_ticket_pressed() -> void:
+	var c_res: Dictionary = NetworkService.buy_daily_cash_shop_item("cash_steal_refill")
+	if bool(c_res.get("ok", false)):
+		_play_sfx("coin")
+		_spawn_floating_text("ซื้อตั๋ว +%d ล้วง (%d/%d • -%s$)!" % [
+			int(c_res.get("ticket_amount", 3)),
+			int(c_res.get("steal_current", 10)),
+			int(c_res.get("steal_max", 10)),
+			UIStyle2499.format_cash_compact(int(c_res.get("cash_spent", 0))),
+		], Vector2(96.0, 132.0), COLOR_GOLD_BRIGHT)
+		_refresh_cooldown_and_stamina()
+	else:
+		_spawn_floating_text(str(c_res.get("message_th", "Cash ไม่พอหรือซื้อครบ 3/3 วันนี้แล้ว!")), Vector2(105.0, 132.0), COLOR_WARN)
+
+
 func _on_oliang_pressed() -> void:
-	var cash_info: Dictionary = SaveManager.get_daily_cash_steal_refill_info()
-	if int(cash_info.get("remaining_today", 0)) > 0:
-		var c_res: Dictionary = NetworkService.buy_daily_cash_shop_item("cash_steal_refill")
-		if bool(c_res.get("ok", false)):
-			_play_sfx("coin")
-			_spawn_floating_text("เติมพลังล้วงเต็ม %d/%d (-%d$)!" % [int(c_res.get("steal_max", 10)), int(c_res.get("steal_max", 10)), int(c_res.get("cash_spent", 0))], Vector2(105.0, 132.0), COLOR_GOLD_BRIGHT)
-			_refresh_cooldown_and_stamina()
-		else:
-			_spawn_floating_text(str(c_res.get("message_th", "Cash ไม่พอสำหรับคูปองเติมพลังล้วง!")), Vector2(115.0, 132.0), COLOR_WARN)
-		return
 	var res: Dictionary = SaveManager.buy_oliang_energy_drink()
 	if bool(res.get("ok", false)):
-		_spawn_floating_text("ซดโอเลี้ยง! รีเซ็ต CD + แต้มเต็ม", Vector2(120.0, 132.0), COLOR_GOLD_BRIGHT)
+		_play_sfx("coin")
+		_spawn_floating_text("เติมเต็ม 10/10 + รีเซ็ต CD!", Vector2(120.0, 132.0), COLOR_GOLD_BRIGHT)
 		_refresh_cooldown_and_stamina()
 	else:
 		_spawn_floating_text("Gems ไม่พอ! (ใช้ %d Gems)" % int(res.get("cost", 15)), Vector2(140.0, 132.0), COLOR_WARN)
@@ -1406,7 +1450,7 @@ func _on_auto_log_posted(message: String, category: String) -> void:
 # ==============================================================================
 
 const COMBAT_MOVES_BAR_SCENE: PackedScene = preload("res://scenes/soi_patrol/combat_moves_bar.tscn")
-const FRONT_LANE_Y := 336.0
+const FRONT_LANE_Y := 346.0
 const PLAYER_BASE_X := 148.0
 const SWARM_STOP_BASE_X := 228.0
 const RIVAL_BOSS_STOP_X := 234.0
@@ -1786,11 +1830,11 @@ func _build_player_overhead_ui() -> void:
 	var overlay: Control = get_node_or_null("%StageOverlay") as Control
 	if overlay == null:
 		return
-	# Player hair top sits near FRONT_LANE_Y(336) - 88 = 248.
-	# Place slim 76x12 numeric HP bar cleanly above head/hair with zero overlap.
+	# Player hair top sits near FRONT_LANE_Y(346) - 88 = 258.
+	# Place slim 76x12 numeric HP bar cleanly above head/hair and well below Upper Sidewalk [ล้วง!] (bottom ~168).
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 204.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 224.0)
 	_player_overhead_root.size = Vector2(96.0, 28.0)
 	overlay.add_child(_player_overhead_root)
 
@@ -1990,11 +2034,11 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 		var sh_ry: float = 12.0 if is_boss else 8.5
 		vfx_sh.call("spawn_ground_shadow", root_n, Vector2(0.0, sh_y), sh_rx, sh_ry)
 
-	# Overhead Lv badge + slim crisp Kunio Arcade numeric HP bar cleanly above enemy head (never overlaps head!)
+	# Overhead Lv badge + slim crisp Kunio Arcade numeric HP bar cleanly above enemy head (never overlaps Upper Sidewalk!)
 	var is_miniboss: bool = bool(data.get("is_miniboss", false))
 	var bar_w: float = 82.0 if (is_boss or is_rival) else (76.0 if is_miniboss else 72.0)
 	var bar_h: float = 12.0 if (is_boss or is_rival or is_miniboss) else 11.0
-	var top_y: float = -114.0 if is_rival else (-102.0 if is_boss else (-89.0 if is_miniboss else -77.0))
+	var top_y: float = -100.0 if is_rival else (-96.0 if is_boss else (-84.0 if is_miniboss else -74.0))
 
 	var name_lbl := Label.new()
 	name_lbl.position = Vector2(-46.0, top_y - 14.0)
@@ -2012,40 +2056,57 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 	hp_bar.position = Vector2(-bar_w * 0.5, top_y)
 	root_n.add_child(hp_bar)
 
-	# Patch I: Elemental Status Icons right next to enemy's slim overhead HP bar
+	# Patch L: Compact, non-overlapping 18x18px elemental status row anchored neatly right above enemy's slim HP bar
 	var status_row := HBoxContainer.new()
 	status_row.name = "StatusIconsRow"
-	status_row.position = Vector2(bar_w * 0.5 + 3.0, top_y - 4.0)
-	status_row.add_theme_constant_override("separation", 2)
+	status_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	status_row.position = Vector2(-56.0, top_y - 34.0)
+	status_row.custom_minimum_size = Vector2(112.0, 20.0)
+	status_row.size = Vector2(112.0, 20.0)
+	status_row.add_theme_constant_override("separation", 4)
 	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root_n.add_child(status_row)
 
+	var bold_f: Font = UIStyle2499.get_bold_font()
 	var status_icon_nodes: Dictionary = {}
 	for el_id in ["poison", "fire", "ice", "shock", "hex"]:
 		var holder := Control.new()
 		holder.name = "StatusIcon_%s" % el_id
-		holder.custom_minimum_size = Vector2(16, 16)
+		holder.custom_minimum_size = Vector2(18, 18)
+		holder.size = Vector2(18, 18)
+		holder.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		holder.visible = false
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
 		var tr := TextureRect.new()
-		tr.texture = UIStyle2499.get_status_icon_tex(el_id)
-		tr.custom_minimum_size = Vector2(16, 16)
-		tr.size = Vector2(16, 16)
+		tr.name = "IconTex"
+		# IMPORTANT: set expand_mode BEFORE texture & size so Godot never clamps size to native 64x64!
 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.position = Vector2.ZERO
+		tr.custom_minimum_size = Vector2(18, 18)
+		tr.size = Vector2(18, 18)
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.texture = UIStyle2499.get_status_icon_tex(el_id)
 		holder.add_child(tr)
+
 		var stack_lbl := Label.new()
 		stack_lbl.name = "StackLabel"
-		stack_lbl.position = Vector2(5.0, 5.0)
+		stack_lbl.position = Vector2(6.0, 7.0)
+		stack_lbl.size = Vector2(18.0, 12.0)
+		stack_lbl.clip_text = false
+		if bold_f != null:
+			stack_lbl.add_theme_font_override("font", bold_f)
 		stack_lbl.add_theme_font_size_override("font_size", 9)
-		stack_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+		stack_lbl.add_theme_color_override("font_color", Color("#FDE047"))
 		stack_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 		stack_lbl.add_theme_constant_override("outline_size", 2)
 		stack_lbl.visible = false
 		holder.add_child(stack_lbl)
+
 		status_row.add_child(holder)
-		status_icon_nodes[el_id] = {"holder": holder, "stack_lbl": stack_lbl}
+		status_icon_nodes[el_id] = {"holder": holder, "stack_lbl": stack_lbl, "icon": tr}
 
 	return {
 		"root": root_n,
@@ -2775,14 +2836,16 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 			enter_boss_farm_mode("หมดเวลาบอส! เข้าโหมด ฟาร์มซอยหาทุน (เวฟ 1–8) กด [ท้าชนบอส] เมื่อพร้อม")
 			return
 
-	# Player auto-attack speed: 1 AGI = +0.03 attacks/sec
+	# Player auto-attack speed: Patch L hard cap at 3.5 attacks/sec (excess AGI converts to Evade %)
 	var passives: Dictionary = SaveManager.get_equipped_passives()
-	var agi_speed_bonus: float = float(SaveManager.computed_stats.get("atk_speed_bonus", float(SaveManager.computed_stats.get("AGI", 0.0)) * 0.03))
+	var aspd_cap: float = float(SaveManager.computed_stats.get("aspd_cap", 3.5))
+	var eff_aps: float = float(SaveManager.computed_stats.get("effective_aps", 0.95 + float(SaveManager.computed_stats.get("atk_speed_bonus", 0.0))))
 	var walk_spd_bonus: float = float(passives.get("wave_walk_speed", 0.0))
-	var aps: float = 0.95 + agi_speed_bonus + walk_spd_bonus
-	var atk_interval: float = clampf(1.0 / maxf(aps, 0.5), 0.25, 1.1)
+	var aps: float = minf(eff_aps + walk_spd_bonus, aspd_cap)
+	var min_interval: float = 1.0 / maxf(aspd_cap, 1.0)
+	var atk_interval: float = clampf(1.0 / maxf(aps, 0.5), min_interval, 1.1)
 	if bool(passives.get("double_sandal_max_spd", false)):
-		atk_interval = 0.25
+		atk_interval = min_interval
 
 	var front_e: Dictionary = _get_front_enemy()
 	var eq_w: Dictionary = _get_equipped_weapon_dict()
@@ -3033,8 +3096,9 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 	var dmg: float = maxf(raw_dmg, 0.0)
 	_last_miracle_text = ""
 
-	# 1. Evade check (e.g. dr_leather_jacket +20%)
-	var evade_ch: float = float(passives.get("evade", 0.0))
+	# 1. Evade check (gear passive + Patch L excess-AGI Evade %, capped at 45%)
+	var agi_evade: float = float(SaveManager.computed_stats.get("evade_pct", 0.0))
+	var evade_ch: float = clampf(float(passives.get("evade", 0.0)) + agi_evade, 0.0, 0.45)
 	if not force_invuln_block and evade_ch > 0.0 and randf() < evade_ch:
 		_spawn_floating_text("พลิ้วหลบ!", _player_base_pos + Vector2(-24.0, -68.0), Color("#38bdf8"), 14)
 		return {"blocked": false, "evaded": true, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": "พลิ้วหลบ!"}
@@ -3373,9 +3437,9 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	var move_log: String = "%s (Lv.%d)! -%.0f" % [str(move_data.get("name", "")), level, total_dmg]
 	if hits > 1 and vfx != null and vfx.has_method("spawn_ro_crit_damage") and floating_text_layer != null:
 		var per_hit: float = maxf(total_dmg / float(hits), 1.0)
-		var base_pop := Vector2(float(front_t.get("x", 260.0)) - 42.0, float(front_t.get("y", FRONT_LANE_Y)) - 86.0)
+		var base_pop := Vector2(float(front_t.get("x", 260.0)) - 28.0, float(front_t.get("y", FRONT_LANE_Y)) - 74.0)
 		for hi_idx in range(hits):
-			vfx.call("spawn_ro_crit_damage", floating_text_layer, "%.0f" % per_hit, base_pop, hi_idx, 1.05)
+			vfx.call("spawn_ro_crit_damage", floating_text_layer, "%.0f" % per_hit, base_pop, hi_idx, 0.55)
 	if bool(move_data.get("aoe", false)):
 		_apply_aoe_damage(total_dmg, move_log, hits <= 1)
 	else:
@@ -4717,35 +4781,38 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
 	var start_x: float = stage_w + 54.0
-	var base_y: float = 258.0
-	var base_scale := Vector2(0.74, 0.74)
+	# Patch L: Strict vertical lane separation
+	# Sky Lane (10%-22% -> y=42..90): Pigeon + badge
+	# Upper Sidewalk Lane (26%-44% -> y=104..180): Walk-by Soi player + [ล้วง!] AND Police/Saleng (offset horizontally when active)
+	var base_y: float = 160.0
+	var base_scale := Vector2(0.60, 0.60)
 	var speed: float = 68.0
 	var actor_z: int = 3
-	var hit_size := Vector2(92.0, 88.0)
-	var badge_offset := Vector2(0.0, -64.0)
+	var hit_size := Vector2(82.0, 72.0)
+	var badge_offset := Vector2(0.0, -46.0)
 
 	match norm_kind:
 		"pigeon":
-			base_y = 84.0
-			base_scale = Vector2(0.58, 0.58)
+			base_y = SKY_LANE_Y
+			base_scale = Vector2(0.48, 0.48)
 			speed = 86.0
 			actor_z = 9
-			hit_size = Vector2(78.0, 74.0)
-			badge_offset = Vector2(0.0, 42.0)
+			hit_size = Vector2(68.0, 60.0)
+			badge_offset = Vector2(0.0, 22.0)
 		"police":
-			base_y = 228.0
-			base_scale = Vector2(0.66, 0.66)
+			base_y = 154.0
+			base_scale = Vector2(0.54, 0.54)
 			speed = 56.0
 			actor_z = 2
-			hit_size = Vector2(76.0, 88.0)
-			badge_offset = Vector2(0.0, -60.0)
+			hit_size = Vector2(68.0, 76.0)
+			badge_offset = Vector2(0.0, -46.0)
 		"saleng":
-			base_y = 258.0
-			base_scale = Vector2(0.76, 0.76)
+			base_y = 160.0
+			base_scale = Vector2(0.60, 0.60)
 			speed = 68.0
 			actor_z = 3
-			hit_size = Vector2(96.0, 86.0)
-			badge_offset = Vector2(0.0, -64.0)
+			hit_size = Vector2(84.0, 74.0)
+			badge_offset = Vector2(0.0, -48.0)
 
 	var actor_root := Node2D.new()
 	actor_root.name = "PassingEventActor_%s_%s" % [slot_key, norm_kind]
@@ -4756,7 +4823,7 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 	if norm_kind != "pigeon":
 		var vfx_s: Node = get_node_or_null("/root/VfxManager")
 		if vfx_s != null and vfx_s.has_method("spawn_ground_shadow"):
-			vfx_s.call("spawn_ground_shadow", actor_root, Vector2(0.0, 34.0 if norm_kind == "police" else 38.0), 26.0 if norm_kind == "police" else 36.0, 8.0)
+			vfx_s.call("spawn_ground_shadow", actor_root, Vector2(0.0, 28.0 if norm_kind == "police" else 30.0), 22.0 if norm_kind == "police" else 30.0, 6.5)
 
 	var spr := Sprite2D.new()
 	spr.name = "EventSprite"
@@ -4778,7 +4845,8 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 	var empty_sb := StyleBoxEmpty.new()
 	for st_name in ["normal", "hover", "pressed", "focus", "disabled"]:
 		hit_btn.add_theme_stylebox_override(st_name, empty_sb)
-	hit_btn.pressed.connect(on_tap)
+	if on_tap.is_valid():
+		hit_btn.pressed.connect(on_tap)
 	overlay.add_child(hit_btn)
 
 	# Crisp Kunio arcade clickable badge attached directly above/below the moving sprite
@@ -4786,9 +4854,10 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 	badge_btn.name = "EventBadge_%s" % slot_key
 	badge_btn.text = badge_text
 	badge_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	badge_btn.custom_minimum_size = Vector2(148.0, 26.0)
+	badge_btn.custom_minimum_size = Vector2(140.0, 24.0)
 	UIStyle2499.apply_button(badge_btn, "gold", 11)
-	badge_btn.pressed.connect(on_tap)
+	if on_tap.is_valid():
+		badge_btn.pressed.connect(on_tap)
 	overlay.add_child(badge_btn)
 
 	var actor: Dictionary = {
@@ -4820,18 +4889,38 @@ func _sync_event_actor_controls(actor: Dictionary) -> void:
 	if root_n == null or not is_instance_valid(root_n):
 		return
 	var pos: Vector2 = root_n.position
+	var kind: String = str(actor.get("kind", "saleng"))
 	var hit_btn: Button = actor.get("hit_btn", null) as Button
 	var badge_btn: Button = actor.get("badge_btn", null) as Button
-	var hit_sz: Vector2 = actor.get("hit_size", Vector2(84.0, 84.0)) as Vector2
-	var badge_off: Vector2 = actor.get("badge_offset", Vector2(0.0, -60.0)) as Vector2
+	var hit_sz: Vector2 = actor.get("hit_size", Vector2(76.0, 72.0)) as Vector2
+	var badge_off: Vector2 = actor.get("badge_offset", Vector2(0.0, -46.0)) as Vector2
 	if hit_btn != null and is_instance_valid(hit_btn):
 		hit_btn.position = pos - hit_sz * 0.5
 	if badge_btn != null and is_instance_valid(badge_btn):
 		var bw: float = maxf(badge_btn.size.x, badge_btn.get_combined_minimum_size().x)
-		var bh: float = maxf(badge_btn.size.y, 26.0)
+		var bh: float = maxf(badge_btn.size.y, 24.0)
 		var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
 		var bx: float = clampf(pos.x - bw * 0.5, 6.0, maxf(6.0, stage_w - bw - 6.0))
-		var by: float = clampf(pos.y + badge_off.y - bh * 0.5, 30.0, 356.0)
+		var by: float = pos.y + badge_off.y - bh * 0.5
+		if kind == "pigeon":
+			# Strictly inside Sky Lane (10%-22% -> y = 40..92)
+			by = clampf(by, 42.0, 92.0 - bh)
+		else:
+			# Strictly inside Upper Sidewalk Lane (26%-44% -> y = 104..178)
+			by = clampf(by, 104.0, 178.0 - bh)
+			# Horizontal anti-collision vs walk-by Soi player name badge so [รถซาเล้งผ่านมา!] NEVER collides!
+			if passerby_info_panel != null and passerby_info_panel.visible:
+				var p_rect := Rect2(passerby_info_panel.position, Vector2(maxf(passerby_info_panel.size.x, 132.0), maxf(passerby_info_panel.size.y, 24.0)))
+				var b_rect := Rect2(Vector2(bx, by), Vector2(bw, bh))
+				if b_rect.grow(4.0).intersects(p_rect):
+					var push_right: float = p_rect.position.x + p_rect.size.x + 8.0
+					var push_left: float = p_rect.position.x - bw - 8.0
+					if push_right + bw <= stage_w - 6.0:
+						bx = push_right
+					elif push_left >= 6.0:
+						bx = push_left
+					else:
+						by = clampf(p_rect.position.y + p_rect.size.y + 4.0, 132.0, 178.0 - bh)
 		badge_btn.position = Vector2(bx, by)
 
 

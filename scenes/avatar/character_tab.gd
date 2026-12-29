@@ -294,7 +294,8 @@ func select_sub_tab(sub_id: String) -> void:
 	if _crew_drawer_card != null:
 		_crew_drawer_card.visible = show_crew
 	if _cash_sinks_card != null:
-		_cash_sinks_card.visible = show_crew
+		# Patch L: ร้านโชห่วย moved into top-right [ร้านค้า] modal; keep ลูกน้อง tab strictly for 3+2 Squad & Mercenaries!
+		_cash_sinks_card.visible = false
 	if _altar_market_card != null:
 		_altar_market_card.visible = show_altar
 
@@ -732,13 +733,12 @@ func _refresh_avatar_and_stats() -> void:
 
 	var stats: Dictionary = SaveManager.computed_stats
 	var max_base: int = ConfigManager.get_stat_base_max()
+	var m_pct_map: Dictionary = stats.get("stat_milestone_bonus_pcts", {}) as Dictionary
 	for stat_key in STAT_KEYS:
 		var m: Dictionary = SaveManager.get_stat_mastery(stat_key)
 		var base_v: int = SaveManager.get_base_stat(stat_key)
 		var bonus_v: int = SaveManager.get_bonus_stat(stat_key)
-		var sexp: int = int(m.get("exp", 0))
-		var sreq: int = maxi(int(m.get("exp_to_next", 60)), 1)
-		var smult: int = SaveManager.get_stat_milestone_multiplier(stat_key)
+		var m_pct: float = float(m_pct_map.get(stat_key, ConfigManager.compute_stat_milestone_bonus_pct(base_v)))
 		if _stat_value_labels.has(stat_key):
 			var lbl: Label = _stat_value_labels[stat_key]
 			lbl.text = ("%s %d +%d" % [stat_key, base_v, bonus_v]) if bonus_v > 0 else ("%s %d" % [stat_key, base_v])
@@ -747,10 +747,10 @@ func _refresh_avatar_and_stats() -> void:
 			var title_lbl: Label = pair.get("title", null) as Label
 			var eff_lbl: Label = pair.get("effect", null) as Label
 			if title_lbl != null:
-				var m_tag: String = " [x%d!]" % smult if smult > 1 else ""
+				var m_tag: String = " [+%.0f%%]" % (m_pct * 100.0) if m_pct > 0.0 else ""
 				var cap_tag: String = " MAX" if base_v >= max_base else ""
 				title_lbl.text = "Base %d/%d%s%s" % [base_v, max_base, cap_tag, m_tag]
-				title_lbl.add_theme_color_override("font_color", COLOR_GOLD if (smult > 1 or base_v >= max_base) else COLOR_MUTED)
+				title_lbl.add_theme_color_override("font_color", COLOR_GOLD if (m_pct > 0.0 or base_v >= max_base) else COLOR_MUTED)
 			if eff_lbl != null:
 				eff_lbl.text = SaveManager.get_stat_effect_summary(stat_key)
 		if _stat_exp_bars.has(stat_key):
@@ -765,11 +765,17 @@ func _refresh_avatar_and_stats() -> void:
 	var def_val: float = float(stats.get("def_value", 0.0))
 	var dr_pct: float = float(stats.get("def_damage_reduction_pct", 0.0)) * 100.0
 	var cdr_pct: float = float(stats.get("skill_cdr_pct", 0.0)) * 100.0
-	derived_stats_label.text = "HP: %d  |  DEF: %.1f (ลดดาเมจ %.1f%%)  |  ลด CD สกิล: -%.1f%%\nดรอปไอเทมเต็ม: %.1f%%  |  CD ล้วง: %.1f วิ" % [
+	var eff_aps: float = float(stats.get("effective_aps", 0.95))
+	var aspd_cap_v: float = float(stats.get("aspd_cap", 3.5))
+	var evade_pct: float = float(stats.get("evade_pct", 0.0)) * 100.0
+	derived_stats_label.text = "HP: %d  |  DEF: %.1f (ลดดาเมจ %.1f%%)  |  ลด CD สกิล: -%.1f%%\nASPD: %.2f/%.1f/วิ  |  หลบหลีก: %.1f%%  |  ดรอป: %.1f%%  |  CD ล้วง: %.1f วิ" % [
 		max_hp_val,
 		def_val,
 		dr_pct,
 		cdr_pct,
+		eff_aps,
+		aspd_cap_v,
+		evade_pct,
 		drop_pct,
 		steal_cd,
 	]
@@ -2948,35 +2954,81 @@ func _refresh_gang_crew_drawer() -> void:
 		hbox.add_theme_constant_override("separation", 7)
 		row_card.add_child(hbox)
 
-		# Left: Elemental WebP icon + Level badge
-		var tag_box := PanelContainer.new()
-		tag_box.custom_minimum_size = Vector2(54, 54)
-		tag_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tag_box.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#161D36") if lv > 0 else Color("#374151"), tint_col if lv > 0 else COLOR_MUTED, 6, 2, 2, 2, 2, 3.0, 3.0, 3.0, 3.0, Vector2(1, 1), Color("#111111")))
-		var tag_vb := VBoxContainer.new()
-		tag_vb.alignment = BoxContainer.ALIGNMENT_CENTER
-		tag_vb.add_theme_constant_override("separation", 1)
-		tag_box.add_child(tag_vb)
+		# Left: Bright 1956 Kunio-style Character Portrait inside retro arcade frame + prop badge & Lv.X pill
+		var portrait_frame := PanelContainer.new()
+		portrait_frame.name = "CrewPortraitFrame_%s" % cid
+		portrait_frame.custom_minimum_size = Vector2(64, 64)
+		portrait_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		portrait_frame.clip_contents = true
+		var frame_bg: Color = Color("#FFFBEB") if lv > 0 else Color("#FEF3C7")
+		var frame_border: Color = tint_col if lv > 0 else Color("#B45309")
+		portrait_frame.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(frame_bg, frame_border, 8, 2, 2, 2, 3, 2.0, 2.0, 2.0, 2.0, Vector2(1, 1), Color("#111111")))
 
-		var st_tex: Texture2D = UIStyle2499.get_status_icon_tex(el_id)
-		if st_tex != null:
-			var st_tr := TextureRect.new()
-			st_tr.texture = st_tex
-			st_tr.custom_minimum_size = Vector2(28, 28)
-			st_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-			st_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			st_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			tag_vb.add_child(st_tr)
+		var portrait_canvas := Control.new()
+		portrait_canvas.custom_minimum_size = Vector2(58, 58)
+		portrait_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		portrait_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		portrait_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait_frame.add_child(portrait_canvas)
 
+		var p_path: String = str(info.get("portrait_path", "")).strip_edges()
+		var p_tex: Texture2D = UIStyle2499.load_tex(p_path) if not p_path.is_empty() else UIStyle2499.get_crew_portrait_tex(cid)
+		if p_tex == null:
+			p_tex = UIStyle2499.get_crew_portrait_tex(cid)
+		var p_tr := TextureRect.new()
+		p_tr.name = "CrewPortrait_%s" % cid
+		p_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		# IMPORTANT: set expand_mode BEFORE texture so full 128x128 portrait fits cleanly inside 58x58 frame!
+		p_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		p_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		p_tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		p_tr.texture = p_tex
+		portrait_canvas.add_child(p_tr)
+
+		# Small 1956-themed prop badge in top-left corner
+		var prop_text_map: Dictionary = {
+			"crew_oliang_kid": "ถุงชา",
+			"crew_somtum_auntie": "ครกตำ",
+			"crew_tech_student": "ประแจ",
+			"crew_win_moto": "มอไซค์",
+			"crew_fortune_teller": "ไพ่ดวง",
+		}
+		var prop_pill := PanelContainer.new()
+		prop_pill.name = "CrewPropBadge_%s" % cid
+		prop_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		prop_pill.position = Vector2(1.0, 1.0)
+		prop_pill.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(tint_col.darkened(0.22), Color("#111111"), 3, 1, 1, 1, 1, 3.0, 0.0, 3.0, 0.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+		var prop_lbl := Label.new()
+		prop_lbl.text = str(prop_text_map.get(cid, "2499"))
+		prop_lbl.clip_text = false
+		prop_lbl.add_theme_font_size_override("font_size", 8)
+		prop_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+		prop_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+		prop_lbl.add_theme_constant_override("outline_size", 2)
+		prop_pill.add_child(prop_lbl)
+		portrait_canvas.add_child(prop_pill)
+
+		# Crisp Lv.X pill along bottom-right edge
+		var lv_pill := PanelContainer.new()
+		lv_pill.name = "CrewLvBadge_%s" % cid
+		lv_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lv_pill.position = Vector2(20.0, 42.0)
+		lv_pill.custom_minimum_size = Vector2(36.0, 15.0)
+		lv_pill.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color(0.08, 0.11, 0.20, 0.92), Color("#FACC15") if mult > 1 else Color("#F59E0B"), 3, 1, 1, 1, 1, 2.0, 0.0, 2.0, 0.0, Vector2.ZERO, Color(0, 0, 0, 0)))
 		var tag_lbl := Label.new()
 		tag_lbl.text = "Lv.%d" % lv
+		tag_lbl.clip_text = false
 		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag_lbl.add_theme_font_size_override("font_size", 11)
+		var bold_f: Font = UIStyle2499.get_bold_font()
+		if bold_f != null:
+			tag_lbl.add_theme_font_override("font", bold_f)
+		tag_lbl.add_theme_font_size_override("font_size", 9)
 		tag_lbl.add_theme_color_override("font_color", Color("#FDE047") if mult > 1 else Color("#FFFFFF"))
 		tag_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
 		tag_lbl.add_theme_constant_override("outline_size", 2)
-		tag_vb.add_child(tag_lbl)
-		hbox.add_child(tag_box)
+		lv_pill.add_child(tag_lbl)
+		portrait_canvas.add_child(lv_pill)
+		hbox.add_child(portrait_frame)
 
 		# Center: Name + Element Tag + Deploy Status + Stats + Skill
 		var info_vb := VBoxContainer.new()
