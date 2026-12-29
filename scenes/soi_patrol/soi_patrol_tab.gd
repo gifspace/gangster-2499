@@ -1002,7 +1002,33 @@ func _spawn_floating_text(msg: String, pos: Vector2, col: Color, font_sz: int = 
 	tw.tween_callback(lbl.queue_free)
 
 
+func _ensure_steal_icons() -> void:
+	var steal_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STEAL)
+	if steal_tex != null:
+		if steal_popup_button != null and steal_popup_button.icon == null:
+			steal_popup_button.icon = steal_tex
+			steal_popup_button.expand_icon = true
+			steal_popup_button.add_theme_constant_override("icon_max_width", 22)
+		if btn_oliang != null and btn_oliang.icon == null:
+			btn_oliang.icon = steal_tex
+			btn_oliang.expand_icon = true
+			btn_oliang.add_theme_constant_override("icon_max_width", 18)
+		if stamina_status_label != null and stamina_status_label.get_parent() != null:
+			var p: Node = stamina_status_label.get_parent()
+			if p.get_node_or_null("StealHandIcon") == null:
+				var ic := TextureRect.new()
+				ic.name = "StealHandIcon"
+				ic.texture = steal_tex
+				ic.custom_minimum_size = Vector2(18, 18)
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				p.add_child(ic)
+				p.move_child(ic, stamina_status_label.get_index())
+
+
 func _refresh_cooldown_and_stamina() -> void:
+	_ensure_steal_icons()
 	var tier_num: int = int(SaveManager.state.get("tier", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
 	var base_cd: float = float(tier_data.get("steal_cooldown_sec", 60.0))
@@ -1015,7 +1041,7 @@ func _refresh_cooldown_and_stamina() -> void:
 	if cd_rem <= 0.0:
 		cooldown_status_label.text = "ล้วงพร้อม! (%.0fs→%.1fs)" % [base_cd, eff_cd]
 	else:
-		cooldown_status_label.text = "รอ CD ล้วง: %.1fs/%.1fs" % [cd_rem, eff_cd]
+		cooldown_status_label.text = "รอ CD: %.1fs/%.1fs" % [cd_rem, eff_cd]
 
 	var stam: Dictionary = SaveManager.get_stamina_snapshot()
 	var cur_s: int = int(stam["steal_current"])
@@ -1025,16 +1051,16 @@ func _refresh_cooldown_and_stamina() -> void:
 		@warning_ignore("integer_division")
 		var mins: int = refill_s / 60
 		var secs: int = refill_s % 60
-		stamina_status_label.text = "แต้ม: %d/%d (%02d:%02d)" % [cur_s, max_s, mins, secs]
+		stamina_status_label.text = "%d/%d • เติม +1 ใน %02d:%02d" % [cur_s, max_s, mins, secs]
 	else:
-		stamina_status_label.text = "แต้ม: %d/%d" % [cur_s, max_s]
+		stamina_status_label.text = "เต็ม %d/%d" % [cur_s, max_s]
 
 	var target_tier: int = int(_current_passerby_data.get("tier", 1))
 	var cur_stage: int = SaveManager.get_current_stage()
 	var bracket: Dictionary = ConfigManager.get_steal_stage_bracket(cur_stage)
 	var chance_pct: float = SaveManager.get_steal_success_chance(target_tier) * 100.0
 	var drop_pct: float = SaveManager.get_steal_item_drop_rate(cur_stage) * 100.0
-	steal_odds_label.text = "ล้วง ~%.0f%% | เศษ 1–3 + ลุ้นหินตีบวก (%s • ทอง 100%%) | เต็ม %.1f%%" % [
+	steal_odds_label.text = "ล้วง ~%.0f%% | เศษ 1–3 + หิน (%s • ทอง 100%%) | เต็ม %.1f%%" % [
 		chance_pct,
 		str(bracket.get("primary_shard", "C")),
 		drop_pct,
@@ -1043,9 +1069,9 @@ func _refresh_cooldown_and_stamina() -> void:
 	var cash_rem: int = int(cash_refill_info.get("remaining_today", 0))
 	var cash_lim: int = int(cash_refill_info.get("daily_limit", 3))
 	if cash_rem > 0:
-		btn_oliang.text = "เติมล้วง %d$ (%d/%d)" % [int(cash_refill_info.get("current_cash_cost", 5000)), cash_rem, cash_lim]
+		btn_oliang.text = "เติม %s$ (%d/%d)" % [UIStyle2499.format_cash_compact(int(cash_refill_info.get("current_cash_cost", 5000))), cash_rem, cash_lim]
 	else:
-		btn_oliang.text = "ซดโอเลี้ยง (15 Gems)"
+		btn_oliang.text = "เติม (15G)"
 
 
 func _refresh_hot_time_banner() -> void:
@@ -1118,7 +1144,7 @@ func _show_rare_celebration(item_data: Dictionary) -> void:
 	var rarity: String = str(item_data.get("rarity", "S")).to_upper()
 	var rarity_col: Color = ConfigManager.get_rarity_color(rarity)
 	celebration_modal.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, rarity_col, 12, 4))
-	celebration_title_label.text = "ไอเทมระดับ [%s] ดรอปจากการล้วง!"% rarity
+	celebration_title_label.text = "ไอเทมระดับ [%s] ดรอปจากการล้วง!" % rarity
 	celebration_title_label.add_theme_color_override("font_color", rarity_col)
 	var slot_data: Dictionary = ConfigManager.get_equipment_slot_data(str(item_data.get("slot_id", "weapon")))
 	var slot_name: String = str(slot_data.get("name", str(item_data.get("slot_id", ""))))
@@ -1144,7 +1170,7 @@ func _on_steal_popup_pressed() -> void:
 		return
 	var stam: Dictionary = SaveManager.get_stamina_snapshot()
 	if int(stam.get("steal_current", 0)) <= 0:
-		_spawn_floating_text("แต้มล้วงหมด! กดโอเลี้ยงชูกำลัง", Vector2(140.0, 120.0), COLOR_WARN)
+		_spawn_floating_text("แต้มล้วงหมด! กดเติมพลังล้วง", Vector2(140.0, 120.0), COLOR_WARN)
 		return
 	if not SaveManager.is_tutorial_first_steal_done():
 		_resolve_timed_steal("green", _current_passerby_data)
@@ -1166,7 +1192,7 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 		if reason == "on_cooldown":
 			_spawn_floating_text("คูลดาวน์ยังไม่หมด!", Vector2(180.0, 120.0), COLOR_WARN)
 		elif reason == "no_stamina":
-			_spawn_floating_text("แต้มล้วงหมด! กดโอเลี้ยงชูกำลัง", Vector2(140.0, 120.0), COLOR_WARN)
+			_spawn_floating_text("แต้มล้วงหมด! กดเติมพลังล้วง", Vector2(140.0, 120.0), COLOR_WARN)
 		return res
 
 	_passerby_stolen_this_pass = true
@@ -1228,6 +1254,9 @@ func _resolve_timed_steal(zone: String, target_data: Dictionary) -> Dictionary:
 			var pc: Dictionary = res.get("pending_counter", {})
 			if not pc.is_empty():
 				_show_counter_alert("เจ้าทุกข์ %s กำลังตรวจกระเป๋า! รอลุ้น 3–5 นาที" % str(pc.get("target_name", "")))
+	elif bool(res.get("pure_miss", false)):
+		_play_sfx("punch")
+		_spawn_floating_text("วืด! ไม่ได้ของเลย (-1 แต้มล้วง)", Vector2(130.0, 118.0), Color("#E2E8F0"), 15)
 	else:
 		if player_avatar.has_method("play_shock"):
 			player_avatar.call("play_shock")
@@ -1251,7 +1280,7 @@ func _on_oliang_pressed() -> void:
 		var c_res: Dictionary = NetworkService.buy_daily_cash_shop_item("cash_steal_refill")
 		if bool(c_res.get("ok", false)):
 			_play_sfx("coin")
-			_spawn_floating_text("เติมพลังล้วงเต็ม %d/%d (-%d$)!" % [int(c_res.get("steal_max", 5)), int(c_res.get("steal_max", 5)), int(c_res.get("cash_spent", 0))], Vector2(105.0, 132.0), COLOR_GOLD_BRIGHT)
+			_spawn_floating_text("เติมพลังล้วงเต็ม %d/%d (-%d$)!" % [int(c_res.get("steal_max", 10)), int(c_res.get("steal_max", 10)), int(c_res.get("cash_spent", 0))], Vector2(105.0, 132.0), COLOR_GOLD_BRIGHT)
 			_refresh_cooldown_and_stamina()
 		else:
 			_spawn_floating_text(str(c_res.get("message_th", "Cash ไม่พอสำหรับคูปองเติมพลังล้วง!")), Vector2(115.0, 132.0), COLOR_WARN)
@@ -1498,7 +1527,7 @@ func _setup_patch_c_idle_combat() -> void:
 	vbox.add_child(_combat_enemy_name_lbl)
 
 	_combat_enemy_hp_bar = ProgressBar.new()
-	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 10)
+	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 16)
 	_combat_enemy_hp_bar.show_percentage = false
 	var ebar_bg := StyleBoxFlat.new()
 	ebar_bg.bg_color = Color("#1F2937")
@@ -1512,6 +1541,18 @@ func _setup_patch_c_idle_combat() -> void:
 	ebar_fill.set_corner_radius_all(3)
 	_combat_enemy_hp_bar.add_theme_stylebox_override("background", ebar_bg)
 	_combat_enemy_hp_bar.add_theme_stylebox_override("fill", ebar_fill)
+	var main_hp_lbl := Label.new()
+	main_hp_lbl.name = "HpTextLabel"
+	main_hp_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	main_hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	main_hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	main_hp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	main_hp_lbl.add_theme_font_size_override("font_size", 11)
+	main_hp_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	main_hp_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+	main_hp_lbl.add_theme_constant_override("outline_size", 2)
+	main_hp_lbl.text = ""
+	_combat_enemy_hp_bar.add_child(main_hp_lbl)
 	vbox.add_child(_combat_enemy_hp_bar)
 
 	_combat_log_lbl = Label.new()
@@ -1525,30 +1566,35 @@ func _setup_patch_c_idle_combat() -> void:
 	vbox.add_child(_combat_actions_row)
 
 	_btn_reroll_rival = Button.new()
-	_btn_reroll_rival.text = "เปลี่ยนคู่ปรับ"
-	_btn_reroll_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_reroll_rival.text = "สุ่มใหม่"
+	_btn_reroll_rival.custom_minimum_size = Vector2(0, 44)
 	_btn_reroll_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_reroll_rival.add_theme_font_size_override("font_size", 16)
+	_btn_reroll_rival.add_theme_font_size_override("font_size", 14)
 	_btn_reroll_rival.visible = false
 	_style_button(_btn_reroll_rival, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_btn_reroll_rival.pressed.connect(_on_reroll_rival_pressed)
 	_combat_actions_row.add_child(_btn_reroll_rival)
 
 	_btn_steal_rival = Button.new()
-	_btn_steal_rival.text = "ล้วง/ขโมย!"
-	_btn_steal_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_steal_rival.text = "ล้วง!"
+	var st_ic: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STEAL)
+	if st_ic != null:
+		_btn_steal_rival.icon = st_ic
+		_btn_steal_rival.expand_icon = true
+		_btn_steal_rival.add_theme_constant_override("icon_max_width", 20)
+	_btn_steal_rival.custom_minimum_size = Vector2(0, 44)
 	_btn_steal_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_steal_rival.add_theme_font_size_override("font_size", 16)
+	_btn_steal_rival.add_theme_font_size_override("font_size", 15)
 	_btn_steal_rival.visible = false
 	_style_button(_btn_steal_rival, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	_btn_steal_rival.pressed.connect(_on_steal_popup_pressed)
 	_combat_actions_row.add_child(_btn_steal_rival)
 
 	_btn_bid_rival = Button.new()
-	_btn_bid_rival.text = "ขอซื้อตัวเลย!"
-	_btn_bid_rival.custom_minimum_size = Vector2(0, 48)
+	_btn_bid_rival.text = "ซื้อตัว"
+	_btn_bid_rival.custom_minimum_size = Vector2(0, 44)
 	_btn_bid_rival.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_bid_rival.add_theme_font_size_override("font_size", 16)
+	_btn_bid_rival.add_theme_font_size_override("font_size", 15)
 	_btn_bid_rival.visible = false
 	_style_button(_btn_bid_rival, COLOR_GOLD, COLOR_CRIMSON, COLOR_CREAM)
 	_btn_bid_rival.pressed.connect(func() -> void:
@@ -1562,10 +1608,15 @@ func _setup_patch_c_idle_combat() -> void:
 	_combat_actions_row.add_child(_btn_bid_rival)
 
 	_btn_retry_boss = Button.new()
-	_btn_retry_boss.text = "ท้าบอสอีกครั้ง"
-	_btn_retry_boss.custom_minimum_size = Vector2(0, 48)
+	_btn_retry_boss.text = "ท้าบอส"
+	var fi_ic: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_FIGHT)
+	if fi_ic != null:
+		_btn_retry_boss.icon = fi_ic
+		_btn_retry_boss.expand_icon = true
+		_btn_retry_boss.add_theme_constant_override("icon_max_width", 20)
+	_btn_retry_boss.custom_minimum_size = Vector2(0, 44)
 	_btn_retry_boss.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_btn_retry_boss.add_theme_font_size_override("font_size", 16)
+	_btn_retry_boss.add_theme_font_size_override("font_size", 15)
 	_btn_retry_boss.visible = false
 	_style_button(_btn_retry_boss, COLOR_WARN, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	_btn_retry_boss.pressed.connect(func() -> void:
@@ -1576,8 +1627,8 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_wave9_share_fb = Button.new()
 	_btn_wave9_share_fb.text = "แชร์ FB"
-	_btn_wave9_share_fb.custom_minimum_size = Vector2(0, 48)
-	_btn_wave9_share_fb.add_theme_font_size_override("font_size", 15)
+	_btn_wave9_share_fb.custom_minimum_size = Vector2(0, 44)
+	_btn_wave9_share_fb.add_theme_font_size_override("font_size", 14)
 	_btn_wave9_share_fb.visible = false
 	_style_button(_btn_wave9_share_fb, Color("#1877f2"), COLOR_GOLD, COLOR_CREAM)
 	_btn_wave9_share_fb.pressed.connect(func() -> void:
@@ -1589,8 +1640,8 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_wave9_share_tg = Button.new()
 	_btn_wave9_share_tg.text = "แชร์ TG"
-	_btn_wave9_share_tg.custom_minimum_size = Vector2(0, 48)
-	_btn_wave9_share_tg.add_theme_font_size_override("font_size", 15)
+	_btn_wave9_share_tg.custom_minimum_size = Vector2(0, 44)
+	_btn_wave9_share_tg.add_theme_font_size_override("font_size", 14)
 	_btn_wave9_share_tg.visible = false
 	_style_button(_btn_wave9_share_tg, Color("#0284c7"), COLOR_GOLD, COLOR_CREAM)
 	_btn_wave9_share_tg.pressed.connect(func() -> void:
@@ -1611,9 +1662,36 @@ func _setup_patch_c_idle_combat() -> void:
 	_spawn_wave(SaveManager.get_current_wave())
 
 
+static func format_hp_number(val: float) -> String:
+	var n: int = maxi(int(round(val)), 0)
+	if n >= 1_000_000:
+		return "%.1fM" % (float(n) / 1_000_000.0)
+	if n >= 10_000:
+		return "%.1fK" % (float(n) / 1_000.0)
+	var s: String = str(n)
+	if s.length() <= 3:
+		return s
+	var out: String = ""
+	var rem: int = s.length() % 3
+	if rem > 0:
+		out = s.substr(0, rem)
+	for i in range(rem, s.length(), 3):
+		if not out.is_empty():
+			out += ","
+		out += s.substr(i, 3)
+	return out
+
+
+static func format_hp_pair(cur_hp: float, max_hp: float) -> String:
+	return "%s/%s" % [format_hp_number(cur_hp), format_hp_number(maxf(max_hp, 1.0))]
+
+
 func _create_arcade_overhead_hp_bar(bar_w: float, bar_h: float, fill_col: Color) -> ProgressBar:
+	var eff_w: float = maxf(bar_w, 70.0)
+	var eff_h: float = maxf(bar_h, 11.0)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
+	bar.clip_contents = false
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar.add_theme_font_size_override("font_size", 1)
 	var bg_sb := StyleBoxFlat.new()
@@ -1630,16 +1708,31 @@ func _create_arcade_overhead_hp_bar(bar_w: float, bar_h: float, fill_col: Color)
 	fill_sb.set_content_margin_all(0.0)
 	bar.add_theme_stylebox_override("background", bg_sb)
 	bar.add_theme_stylebox_override("fill", fill_sb)
-	bar.custom_minimum_size = Vector2(bar_w, bar_h)
-	bar.size = Vector2(bar_w, bar_h)
+	bar.custom_minimum_size = Vector2(eff_w, eff_h)
+	bar.size = Vector2(eff_w, eff_h)
 
 	var hi := ColorRect.new()
 	hi.name = "TopHighlight"
-	hi.color = Color(1.0, 1.0, 1.0, 0.45)
+	hi.color = Color(1.0, 1.0, 1.0, 0.42)
 	hi.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hi.position = Vector2(2.0, 2.0)
-	hi.size = Vector2(maxf(bar_w - 4.0, 0.0), 2.0)
+	hi.size = Vector2(maxf(eff_w - 4.0, 0.0), 2.0)
 	bar.add_child(hi)
+
+	var hp_lbl := Label.new()
+	hp_lbl.name = "HpTextLabel"
+	hp_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lbl_w: float = maxf(eff_w + 32.0, 108.0)
+	hp_lbl.position = Vector2((eff_w - lbl_w) * 0.5, -2.0)
+	hp_lbl.size = Vector2(lbl_w, eff_h + 4.0)
+	hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hp_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hp_lbl.add_theme_font_size_override("font_size", 9)
+	hp_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	hp_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+	hp_lbl.add_theme_constant_override("outline_size", 2)
+	hp_lbl.text = "0/1"
+	bar.add_child(hp_lbl)
 	return bar
 
 
@@ -1647,10 +1740,12 @@ func _sync_arcade_hp_highlight(bar: ProgressBar) -> void:
 	if bar == null or not is_instance_valid(bar):
 		return
 	var hi: ColorRect = bar.get_node_or_null("TopHighlight") as ColorRect
-	if hi == null:
-		return
-	var ratio: float = clampf(bar.value / maxf(bar.max_value, 1.0), 0.0, 1.0)
-	hi.size = Vector2(maxf((bar.size.x - 4.0) * ratio, 0.0), 2.0)
+	if hi != null:
+		var ratio: float = clampf(bar.value / maxf(bar.max_value, 1.0), 0.0, 1.0)
+		hi.size = Vector2(maxf((bar.size.x - 4.0) * ratio, 0.0), 2.0)
+	var hp_lbl: Label = bar.get_node_or_null("HpTextLabel") as Label
+	if hp_lbl != null:
+		hp_lbl.text = format_hp_pair(bar.value, bar.max_value)
 
 
 func _build_player_overhead_ui() -> void:
@@ -1658,17 +1753,17 @@ func _build_player_overhead_ui() -> void:
 	if overlay == null:
 		return
 	# Player hair top sits near FRONT_LANE_Y(336) - 88 = 248.
-	# Place slim 64x9 HP bar at y=222..231 (~17px clean clearance above head/hair!).
+	# Place slim 76x12 numeric HP bar cleanly above head/hair with zero overlap.
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 42.0, 207.0)
-	_player_overhead_root.size = Vector2(84.0, 26.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 204.0)
+	_player_overhead_root.size = Vector2(96.0, 28.0)
 	overlay.add_child(_player_overhead_root)
 
 	_player_name_overhead_lbl = Label.new()
 	_player_name_overhead_lbl.text = "Lv.1"
 	_player_name_overhead_lbl.position = Vector2(0.0, 0.0)
-	_player_name_overhead_lbl.size = Vector2(84.0, 14.0)
+	_player_name_overhead_lbl.size = Vector2(96.0, 14.0)
 	_player_name_overhead_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_player_name_overhead_lbl.add_theme_font_size_override("font_size", 11)
 	_player_name_overhead_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
@@ -1676,7 +1771,7 @@ func _build_player_overhead_ui() -> void:
 	_player_name_overhead_lbl.add_theme_constant_override("outline_size", 3)
 	_player_overhead_root.add_child(_player_name_overhead_lbl)
 
-	_player_hp_bar = _create_arcade_overhead_hp_bar(64.0, 9.0, Color("#22C55E"))
+	_player_hp_bar = _create_arcade_overhead_hp_bar(76.0, 12.0, Color("#22C55E"))
 	_player_hp_bar.position = Vector2(10.0, 15.0)
 	_player_overhead_root.add_child(_player_hp_bar)
 
@@ -1684,7 +1779,7 @@ func _build_player_overhead_ui() -> void:
 	_dizzy_label.visible = false
 	_dizzy_label.text = "* @ * @ *"
 	_dizzy_label.position = Vector2(0.0, -14.0)
-	_dizzy_label.size = Vector2(84.0, 14.0)
+	_dizzy_label.size = Vector2(96.0, 14.0)
 	_dizzy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_dizzy_label.add_theme_font_size_override("font_size", 11)
 	_dizzy_label.add_theme_color_override("font_color", Color("#FDE047"))
@@ -1861,11 +1956,11 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 		var sh_ry: float = 12.0 if is_boss else 8.5
 		vfx_sh.call("spawn_ground_shadow", root_n, Vector2(0.0, sh_y), sh_rx, sh_ry)
 
-	# Overhead Lv badge + slim crisp Kunio Arcade HP bar 16px above enemy head (never overlaps head!)
+	# Overhead Lv badge + slim crisp Kunio Arcade numeric HP bar cleanly above enemy head (never overlaps head!)
 	var is_miniboss: bool = bool(data.get("is_miniboss", false))
-	var bar_w: float = 68.0 if (is_boss or is_rival) else (64.0 if is_miniboss else 58.0)
-	var bar_h: float = 9.0 if (is_boss or is_rival or is_miniboss) else 8.0
-	var top_y: float = -111.0 if is_rival else (-99.0 if is_boss else (-86.0 if is_miniboss else -74.0))
+	var bar_w: float = 82.0 if (is_boss or is_rival) else (76.0 if is_miniboss else 72.0)
+	var bar_h: float = 12.0 if (is_boss or is_rival or is_miniboss) else 11.0
+	var top_y: float = -114.0 if is_rival else (-102.0 if is_boss else (-89.0 if is_miniboss else -77.0))
 
 	var name_lbl := Label.new()
 	name_lbl.position = Vector2(-46.0, top_y - 14.0)
@@ -2669,7 +2764,7 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		if _combat_moves_bar != null and _combat_moves_bar.has_method("tick_auto_cast"):
 			_combat_moves_bar.call("tick_auto_cast")
 
-	# Sidekick assist periodic shot (fx_righthand_gunner)
+	# Sidekick / Hired Mercenary assist periodic shot (fx_righthand_gunner)
 	var sidekick_mult: float = float(passives.get("sidekick_assist", 0.0))
 	if sidekick_mult > 0.0 and not _get_front_enemy().is_empty():
 		_sidekick_shot_accum += delta
@@ -2677,7 +2772,7 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 			_sidekick_shot_accum = 0.0
 			var pwr: int = maxi(int(SaveManager.computed_stats.get("PWR", 1)), 1)
 			var sk_dmg: float = (14.0 + float(pwr) * 3.0) * sidekick_mult
-			_spawn_floating_text("ปัง! -%.0f" % sk_dmg, _player_base_pos + Vector2(-20.0, -48.0), COLOR_GOLD_BRIGHT, 12)
+			_spawn_crew_overhead_damage("hired_merc", sk_dmg, "", Color("#FDE047"))
 			_apply_enemy_damage(sk_dmg, "ลูกน้องมือขวาช่วยยิงเสริม! -%.0f" % sk_dmg)
 
 
@@ -2923,11 +3018,17 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 			_combat_log_lock_timer = 2.0
 		return {"blocked": true, "evaded": false, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": block_txt}
 
-	# 3. Boss damage reduction (am_tiger_takrut -20%)
+	# 3. Boss damage reduction (am_tiger_takrut -20%) & Patch K AURA DEF + % DR (cap 55%)
 	if is_boss_or_arena:
 		var boss_red: float = float(passives.get("boss_dmg_reduce", 0.0))
 		if boss_red > 0.0:
 			dmg *= (1.0 - boss_red)
+	var def_flat: float = float(SaveManager.computed_stats.get("def_value", 0.0))
+	var def_dr_pct: float = clampf(float(SaveManager.computed_stats.get("def_damage_reduction_pct", 0.0)), 0.0, 0.55)
+	var pre_def_dmg: float = dmg
+	if dmg > 0.0 and (def_flat > 0.0 or def_dr_pct > 0.0):
+		dmg = maxf((dmg - def_flat * 0.5) * (1.0 - def_dr_pct), 1.0)
+	var def_reduced: float = maxf(pre_def_dmg - dmg, 0.0)
 
 	# 4. Reflect damage (am_leklai_2499 25%)
 	var reflect_pct: float = float(passives.get("reflect_dmg", 0.0))
@@ -2956,6 +3057,8 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 			"evaded": false,
 			"cheated_death": true,
 			"damage_taken": 0.0,
+			"def_reduced": def_reduced,
+			"def_dr_pct": def_dr_pct,
 			"remaining_hp": _player_hp,
 			"reflected_dmg": reflected,
 			"floating_text": "แคล้วคลาด!",
@@ -2974,6 +3077,8 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 		"evaded": false,
 		"cheated_death": false,
 		"damage_taken": dmg,
+		"def_reduced": def_reduced,
+		"def_dr_pct": def_dr_pct,
 		"remaining_hp": _player_hp,
 		"reflected_dmg": reflected,
 		"floating_text": "",
@@ -3232,10 +3337,15 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	_trigger_screen_shake(7.5, 0.20)
 	_spawn_floating_text("%s!" % str(move_data.get("name", "ท่าไม้ตาย")), Vector2(110.0, 152.0), move_col, 20, 1.15)
 	var move_log: String = "%s (Lv.%d)! -%.0f" % [str(move_data.get("name", "")), level, total_dmg]
+	if hits > 1 and vfx != null and vfx.has_method("spawn_ro_crit_damage") and floating_text_layer != null:
+		var per_hit: float = maxf(total_dmg / float(hits), 1.0)
+		var base_pop := Vector2(float(front_t.get("x", 260.0)) - 42.0, float(front_t.get("y", FRONT_LANE_Y)) - 86.0)
+		for hi_idx in range(hits):
+			vfx.call("spawn_ro_crit_damage", floating_text_layer, "%.0f" % per_hit, base_pop, hi_idx, 1.05)
 	if bool(move_data.get("aoe", false)):
-		_apply_aoe_damage(total_dmg, move_log, true)
+		_apply_aoe_damage(total_dmg, move_log, hits <= 1)
 	else:
-		_apply_enemy_damage(total_dmg, move_log, true)
+		_apply_damage_to_entity(front_t, total_dmg, move_log, hits <= 1, hits <= 1)
 
 
 func _apply_enemy_damage(dmg: float, label_text: String, is_heavy: bool = false) -> void:
@@ -3500,15 +3610,21 @@ func _refresh_combat_ui() -> void:
 	if front.is_empty():
 		_combat_enemy_name_lbl.text = "กำลังรอศัตรูวิ่งเข้าซอย..."
 		_combat_enemy_hp_bar.value = 0.0
+		var m_lbl_e: Label = _combat_enemy_hp_bar.get_node_or_null("HpTextLabel") as Label
+		if m_lbl_e != null:
+			m_lbl_e.text = ""
 	else:
-		_combat_enemy_name_lbl.text = "%s  (HP %.0f / %.0f)%s" % [
+		var f_hp: float = float(front.get("hp", 0.0))
+		var f_max: float = maxf(float(front.get("max_hp", 1.0)), 1.0)
+		_combat_enemy_name_lbl.text = "%s%s" % [
 			str(front.get("name", "")),
-			float(front.get("hp", 0.0)),
-			float(front.get("max_hp", 1.0)),
 			("  +%d ตัวรุม!" % (_active_enemies.size() - 1)) if _active_enemies.size() > 1 else "",
 		]
-		_combat_enemy_hp_bar.max_value = maxf(float(front.get("max_hp", 1.0)), 1.0)
-		_combat_enemy_hp_bar.value = float(front.get("hp", 0.0))
+		_combat_enemy_hp_bar.max_value = f_max
+		_combat_enemy_hp_bar.value = f_hp
+		var m_lbl: Label = _combat_enemy_hp_bar.get_node_or_null("HpTextLabel") as Label
+		if m_lbl != null:
+			m_lbl.text = format_hp_pair(f_hp, f_max)
 	_update_player_hp_ui()
 	_refresh_boss_farm_ui()
 
@@ -3978,6 +4094,43 @@ func _refresh_enemy_status_icons(ent: Dictionary) -> void:
 			visual.modulate = Color.WHITE
 
 
+func _spawn_crew_overhead_damage(source_id: String, dmg: float, suffix: String, col: Color) -> Label:
+	if floating_text_layer == null or dmg < 1.0:
+		return null
+	var origin: Vector2 = _player_base_pos + Vector2(-46.0, 0.0)
+	if source_id == "hired_merc" or source_id == "sidekick":
+		if _sidekick_node != null and is_instance_valid(_sidekick_node):
+			origin = _sidekick_node.position
+	else:
+		var crew_n: Node2D = _find_crew_sprite_node(source_id)
+		if crew_n != null and is_instance_valid(crew_n):
+			origin = crew_n.position
+		else:
+			origin = _player_base_pos + Vector2(-36.0, 0.0)
+
+	var txt: String = ("-%.0f %s" % [dmg, suffix]).strip_edges()
+	var pos := Vector2(origin.x - 30.0 + randf_range(-6.0, 6.0), origin.y - 78.0)
+	var lbl := Label.new()
+	lbl.name = "CrewDmgFloat_%s" % source_id
+	lbl.text = txt
+	lbl.position = pos
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 14)
+	lbl.add_theme_color_override("font_color", col)
+	lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+	lbl.add_theme_constant_override("outline_size", 3)
+	lbl.set_meta("crew_source_id", source_id)
+	lbl.set_meta("crew_dmg_color", col)
+	lbl.set_meta("crew_origin_pos", origin)
+	floating_text_layer.add_child(lbl)
+
+	var tw: Tween = create_tween()
+	tw.tween_property(lbl, "position:y", pos.y - 34.0, 1.0).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.55).set_delay(0.45)
+	tw.tween_callback(lbl.queue_free)
+	return lbl
+
+
 func _tick_enemy_elemental_statuses(ent: Dictionary, delta: float) -> void:
 	var st_map: Dictionary = ent.get("statuses", {}) as Dictionary
 	if st_map.is_empty():
@@ -4000,6 +4153,7 @@ func _tick_enemy_elemental_statuses(ent: Dictionary, delta: float) -> void:
 				var stacks: int = clampi(int(pd.get("stacks", 1)), 1, 5)
 				var pct_per_stk: float = float(pd.get("pct_per_stack", 0.020))
 				var p_dmg: float = maxf(round(max_hp_e * pct_per_stk * float(stacks)), 1.0)
+				_spawn_crew_overhead_damage("crew_somtum_auntie", p_dmg, "พิษ", Color("#4ADE80"))
 				_apply_damage_to_entity(ent, p_dmg, "พิษปลาร้า x%d! -%.0f" % [stacks, p_dmg], false, true, false, true, Color("#4ADE80"))
 				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 					return
@@ -4019,6 +4173,7 @@ func _tick_enemy_elemental_statuses(ent: Dictionary, delta: float) -> void:
 			while f_acc >= 1.0:
 				f_acc -= 1.0
 				var b_dmg: float = maxf(round(float(fd.get("burn_dps", 14.0))), 1.0)
+				_spawn_crew_overhead_damage("crew_tech_student", b_dmg, "ไฟ", Color("#FB923C"))
 				_apply_damage_to_entity(ent, b_dmg, "ตูดไฟลุก! -%.0f" % b_dmg, false, true, false, true, Color("#FB923C"))
 				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 					return
@@ -4097,8 +4252,9 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("ท้องเสีย! x%d" % new_stk, Vector2(tx - 32.0, ty - 92.0), Color("#4ADE80"), 14, 1.05)
 			var hit_dmg: float = float(power.get("effective_value", 18.0))
+			_spawn_crew_overhead_damage(crew_id, hit_dmg, "พิษ", Color("#4ADE80"))
 			_apply_damage_to_entity(target, hit_dmg, "ป้าส้มตำสาดปลาร้าเดือด! ท้องเสีย x%d" % new_stk, false, true, false, false, Color("#4ADE80"))
-			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": float(power.get("poison_pct", 0.020))}
+			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": float(power.get("poison_pct", 0.020)), "damage": hit_dmg}
 
 		"crew_tech_student":
 			# ไอ้ช้าง ช่างกล — สายไฟ + เจาะเกราะ "หัวแร้งไฟลุก" -> Burn DoT + Armor Melt (+35%+)
@@ -4123,11 +4279,12 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			var t_dmg: float = float(power.get("effective_value", 28.0))
 			if _current_wave >= 9:
 				t_dmg *= 1.4
-			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), true, true, false, false, Color("#FB923C"))
-			return {"ok": true, "element": "fire", "burn_dps": b_dps, "armor_melt_pct": ab_pct}
+			_spawn_crew_overhead_damage(crew_id, t_dmg, "ไฟ", Color("#FB923C"))
+			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), false, true, false, false, Color("#FB923C"))
+			return {"ok": true, "element": "fire", "burn_dps": b_dps, "armor_melt_pct": ab_pct, "damage": t_dmg}
 
 		"crew_oliang_kid":
-			# น้องโอเลี้ยง — สายน้ำแข็ง "โอเลี้ยงน้ำแข็งโม่จี๊ดขึ้นสมอง" -> Chill (-40% atk spd) + 20% Freeze (1.5s) + Heal HP
+			# น้องโอเลี้ยง — สายน้ำแข็ง "โอเลี้ยงน้ำแข็งโม่จี๊ดขึ้นสมอง" -> Chill (-40% atk spd) + 20% Freeze (1.5s) + Heal HP + Ice Splash
 			var from_i: Vector2 = _animate_crew_attack_pose(crew_id, false)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "ice", from_i, to_pos, vfx_scale)
@@ -4148,7 +4305,10 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			target["statuses"] = st_i
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("แข็งโป๊ก!" if did_freeze else "จี๊ดขึ้นสมอง!", Vector2(tx - 38.0, ty - 92.0), Color("#38BDF8"), 15 if did_freeze else 13, 1.1)
-			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "slow_pct": float(power.get("slow_pct", 0.40))}
+			var ice_dmg: float = maxf(round(heal_v * 1.15), 10.0)
+			_spawn_crew_overhead_damage(crew_id, ice_dmg, "เย็น", Color("#38BDF8"))
+			_apply_damage_to_entity(target, ice_dmg, "น้องโอเลี้ยงสาดน้ำแข็งโม่! -%.0f" % ice_dmg, false, true, false, false, Color("#38BDF8"))
+			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "slow_pct": float(power.get("slow_pct", 0.40)), "damage": ice_dmg}
 
 		"crew_win_moto":
 			# พี่วินซอย 1 — สายสายฟ้า/ชนแหลก "เบิ้ลท่อควันโขมง" -> AoE Dash + 25% Stun (1.2s) + Cash Boost
@@ -4164,6 +4324,8 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			for ent in _active_enemies:
 				if not bool(ent.get("dying", false)):
 					snapshot.append(ent)
+			var total_win_dmg: float = aoe_dmg * float(maxi(snapshot.size(), 1))
+			_spawn_crew_overhead_damage(crew_id, total_win_dmg, "ชน!", Color("#FACC15"))
 			for ent in snapshot:
 				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 					continue
@@ -4181,11 +4343,11 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 				var ex_s: float = float(ent.get("x", tx))
 				var ey_s: float = float(ent.get("y", ty))
 				_spawn_floating_text("มึนควัน!" if not did_stun else "มึนควัน! สตั๊น!", Vector2(ex_s - 36.0, ey_s - 94.0), Color("#FACC15"), 14, 1.05)
-				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินเบิ้ลท่อชนแหลก AoE! -%.0f" % aoe_dmg, did_stun, true, false, false, Color("#FACC15"))
-			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt}
+				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินเบิ้ลท่อชนแหลก AoE! -%.0f" % aoe_dmg, false, true, false, false, Color("#FACC15"))
+			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt, "damage": total_win_dmg}
 
 		"crew_fortune_teller":
-			# หมอดูท้ายซอย — สายคำสาป "ดวงตกปีชง 2499" -> Hex (30% Miss + +50% Crit Damage + Shard/Stone Luck)
+			# หมอดูท้ายซอย — สายคำสาป "ดวงตกปีชง 2499" -> Hex (30% Miss + +50% Crit Damage + Curse Strike)
 			var from_h: Vector2 = _animate_crew_attack_pose(crew_id, false)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "hex", from_h, to_pos, vfx_scale)
@@ -4200,7 +4362,10 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			target["statuses"] = st_h
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("ติดปีชง!", Vector2(tx - 28.0, ty - 96.0), Color("#C084FC"), 15, 1.1)
-			return {"ok": true, "element": "hex", "miss_chance": miss_ch, "crit_dmg_bonus": crit_bonus}
+			var hex_dmg: float = maxf(round(float(SaveManager.computed_stats.get("base_dmg", 16)) * 0.65 * float(maxi(int(power.get("milestone_mult", 1)), 1))), 12.0)
+			_spawn_crew_overhead_damage(crew_id, hex_dmg, "สาป", Color("#C084FC"))
+			_apply_damage_to_entity(target, hex_dmg, "หมอดูสาปปีชง! -%.0f" % hex_dmg, false, true, false, false, Color("#C084FC"))
+			return {"ok": true, "element": "hex", "miss_chance": miss_ch, "crit_dmg_bonus": crit_bonus, "damage": hex_dmg}
 
 	return {"ok": false, "reason": "unknown_crew"}
 

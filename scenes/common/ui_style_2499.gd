@@ -35,6 +35,14 @@ const TEX_STONE_S := "res://assets/ui/stone_s.webp"
 const TEX_STONE_LEGEND := "res://assets/ui/stone_legend.webp"
 const TEX_STONE_MYTHIC := "res://assets/ui/stone_mythic.webp"
 const TEX_ICON_SHARD := "res://assets/ui/icon_shard_generic.webp"
+const TEX_ICON_CASH := "res://assets/ui/icon_cash.webp"
+const TEX_ICON_GEM := "res://assets/ui/icon_gem.webp"
+const TEX_ICON_STEAL := "res://assets/ui/icon_steal.webp"
+const TEX_ICON_FIGHT := "res://assets/ui/icon_fight.webp"
+const TEX_ICON_SHOP := "res://assets/ui/icon_shop.webp"
+const TEX_ICON_SOUND_ON := "res://assets/ui/icon_sound_on.webp"
+const TEX_ICON_SOUND_OFF := "res://assets/ui/icon_sound_off.webp"
+const TEX_RO_CRIT_BURST := "res://assets/sprites/vfx/ro_crit_burst.webp"
 
 # Kunio-kun 1956 Retro Arcade Palette
 const COLOR_CREAM := Color("#FFFDF5")

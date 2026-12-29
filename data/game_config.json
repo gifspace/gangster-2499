@@ -110,8 +110,8 @@
     "free_envelope_interval_sec": 14400,
     "safe_deposit_fee_pct": 0.05,
     "stamina": {
-      "steal_max": 5,
-      "steal_refill_sec": 2100,
+      "steal_max": 10,
+      "steal_refill_sec": 180,
       "brawl_max": 5,
       "brawl_refill_sec": 1200,
       "arena_daily_tickets": 5
@@ -166,15 +166,37 @@
         }
       ]
     },
-    "stat_points_per_level": 3,
+    "stat_base_max": 99,
+    "stat_points_per_level": 5,
+    "stat_points_level_tiers": [
+      {"min_lv": 1, "max_lv": 20, "points": 5},
+      {"min_lv": 21, "max_lv": 50, "points": 8},
+      {"min_lv": 51, "max_lv": 9999, "points": 12}
+    ],
+    "stat_point_cost_curve": [
+      {"min_base": 1, "max_base": 10, "cost": 1},
+      {"min_base": 11, "max_base": 20, "cost": 2},
+      {"min_base": 21, "max_base": 30, "cost": 4},
+      {"min_base": 31, "max_base": 40, "cost": 8},
+      {"min_base": 41, "max_base": 50, "cost": 16},
+      {"min_base": 51, "max_base": 60, "cost": 24},
+      {"min_base": 61, "max_base": 70, "cost": 32},
+      {"min_base": 71, "max_base": 80, "cost": 40},
+      {"min_base": 81, "max_base": 99, "cost": 50}
+    ],
     "stat_points_reset_gems": 30,
     "stat_points_tier_bonus": {
-      "2": 5,
-      "3": 5,
-      "4": 10,
-      "5": 10,
-      "6": 10
-    }
+      "2": 10,
+      "3": 10,
+      "4": 15,
+      "5": 15,
+      "6": 20
+    },
+    "aura_def_per_point": 1.5,
+    "aura_def_dr_cap": 0.55,
+    "aura_skill_cdr_per_point": 0.008,
+    "aura_skill_cdr_cap": 0.40,
+    "aura_hp_per_point": 6
   },
   "genders": [
     {

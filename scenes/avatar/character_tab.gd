@@ -117,6 +117,10 @@ var _cash_sinks_card: PanelContainer = null
 var _altar_market_card: PanelContainer = null
 var _altar_summary_lbl: Label = null
 var _market_summary_lbl: Label = null
+var _active_skills_card: PanelContainer = null
+var _active_skills_slots_row: HBoxContainer = null
+var _active_skills_list_box: VBoxContainer = null
+var _active_skills_feedback: Label = null
 var _item_shards_list_box: VBoxContainer = null
 var _mounted_modals: Array[Control] = []
 
@@ -132,6 +136,7 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_patch_f_gang_crew_drawer()
 	_setup_patch_b_cash_sinks_and_codex()
+	_setup_patch_k_skills_tab()
 	_setup_altar_and_market_card()
 	_setup_swap_picker_modal()
 	_setup_single_part_reroll_modal()
@@ -208,10 +213,11 @@ func _setup_sub_tab_navigation() -> void:
 	bar_panel.add_child(hbox)
 
 	var defs: Array[Dictionary] = [
-		{"id": "status", "label": "สถานะ\n& เลื่อนขั้น"},
-		{"id": "bag", "label": "กระเป๋า\n& ตีบวก"},
-		{"id": "crew", "label": "ลูกน้อง\n5 สาย"},
-		{"id": "altar_market", "label": "หิ้งพระ\n& ตลาดมืด"},
+		{"id": "status", "label": "สถานะ"},
+		{"id": "skills", "label": "สกิล"},
+		{"id": "bag", "label": "กระเป๋า"},
+		{"id": "crew", "label": "ลูกน้อง"},
+		{"id": "altar_market", "label": "หิ้งพระ"},
 	]
 	for d in defs:
 		var sid: String = str(d["id"])
@@ -219,7 +225,7 @@ func _setup_sub_tab_navigation() -> void:
 		btn.name = "BtnSubTab_%s" % sid
 		btn.text = str(d["label"])
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 46)
+		btn.custom_minimum_size = Vector2(0, 42)
 		btn.clip_text = true
 		btn.add_theme_font_size_override("font_size", 12)
 		btn.pressed.connect(select_sub_tab.bind(sid))
@@ -232,10 +238,10 @@ func _setup_sub_tab_navigation() -> void:
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dot.custom_minimum_size = Vector2(10, 10)
 		dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		dot.offset_left = -14.0
-		dot.offset_top = 4.0
-		dot.offset_right = -4.0
-		dot.offset_bottom = 14.0
+		dot.offset_left = -12.0
+		dot.offset_top = 3.0
+		dot.offset_right = -2.0
+		dot.offset_bottom = 13.0
 		var dot_sb := StyleBoxFlat.new()
 		dot_sb.bg_color = Color("#EF4444")
 		dot_sb.border_color = Color("#FEF08A")
@@ -262,10 +268,11 @@ func get_active_sub_tab() -> String:
 
 
 func select_sub_tab(sub_id: String) -> void:
-	var valid: Array[String] = ["status", "bag", "crew", "altar_market"]
+	var valid: Array[String] = ["status", "skills", "bag", "crew", "altar_market"]
 	_active_sub_tab = sub_id if valid.has(sub_id) else "status"
 
 	var show_status: bool = (_active_sub_tab == "status")
+	var show_skills: bool = (_active_sub_tab == "skills")
 	var show_bag: bool = (_active_sub_tab == "bag")
 	var show_crew: bool = (_active_sub_tab == "crew")
 	var show_altar: bool = (_active_sub_tab == "altar_market")
@@ -278,8 +285,10 @@ func select_sub_tab(sub_id: String) -> void:
 		_stat_train_card.visible = show_status
 	if inspection_card != null:
 		inspection_card.visible = show_status
+	if _active_skills_card != null:
+		_active_skills_card.visible = show_skills
 	if skills_card != null:
-		skills_card.visible = show_status
+		skills_card.visible = show_skills
 	if equipment_card != null:
 		equipment_card.visible = show_bag
 	if _crew_drawer_card != null:
@@ -296,6 +305,8 @@ func select_sub_tab(sub_id: String) -> void:
 		var active: bool = (str(sid) == _active_sub_tab)
 		UIStyle2499.apply_button(b, "nav_active" if active else "nav_inactive", 12)
 
+	if show_skills:
+		_refresh_active_skills_tab()
 	if show_bag:
 		SaveManager.mark_bag_seen()
 		EventBus.badges_refresh_requested.emit()
@@ -309,7 +320,10 @@ func select_sub_tab(sub_id: String) -> void:
 func _refresh_sub_tab_badges() -> void:
 	var st_dot: Control = _sub_tab_badges.get("status", null) as Control
 	if st_dot != null:
-		st_dot.visible = SaveManager.can_evolve_now() or SaveManager.get_stat_points() > 0 or SaveManager.get_pending_skill_drafts() > 0
+		st_dot.visible = SaveManager.can_evolve_now() or SaveManager.get_stat_points() > 0
+	var sk_dot: Control = _sub_tab_badges.get("skills", null) as Control
+	if sk_dot != null:
+		sk_dot.visible = SaveManager.get_pending_skill_drafts() > 0
 	var bag_dot: Control = _sub_tab_badges.get("bag", null) as Control
 	if bag_dot != null:
 		bag_dot.visible = SaveManager.has_bag_attention_badge()
@@ -678,6 +692,9 @@ func _connect_signals() -> void:
 		_refresh_avatar_and_stats()
 		_refresh_patch_b_cash_sinks()
 	)
+	EventBus.combat_moves_changed.connect(func() -> void:
+		_refresh_active_skills_tab()
+	)
 
 
 func refresh_all() -> void:
@@ -685,6 +702,7 @@ func refresh_all() -> void:
 	_update_custom_face_buttons()
 	_refresh_evolution()
 	_refresh_skills_and_combos()
+	_refresh_active_skills_tab()
 	_refresh_inspection_roll()
 	_refresh_equipment_and_inventory()
 	_refresh_patch_b_cash_sinks()
@@ -698,7 +716,7 @@ func _refresh_avatar_and_stats() -> void:
 	var lv_num: int = int(st.get("level", 1))
 	var tier_data: Dictionary = ConfigManager.get_tier_data(tier_num)
 	var occ_info: Dictionary = SaveManager.get_current_occupation_info()
-	var occ_tag: String = ""if bool(occ_info.get("is_secret", false)) else ""
+	var occ_tag: String = "" if bool(occ_info.get("is_secret", false)) else ""
 	var occ_label: String = str(occ_info.get("name", "")) if not str(occ_info.get("id", "")).is_empty() else "ยังไม่สุ่มอาชีพ"
 	avatar_tier_label.text = "Lv.%d • ขั้น %d: %s  |  %s%s" % [lv_num, tier_num, str(tier_data.get("name", "")), occ_tag, occ_label]
 
@@ -707,48 +725,52 @@ func _refresh_avatar_and_stats() -> void:
 	var g_name: String = str(gender_data.get("name", gender_id))
 	var ticket_gems: int = ConfigManager.get_gender_change_ticket_gems()
 	gender_info_label.text = "เพศปัจจุบัน: %s (%s)" % [g_name, str(gender_data.get("label", ""))]
-	btn_gender_change.text = "ตั๋วแปลงโฉม 2499 (%d Gems)"% ticket_gems
+	btn_gender_change.text = "ตั๋วแปลงโฉม 2499 (%d Gems)" % ticket_gems
 
 	if kunio_avatar != null and kunio_avatar.has_method("apply_from_state"):
 		kunio_avatar.call("apply_from_state", st)
 
 	var stats: Dictionary = SaveManager.computed_stats
+	var max_base: int = ConfigManager.get_stat_base_max()
 	for stat_key in STAT_KEYS:
 		var m: Dictionary = SaveManager.get_stat_mastery(stat_key)
-		var slv: int = int(m.get("level", 1))
+		var base_v: int = SaveManager.get_base_stat(stat_key)
+		var bonus_v: int = SaveManager.get_bonus_stat(stat_key)
 		var sexp: int = int(m.get("exp", 0))
 		var sreq: int = maxi(int(m.get("exp_to_next", 60)), 1)
 		var smult: int = SaveManager.get_stat_milestone_multiplier(stat_key)
-		var total_int: int = int(stats.get(stat_key, slv))
 		if _stat_value_labels.has(stat_key):
 			var lbl: Label = _stat_value_labels[stat_key]
-			lbl.text = "%s %d" % [stat_key, total_int]
+			lbl.text = ("%s %d +%d" % [stat_key, base_v, bonus_v]) if bonus_v > 0 else ("%s %d" % [stat_key, base_v])
 		if _stat_effect_labels.has(stat_key):
 			var pair: Dictionary = _stat_effect_labels[stat_key] as Dictionary
 			var title_lbl: Label = pair.get("title", null) as Label
 			var eff_lbl: Label = pair.get("effect", null) as Label
 			if title_lbl != null:
 				var m_tag: String = " [x%d!]" % smult if smult > 1 else ""
-				title_lbl.text = "Lv.%d (%d/%d)%s" % [slv, sexp, sreq, m_tag]
-				title_lbl.add_theme_color_override("font_color", COLOR_GOLD if smult > 1 else COLOR_MUTED)
+				var cap_tag: String = " MAX" if base_v >= max_base else ""
+				title_lbl.text = "Base %d/%d%s%s" % [base_v, max_base, cap_tag, m_tag]
+				title_lbl.add_theme_color_override("font_color", COLOR_GOLD if (smult > 1 or base_v >= max_base) else COLOR_MUTED)
 			if eff_lbl != null:
 				eff_lbl.text = SaveManager.get_stat_effect_summary(stat_key)
 		if _stat_exp_bars.has(stat_key):
 			var bar: ProgressBar = _stat_exp_bars[stat_key] as ProgressBar
 			if bar != null:
-				bar.max_value = float(sreq)
-				bar.value = clampf(float(sexp), 0.0, float(sreq))
+				bar.max_value = float(max_base)
+				bar.value = clampf(float(base_v), 0.0, float(max_base))
 
 	var drop_pct: float = float(stats.get("item_drop_rate", 0.025)) * 100.0
-	var min_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_min", 0.025)) * 100.0
-	var max_pct: float = float(ConfigManager.get_constant("steal_item_drop_rate_max", 0.05)) * 100.0
 	var steal_cd: float = float(stats.get("steal_cooldown_sec", float(tier_data.get("steal_cooldown_sec", 60.0))))
 	var max_hp_val: int = SaveManager.get_player_max_hp()
-	derived_stats_label.text = "HP สูงสุด: %d  |  ดรอปไอเทมเต็ม: %.1f%% (%.1f%%–%.1f%%)  |  CD ล้วง: %.1f วิ" % [
+	var def_val: float = float(stats.get("def_value", 0.0))
+	var dr_pct: float = float(stats.get("def_damage_reduction_pct", 0.0)) * 100.0
+	var cdr_pct: float = float(stats.get("skill_cdr_pct", 0.0)) * 100.0
+	derived_stats_label.text = "HP: %d  |  DEF: %.1f (ลดดาเมจ %.1f%%)  |  ลด CD สกิล: -%.1f%%\nดรอปไอเทมเต็ม: %.1f%%  |  CD ล้วง: %.1f วิ" % [
 		max_hp_val,
+		def_val,
+		dr_pct,
+		cdr_pct,
 		drop_pct,
-		min_pct,
-		max_pct,
 		steal_cd,
 	]
 
@@ -2463,19 +2485,26 @@ func _refresh_patch_b_cash_sinks() -> void:
 			"AGI": "สายตีไว",
 			"CHA": "สายรวย",
 			"LCK": "สายคริ",
-			"AURA": "สายสกิล",
+			"AURA": "สายแทงก์/ลด CD",
 		}
 		var cur_cash: int = int(SaveManager.state.get("cash", 0))
+		var max_base: int = ConfigManager.get_stat_base_max()
 		for skey in STAT_KEYS:
-			var m: Dictionary = SaveManager.get_stat_mastery(skey)
-			var slv: int = int(m.get("level", 1))
-			var sval: int = int(SaveManager.computed_stats.get(skey, slv))
+			var base_v: int = SaveManager.get_base_stat(skey)
+			var bonus_v: int = SaveManager.get_bonus_stat(skey)
+			var sval: int = int(SaveManager.computed_stats.get(skey, base_v + bonus_v))
+			var is_maxed: bool = base_v >= max_base
+			var next_sp_cost: int = SaveManager.get_next_stat_point_cost(skey)
+			var step5_info: Dictionary = SaveManager.get_stat_allocation_cost(skey, 5)
+			var step5_n: int = int(step5_info.get("steps", 0))
+			var step5_cost: int = int(step5_info.get("total_cost", 999999))
 			var cost: int = SaveManager.get_stat_training_cost(skey)
 
 			var row_card := PanelContainer.new()
 			row_card.mouse_filter = Control.MOUSE_FILTER_PASS
 			row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD if avail_sp > 0 else COLOR_MUTED, 8, 2 if avail_sp > 0 else 1))
+			var can_afford_1: bool = (not is_maxed) and avail_sp >= next_sp_cost
+			row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, COLOR_GOLD if can_afford_1 else COLOR_MUTED, 8, 2 if can_afford_1 else 1))
 			_stat_train_grid.add_child(row_card)
 
 			var hb := HBoxContainer.new()
@@ -2489,9 +2518,10 @@ func _refresh_patch_b_cash_sinks() -> void:
 			info_vb.add_theme_constant_override("separation", 2)
 			hb.add_child(info_vb)
 
+			var ro_stat_str: String = ("%s %d +%d" % [skey, base_v, bonus_v]) if bonus_v > 0 else ("%s %d" % [skey, base_v])
 			var title_lbl := Label.new()
 			title_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			title_lbl.text = "%s %d (%s • Lv.%d)" % [skey, sval, str(stat_roles.get(skey, "")), slv]
+			title_lbl.text = "%s (%s)" % [ro_stat_str, str(stat_roles.get(skey, ""))]
 			title_lbl.add_theme_font_size_override("font_size", 15)
 			title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
 			info_vb.add_child(title_lbl)
@@ -2499,63 +2529,76 @@ func _refresh_patch_b_cash_sinks() -> void:
 			var eff_lbl := Label.new()
 			eff_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			eff_lbl.text = SaveManager.get_stat_effect_summary(skey)
-			eff_lbl.add_theme_font_size_override("font_size", 13)
+			eff_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			eff_lbl.add_theme_font_size_override("font_size", 12)
 			eff_lbl.add_theme_color_override("font_color", COLOR_DARK)
 			info_vb.add_child(eff_lbl)
 
-			# Manual [+1] Stat Point button
+			# Manual [+1 (ใช้ X)] RO Escalating Stat Point button — cleanly disabled at MAX 99
 			var btn_p1 := Button.new()
 			btn_p1.name = "BtnAlloc1_%s" % skey
-			btn_p1.text = "+1"
-			btn_p1.custom_minimum_size = Vector2(54, 46)
-			btn_p1.disabled = avail_sp < 1
-			UIStyle2499.apply_button(btn_p1, "gold" if avail_sp >= 1 else "dark_wood", 16)
+			btn_p1.custom_minimum_size = Vector2(78, 46)
+			if is_maxed:
+				btn_p1.text = "MAX %d" % max_base
+				btn_p1.disabled = true
+				UIStyle2499.apply_button(btn_p1, "dark_wood", 12)
+			else:
+				btn_p1.text = "+1 (ใช้ %d)" % next_sp_cost
+				btn_p1.disabled = avail_sp < next_sp_cost
+				UIStyle2499.apply_button(btn_p1, "gold" if can_afford_1 else "dark_wood", 12)
 			btn_p1.pressed.connect(func() -> void:
 				var res: Dictionary = NetworkService.allocate_stat_points(skey, 1)
 				if _stat_train_feedback != null:
 					if bool(res.get("ok", false)):
-						_stat_train_feedback.text = "อัป %s +1 แต้ม! (รวม %d • เหลือ %d แต้ม)" % [skey, int(res.get("total_value", sval + 1)), int(res.get("remaining_points", 0))]
+						_stat_train_feedback.text = "อัป %s +1 (ใช้ %d แต้ม • Base %d/%d • เหลือ %d)" % [
+							skey, int(res.get("spent", next_sp_cost)), int(res.get("base_value", base_v + 1)), max_base, int(res.get("remaining_points", 0))
+						]
 						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
+					elif str(res.get("reason", "")) == "stat_maxed":
+						_stat_train_feedback.text = "%s ถึงขีดสุด MAX %d แล้ว!" % [skey, max_base]
+						_stat_train_feedback.add_theme_color_override("font_color", COLOR_GOLD)
 					else:
-						_stat_train_feedback.text = "แต้มอัปไม่พอ! (เลเวลอัปเพื่อรับ +3 แต้ม)"
+						_stat_train_feedback.text = "แต้มอัปไม่พอ! (ต้องใช้ %d แต้ม)" % int(res.get("required", next_sp_cost))
 						_stat_train_feedback.add_theme_color_override("font_color", COLOR_WARN)
 				_refresh_avatar_and_stats()
 				_refresh_patch_b_cash_sinks()
 			)
 			hb.add_child(btn_p1)
 
-			# Manual [+5] Stat Point button when player has >= 5 points
-			if avail_sp >= 5:
+			# Manual [+5] Stat Point button when not maxed and affordable
+			if (not is_maxed) and step5_n >= 2 and avail_sp >= step5_cost:
 				var btn_p5 := Button.new()
 				btn_p5.name = "BtnAlloc5_%s" % skey
-				btn_p5.text = "+5"
-				btn_p5.custom_minimum_size = Vector2(56, 46)
-				UIStyle2499.apply_button(btn_p5, "crimson", 16)
+				btn_p5.text = "+%d\n(ใช้ %d)" % [step5_n, step5_cost]
+				btn_p5.custom_minimum_size = Vector2(64, 46)
+				UIStyle2499.apply_button(btn_p5, "crimson", 11)
 				btn_p5.pressed.connect(func() -> void:
-					var res: Dictionary = NetworkService.allocate_stat_points(skey, 5)
+					var res: Dictionary = NetworkService.allocate_stat_points(skey, step5_n)
 					if _stat_train_feedback != null and bool(res.get("ok", false)):
-						_stat_train_feedback.text = "อัป %s +5 แต้มรวด! (รวม %d • เหลือ %d แต้ม)" % [skey, int(res.get("total_value", sval + 5)), int(res.get("remaining_points", 0))]
+						_stat_train_feedback.text = "อัป %s +%d รวด (ใช้ %d แต้ม • Base %d/%d • เหลือ %d)" % [
+							skey, int(res.get("steps_added", step5_n)), int(res.get("spent", step5_cost)), int(res.get("base_value", base_v + step5_n)), max_base, int(res.get("remaining_points", 0))
+						]
 						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
 					_refresh_avatar_and_stats()
 					_refresh_patch_b_cash_sinks()
 				)
 				hb.add_child(btn_p5)
 
-			# Cash training button preserved alongside Stat Points
+			# Cash training button preserved alongside Stat Points (also respects MAX 99)
 			var btn_cash := Button.new()
 			btn_cash.name = "BtnTrainCash_%s" % skey
-			btn_cash.text = "ฝึก\n%d$" % cost
-			btn_cash.custom_minimum_size = Vector2(78, 46)
-			btn_cash.disabled = cur_cash < cost
-			UIStyle2499.apply_button(btn_cash, "dark_wood", 13)
+			btn_cash.text = "MAX" if is_maxed else ("ฝึก\n%s$" % UIStyle2499.format_cash_compact(cost))
+			btn_cash.custom_minimum_size = Vector2(68, 46)
+			btn_cash.disabled = is_maxed or cur_cash < cost
+			UIStyle2499.apply_button(btn_cash, "dark_wood", 12)
 			btn_cash.pressed.connect(func() -> void:
 				var res: Dictionary = NetworkService.train_stat(skey)
 				if _stat_train_feedback != null:
 					if bool(res.get("ok", false)):
-						_stat_train_feedback.text = "ฝึก %s +1! (รวม %d • Lv.%d) -%d Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", slv + 1)), int(res.get("cost_paid", 0))]
+						_stat_train_feedback.text = "ฝึก %s +1! (รวม %d • Base %d/%d) -%s Cash" % [skey, int(res.get("total_value", sval + 1)), int(res.get("stat_level", base_v + 1)), max_base, UIStyle2499.format_cash_compact(int(res.get("cost_paid", 0)))]
 						_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
 					else:
-						_stat_train_feedback.text = "Cash ไม่พอฝึก %s (ต้องใช้ %d$)" % [skey, int(res.get("cost", cost))]
+						_stat_train_feedback.text = "Cash ไม่พอฝึก %s (ต้องใช้ %s$)" % [skey, UIStyle2499.format_cash_compact(int(res.get("cost", cost)))]
 						_stat_train_feedback.add_theme_color_override("font_color", COLOR_WARN)
 				_refresh_avatar_and_stats()
 				_refresh_patch_b_cash_sinks()
@@ -3297,3 +3340,257 @@ func _refresh_enhance_stones_bar() -> void:
 		hb.add_child(lb)
 
 		grid_n.add_child(pill)
+
+
+# --- Patch K: Dedicated "สกิล" (Active Combat Skills + Equip/Swap 3 Slots + Upgrade) Sub-Tab ---
+
+
+func _setup_patch_k_skills_tab() -> void:
+	var content_vb: VBoxContainer = get_node_or_null("%ContentVBox") as VBoxContainer
+	if content_vb == null or _active_skills_card != null:
+		return
+
+	_active_skills_card = PanelContainer.new()
+	_active_skills_card.name = "ActiveSkillsTabCard"
+	_active_skills_card.visible = false
+	UIStyle2499.apply_panel(_active_skills_card, "parchment")
+	content_vb.add_child(_active_skills_card)
+	if skills_card != null and skills_card.get_parent() == content_vb:
+		content_vb.move_child(_active_skills_card, skills_card.get_index())
+
+	var margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		margin.add_theme_constant_override(side, 10)
+	_active_skills_card.add_child(margin)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	margin.add_child(vbox)
+
+	var hdr := Label.new()
+	hdr.text = "สกิลต่อสู้แบบกดใช้เอง (ติดตั้งได้ 3 ช่อง)"
+	hdr.add_theme_font_size_override("font_size", 17)
+	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
+	vbox.add_child(hdr)
+
+	var slots_box := PanelContainer.new()
+	slots_box.name = "EquippedSkillSlotsBox"
+	slots_box.add_theme_stylebox_override("panel", _make_box(Color("#161D36"), COLOR_GOLD, 8, 2))
+	vbox.add_child(slots_box)
+
+	var slots_margin := MarginContainer.new()
+	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+		slots_margin.add_theme_constant_override(side, 8)
+	slots_box.add_child(slots_margin)
+
+	_active_skills_slots_row = HBoxContainer.new()
+	_active_skills_slots_row.name = "EquippedSkillSlotsRow"
+	_active_skills_slots_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_active_skills_slots_row.add_theme_constant_override("separation", 8)
+	slots_margin.add_child(_active_skills_slots_row)
+
+	_active_skills_feedback = Label.new()
+	_active_skills_feedback.name = "ActiveSkillsFeedbackLabel"
+	_active_skills_feedback.text = "แตะ [ช่อง 1 / 2 / 3] เพื่อติดตั้งหรือสลับสกิลเข้าแถบต่อสู้!"
+	_active_skills_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_active_skills_feedback.add_theme_font_size_override("font_size", 12)
+	_active_skills_feedback.add_theme_color_override("font_color", COLOR_GOLD)
+	vbox.add_child(_active_skills_feedback)
+
+	_active_skills_list_box = VBoxContainer.new()
+	_active_skills_list_box.name = "ActiveSkillsListBox"
+	_active_skills_list_box.add_theme_constant_override("separation", 8)
+	vbox.add_child(_active_skills_list_box)
+
+
+func _refresh_active_skills_tab() -> void:
+	if _active_skills_slots_row == null or _active_skills_list_box == null:
+		return
+
+	for ch in _active_skills_slots_row.get_children():
+		ch.queue_free()
+	for ch in _active_skills_list_box.get_children():
+		ch.queue_free()
+
+	var unlocked_slots: int = SaveManager.get_unlocked_move_slot_count()
+	var equipped: Array[String] = SaveManager.get_equipped_moves()
+	var cdr_pct: float = clampf(float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)), 0.0, 0.40)
+	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+
+	# 1. Top 3 Equipped Active Skill Slots visual preview
+	for i in range(3):
+		var slot_card := PanelContainer.new()
+		slot_card.name = "ActiveSlotPreview_%d" % i
+		slot_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var is_unlocked: bool = i < unlocked_slots
+		slot_card.add_theme_stylebox_override("panel", _make_box(Color("#1F2937") if is_unlocked else Color("#111827"), COLOR_GOLD if is_unlocked else COLOR_MUTED, 6, 2))
+		_active_skills_slots_row.add_child(slot_card)
+
+		var svb := VBoxContainer.new()
+		svb.alignment = BoxContainer.ALIGNMENT_CENTER
+		svb.add_theme_constant_override("separation", 3)
+		slot_card.add_child(svb)
+
+		var slot_title := Label.new()
+		slot_title.text = "ช่อง %d" % (i + 1)
+		slot_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		slot_title.add_theme_font_size_override("font_size", 11)
+		slot_title.add_theme_color_override("font_color", Color("#FDE047") if is_unlocked else COLOR_MUTED)
+		svb.add_child(slot_title)
+
+		if is_unlocked:
+			var mid: String = equipped[i]
+			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
+			var mlv: int = SaveManager.get_combat_move_level(mid)
+			var base_cd: float = maxf(float(md.get("cd_sec", 4.0)), 1.5)
+			var eff_cd: float = maxf(snappedf(base_cd * (1.0 - cdr_pct), 0.1), 1.0)
+			var tex: Texture2D = UIStyle2499.load_tex(str(md.get("icon_path", "")))
+			if tex != null:
+				var ic := TextureRect.new()
+				ic.texture = tex
+				ic.custom_minimum_size = Vector2(46, 46)
+				ic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+				ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				svb.add_child(ic)
+			var name_l := Label.new()
+			name_l.text = "%s\nLv.%d • %.1fs" % [str(md.get("name", mid)), mlv, eff_cd]
+			name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			name_l.add_theme_font_size_override("font_size", 10)
+			name_l.add_theme_color_override("font_color", Color("#FFFFFF"))
+			svb.add_child(name_l)
+		else:
+			var lock_l := Label.new()
+			lock_l.text = "ล็อก\n%s" % ("ขั้น 2 / Lv.10" if i == 1 else "ขั้น 3 / Lv.25")
+			lock_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lock_l.custom_minimum_size = Vector2(0, 62)
+			lock_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lock_l.add_theme_font_size_override("font_size", 11)
+			lock_l.add_theme_color_override("font_color", COLOR_MUTED)
+			svb.add_child(lock_l)
+
+	# 2. All Combat Moves List with large WebP art, scaling/CD info, Upgrade & Equip into Slot 1/2/3
+	for m in ConfigManager.get_combat_moves():
+		var mid: String = str(m.get("id", ""))
+		var mname: String = str(m.get("name", mid))
+		var mdesc: String = str(m.get("desc", ""))
+		var mrar: String = str(m.get("rarity", "C")).to_upper()
+		var mlv: int = SaveManager.get_combat_move_level(mid)
+		var up_cost: int = SaveManager.get_combat_move_upgrade_cost(mid)
+		var base_cd: float = maxf(float(m.get("cd_sec", 4.0)), 1.5)
+		var eff_cd: float = maxf(snappedf(base_cd * (1.0 - cdr_pct), 0.1), 1.0)
+		var hits_n: int = maxi(int(m.get("hits", 1)), 1)
+		var pm_pct: int = int(round(float(m.get("power_mult", 1.2)) * (1.0 + float(mlv - 1) * 0.12) * 100.0))
+		var scale_tag: String = " • สเกล AURA" if str(m.get("scale_stat", "")) == "AURA" else ""
+		var cd_str: String = ("CD %.1fs → %.1fs" % [base_cd, eff_cd]) if cdr_pct >= 0.005 else ("CD %.1fs" % base_cd)
+
+		var row_card := PanelContainer.new()
+		row_card.name = "SkillRowCard_%s" % mid
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rar_col: Color = ConfigManager.get_rarity_color(mrar)
+		row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, rar_col, 8, 2))
+		_active_skills_list_box.add_child(row_card)
+
+		var r_margin := MarginContainer.new()
+		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
+			r_margin.add_theme_constant_override(side, 6)
+		row_card.add_child(r_margin)
+
+		var outer_vb := VBoxContainer.new()
+		outer_vb.add_theme_constant_override("separation", 6)
+		r_margin.add_child(outer_vb)
+
+		var top_hb := HBoxContainer.new()
+		top_hb.add_theme_constant_override("separation", 8)
+		outer_vb.add_child(top_hb)
+
+		var tex: Texture2D = UIStyle2499.load_tex(str(m.get("icon_path", "")))
+		var ic_box := PanelContainer.new()
+		ic_box.custom_minimum_size = Vector2(56, 56)
+		ic_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		ic_box.add_theme_stylebox_override("panel", _make_box(Color("#161D36"), rar_col, 6, 2))
+		top_hb.add_child(ic_box)
+		if tex != null:
+			var ic_tr := TextureRect.new()
+			ic_tr.texture = tex
+			ic_tr.custom_minimum_size = Vector2(48, 48)
+			ic_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ic_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			ic_box.add_child(ic_tr)
+
+		var info_vb := VBoxContainer.new()
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_vb.add_theme_constant_override("separation", 2)
+		top_hb.add_child(info_vb)
+
+		var nm_lbl := Label.new()
+		nm_lbl.text = "[%s] %s  Lv.%d" % [mrar, mname, mlv]
+		nm_lbl.add_theme_font_size_override("font_size", 15)
+		nm_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+		info_vb.add_child(nm_lbl)
+
+		var meta_lbl := Label.new()
+		meta_lbl.text = "%s | พลัง %d%%%s%s" % [cd_str, pm_pct, (" x%d ฮิต" % hits_n if hits_n > 1 else ""), scale_tag]
+		meta_lbl.add_theme_font_size_override("font_size", 11)
+		meta_lbl.add_theme_color_override("font_color", COLOR_GOLD)
+		info_vb.add_child(meta_lbl)
+
+		var desc_lbl := Label.new()
+		desc_lbl.text = mdesc
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		desc_lbl.add_theme_font_size_override("font_size", 12)
+		desc_lbl.add_theme_color_override("font_color", COLOR_DARK)
+		info_vb.add_child(desc_lbl)
+
+		var btn_up := Button.new()
+		btn_up.name = "BtnUpgradeMove_%s" % mid
+		btn_up.text = "อัป\n%s$" % UIStyle2499.format_cash_compact(up_cost)
+		btn_up.custom_minimum_size = Vector2(76, 48)
+		btn_up.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn_up.disabled = cur_cash < up_cost
+		UIStyle2499.apply_button(btn_up, "gold" if cur_cash >= up_cost else "dark_wood", 12)
+		btn_up.pressed.connect(func() -> void:
+			var ures: Dictionary = NetworkService.upgrade_combat_move(mid)
+			if _active_skills_feedback != null:
+				if bool(ures.get("ok", false)):
+					_active_skills_feedback.text = "อัปเกรด %s เป็น Lv.%d สำเร็จ!" % [mname, int(ures.get("new_level", mlv + 1))]
+					_active_skills_feedback.add_theme_color_override("font_color", COLOR_OK)
+				else:
+					_active_skills_feedback.text = "Cash ไม่พออัป %s (ต้องใช้ %s$)" % [mname, UIStyle2499.format_cash_compact(up_cost)]
+					_active_skills_feedback.add_theme_color_override("font_color", COLOR_WARN)
+			_refresh_active_skills_tab()
+		)
+		top_hb.add_child(btn_up)
+
+		# Equip / Swap row (ช่อง 1, ช่อง 2, ช่อง 3)
+		var eq_row := HBoxContainer.new()
+		eq_row.add_theme_constant_override("separation", 6)
+		outer_vb.add_child(eq_row)
+		for s_idx in range(3):
+			var btn_eq := Button.new()
+			btn_eq.name = "BtnEquipMove_%s_Slot%d" % [mid, s_idx]
+			btn_eq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			btn_eq.custom_minimum_size = Vector2(0, 34)
+			var is_slot_unlocked: bool = s_idx < unlocked_slots
+			var is_equipped_here: bool = is_slot_unlocked and equipped[s_idx] == mid
+			if not is_slot_unlocked:
+				btn_eq.text = "ช่อง %d (ล็อก)" % (s_idx + 1)
+				btn_eq.disabled = true
+				UIStyle2499.apply_button(btn_eq, "dark_wood", 11)
+			elif is_equipped_here:
+				btn_eq.text = "ติดตั้งช่อง %d ✓" % (s_idx + 1)
+				btn_eq.disabled = true
+				UIStyle2499.apply_button(btn_eq, "gold", 11)
+			else:
+				btn_eq.text = "ใส่ช่อง %d" % (s_idx + 1)
+				UIStyle2499.apply_button(btn_eq, "blue", 11)
+				btn_eq.pressed.connect(func() -> void:
+					var eq_res: Dictionary = SaveManager.equip_combat_move(s_idx, mid)
+					if _active_skills_feedback != null and bool(eq_res.get("ok", false)):
+						_active_skills_feedback.text = "ติดตั้ง [%s] ลงช่อง %d แล้ว!" % [mname, s_idx + 1]
+						_active_skills_feedback.add_theme_color_override("font_color", COLOR_OK)
+					_refresh_active_skills_tab()
+				)
+			eq_row.add_child(btn_eq)
+

@@ -1,6 +1,6 @@
 extends VBoxContainer
 
-## Combat Moves Bar (3 slots unlocked at Tier 1/2/3) + Upgradeable 6 starter moves — Patch C.
+## Combat Moves Bar (Patch K — Manual Active Skills Default + AUTO Toggle + 64x64 Icon-First Arcade Slots + AURA CDR).
 
 signal move_triggered(move_data: Dictionary, level: int)
 
@@ -20,25 +20,49 @@ const COLOR_OK := Color("#15803d")
 @onready var upgrade_list: VBoxContainer = %UpgradeList
 
 var _slot_cooldowns: Array[float] = [0.0, 0.0, 0.0]
+var _slot_max_cooldowns: Array[float] = [4.0, 5.5, 6.5]
 var _aura_gauge: float = 0.0 # 0..100
 var _slot_buttons: Array[Button] = []
+var _slot_cd_overlays: Array[ColorRect] = []
+var _slot_cd_labels: Array[Label] = []
+var _slot_lv_labels: Array[Label] = []
+var _btn_auto_toggle: Button = null
 
 
 func _ready() -> void:
 	aura_label.add_theme_color_override("font_color", Color("#D92D20"))
 	aura_bar.add_theme_stylebox_override("background", _make_box(Color("#1F2937"), Color("#111111"), 4, 2))
 	aura_bar.add_theme_stylebox_override("fill", _make_box(Color("#F59E0B"), Color("#111111"), 3, 1))
+	upgrade_panel.visible = false
 	UIStyle2499.apply_panel(upgrade_panel, "parchment")
-	UIStyle2499.apply_button(btn_toggle_upgrade, "blue", 13)
+
+	# Compact shortcut button to open the dedicated "สกิล" tab
+	btn_toggle_upgrade.text = "สกิล"
+	btn_toggle_upgrade.custom_minimum_size = Vector2(56, 28)
+	UIStyle2499.apply_button(btn_toggle_upgrade, "blue", 12)
 	btn_toggle_upgrade.pressed.connect(func() -> void:
-		upgrade_panel.visible = not upgrade_panel.visible
-		if upgrade_panel.visible:
-			_refresh_upgrade_list()
+		EventBus.open_character_subtab_requested.emit("skills")
 	)
+
 	EventBus.combat_moves_changed.connect(refresh_slots)
 	EventBus.tier_upgraded.connect(func(_t: int) -> void: refresh_slots())
 	EventBus.level_changed.connect(func(_l: int, _e: int, _n: int) -> void: refresh_slots())
 	refresh_slots()
+
+
+func is_auto_cast_enabled() -> bool:
+	return SaveManager.is_auto_cast_skills_enabled()
+
+
+func set_auto_cast_enabled(enabled: bool) -> void:
+	SaveManager.set_auto_cast_skills_enabled(enabled)
+	_sync_auto_toggle_visual()
+
+
+func get_effective_move_cooldown(move_data: Dictionary) -> float:
+	var base_cd: float = maxf(float(move_data.get("cd_sec", 4.0)), 1.5)
+	var skill_cdr_pct: float = clampf(float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)), 0.0, 0.40)
+	return maxf(snappedf(base_cd * (1.0 - skill_cdr_pct), 0.1), 1.0)
 
 
 func _process(delta: float) -> void:
@@ -47,28 +71,53 @@ func _process(delta: float) -> void:
 	var aura_bonus: float = float(SaveManager.computed_stats.get("move_gauge_bonus_pct", float(SaveManager.computed_stats.get("AURA", 0.0)) * 0.015))
 	_aura_gauge = clampf(_aura_gauge + delta * 8.0 * (1.0 + aura_bonus) * gauge_mult, 0.0, 100.0)
 	aura_bar.value = _aura_gauge
-	aura_label.text = "AURA %.0f%%%s" % [_aura_gauge, " (x%.0f)" % gauge_mult if gauge_mult > 1.05 else ""]
+	var cdr_pct: float = float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)) * 100.0
+	var cdr_tag: String = " (-%.0f%%CD)" % cdr_pct if cdr_pct >= 1.0 else ""
+	aura_label.text = "AURA %.0f%%%s" % [_aura_gauge, cdr_tag]
 
 	var unlocked: int = SaveManager.get_unlocked_move_slot_count()
-	var equipped: Array[String] = SaveManager.get_equipped_moves()
 	for i in range(mini(3, _slot_buttons.size())):
 		if i >= unlocked:
 			continue
 		if _slot_cooldowns[i] > 0.0:
 			_slot_cooldowns[i] = maxf(_slot_cooldowns[i] - delta * gauge_mult, 0.0)
-		var move_data: Dictionary = ConfigManager.get_combat_move_data(equipped[i])
-		var btn: Button = _slot_buttons[i]
-		if _slot_cooldowns[i] <= 0.0:
-			btn.text = "%s\nLv.%d พร้อม!" % [str(move_data.get("name", equipped[i])), SaveManager.get_combat_move_level(equipped[i])]
-			btn.disabled = false
-		else:
-			btn.text = "%s\nCD %.1fs" % [str(move_data.get("name", equipped[i])), _slot_cooldowns[i]]
-			btn.disabled = true
+		_sync_slot_cooldown_visual(i)
+
+
+func _sync_slot_cooldown_visual(slot_idx: int) -> void:
+	if slot_idx < 0 or slot_idx >= _slot_buttons.size():
+		return
+	var btn: Button = _slot_buttons[slot_idx]
+	var ov: ColorRect = _slot_cd_overlays[slot_idx] if slot_idx < _slot_cd_overlays.size() else null
+	var cd_lbl: Label = _slot_cd_labels[slot_idx] if slot_idx < _slot_cd_labels.size() else null
+	var rem: float = _slot_cooldowns[slot_idx]
+	var max_cd: float = maxf(_slot_max_cooldowns[slot_idx], 1.0)
+	if rem <= 0.0:
+		btn.disabled = false
+		if ov != null:
+			ov.visible = false
+		if cd_lbl != null:
+			cd_lbl.visible = false
+			cd_lbl.text = ""
+	else:
+		btn.disabled = true
+		var frac: float = clampf(rem / max_cd, 0.0, 1.0)
+		if ov != null:
+			ov.visible = true
+			var h: float = maxf(btn.size.y, 64.0)
+			var w: float = maxf(btn.size.x, 64.0)
+			ov.size = Vector2(w - 6.0, (h - 6.0) * frac)
+			ov.position = Vector2(3.0, 3.0 + (h - 6.0) * (1.0 - frac))
+		if cd_lbl != null:
+			cd_lbl.visible = true
+			cd_lbl.text = "%.1fs" % rem
 
 
 func tick_auto_cast() -> void:
+	# Patch K: Manual casting by default; only auto-cast when player explicitly turns AUTO ON!
+	if not is_auto_cast_enabled():
+		return
 	var unlocked: int = SaveManager.get_unlocked_move_slot_count()
-	var equipped: Array[String] = SaveManager.get_equipped_moves()
 	for i in range(unlocked):
 		if _slot_cooldowns[i] <= 0.0 and (_aura_gauge >= 40.0 or i == 0):
 			trigger_slot(i)
@@ -88,10 +137,13 @@ func trigger_slot(slot_idx: int) -> Dictionary:
 		return {"ok": false, "reason": "on_cooldown"}
 
 	var lv: int = SaveManager.get_combat_move_level(move_id)
-	_slot_cooldowns[slot_idx] = maxf(float(move_data.get("cd_sec", 4.0)), 1.5)
+	var eff_cd: float = get_effective_move_cooldown(move_data)
+	_slot_max_cooldowns[slot_idx] = eff_cd
+	_slot_cooldowns[slot_idx] = eff_cd
 	_aura_gauge = maxf(_aura_gauge - 20.0, 0.0)
+	_sync_slot_cooldown_visual(slot_idx)
 	move_triggered.emit(move_data, lv)
-	return {"ok": true, "move": move_data, "level": lv}
+	return {"ok": true, "move": move_data, "level": lv, "cooldown_sec": eff_cd}
 
 
 func reset_all_cooldowns() -> void:
@@ -103,84 +155,141 @@ func reset_all_cooldowns() -> void:
 	refresh_slots()
 
 
+func _sync_auto_toggle_visual() -> void:
+	if _btn_auto_toggle == null:
+		return
+	var on: bool = is_auto_cast_enabled()
+	_btn_auto_toggle.text = "AUTO:\nเปิด" if on else "AUTO:\nปิด"
+	UIStyle2499.apply_button(_btn_auto_toggle, "gold" if on else "dark_wood", 11)
+
+
 func refresh_slots() -> void:
 	for ch in slots_row.get_children():
 		ch.queue_free()
 	_slot_buttons.clear()
+	_slot_cd_overlays.clear()
+	_slot_cd_labels.clear()
+	_slot_lv_labels.clear()
+	_btn_auto_toggle = null
+
+	slots_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	slots_row.add_theme_constant_override("separation", 8)
 
 	var unlocked: int = SaveManager.get_unlocked_move_slot_count()
 	var unlock_tiers: Array[int] = ConfigManager.get_combat_move_slot_unlock_tiers()
 	var equipped: Array[String] = SaveManager.get_equipped_moves()
+
 	for i in range(3):
 		var btn := Button.new()
-		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size = Vector2(0, 50)
-		btn.clip_text = true
-		btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		btn.name = "SkillSlotBtn_%d" % i
+		btn.text = ""
+		btn.custom_minimum_size = Vector2(64, 64)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn.clip_contents = true
+
+		var cd_ov: ColorRect = null
+		var cd_lbl: Label = null
+		var lv_lbl: Label = null
+
 		if i < unlocked:
 			var mid: String = equipped[i]
 			var md: Dictionary = ConfigManager.get_combat_move_data(mid)
-			btn.text = "%s\nLv.%d พร้อม!" % [str(md.get("name", mid)), SaveManager.get_combat_move_level(mid)]
-			var m_tex: Texture2D = _load_move_icon(md)
-			if m_tex != null:
-				btn.icon = m_tex
-				btn.expand_icon = true
-				btn.add_theme_constant_override("icon_max_width", 24)
+			var lv: int = SaveManager.get_combat_move_level(mid)
+			btn.tooltip_text = "%s (Lv.%d)" % [str(md.get("name", mid)), lv]
 			UIStyle2499.apply_button(btn, "crimson", 12)
+
+			var icon_tr := TextureRect.new()
+			icon_tr.name = "SkillIcon"
+			icon_tr.texture = _load_move_icon(md)
+			icon_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			icon_tr.position = Vector2(5.0, 4.0)
+			icon_tr.size = Vector2(54.0, 52.0)
+			icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			btn.add_child(icon_tr)
+
+			# Corner Lv.X badge (bottom-right)
+			var lv_bg := PanelContainer.new()
+			lv_bg.name = "LvBadge"
+			lv_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lv_bg.position = Vector2(26.0, 43.0)
+			lv_bg.custom_minimum_size = Vector2(34.0, 16.0)
+			var lv_sb := StyleBoxFlat.new()
+			lv_sb.bg_color = Color(0.06, 0.09, 0.16, 0.90)
+			lv_sb.border_color = Color("#F59E0B")
+			lv_sb.set_border_width_all(1)
+			lv_sb.set_corner_radius_all(3)
+			lv_sb.content_margin_left = 2.0
+			lv_sb.content_margin_right = 2.0
+			lv_sb.content_margin_top = 0.0
+			lv_sb.content_margin_bottom = 0.0
+			lv_bg.add_theme_stylebox_override("panel", lv_sb)
+			btn.add_child(lv_bg)
+
+			lv_lbl = Label.new()
+			lv_lbl.name = "LvLabel"
+			lv_lbl.text = "Lv.%d" % lv
+			lv_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			lv_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lv_lbl.add_theme_font_size_override("font_size", 10)
+			lv_lbl.add_theme_color_override("font_color", Color("#FDE047"))
+			lv_bg.add_child(lv_lbl)
+
+			# Dark cooldown fill overlay
+			cd_ov = ColorRect.new()
+			cd_ov.name = "CooldownOverlay"
+			cd_ov.color = Color(0.04, 0.06, 0.10, 0.74)
+			cd_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cd_ov.position = Vector2(3.0, 3.0)
+			cd_ov.size = Vector2(58.0, 58.0)
+			cd_ov.visible = false
+			btn.add_child(cd_ov)
+
+			# Bold centered cooldown seconds label
+			cd_lbl = Label.new()
+			cd_lbl.name = "CooldownSecondsLabel"
+			cd_lbl.text = ""
+			cd_lbl.position = Vector2(0.0, 0.0)
+			cd_lbl.size = Vector2(64.0, 64.0)
+			cd_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			cd_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			cd_lbl.add_theme_font_size_override("font_size", 16)
+			cd_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+			cd_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+			cd_lbl.add_theme_constant_override("outline_size", 4)
+			cd_lbl.visible = false
+			btn.add_child(cd_lbl)
+
 			btn.pressed.connect(func() -> void: trigger_slot(i))
 		else:
 			var req_t: int = unlock_tiers[i] if i < unlock_tiers.size() else (i + 1)
-			var req_lv_txt: String = "Lv.10" if req_t == 2 else ("Lv.25" if req_t == 3 else "")
-			btn.text = "[ล็อก] ช่อง %d\nปลดขั้น %d / %s" % [i + 1, req_t, req_lv_txt]
+			var req_lv_txt: String = "Lv.10" if req_t == 2 else ("Lv.25" if req_t == 3 else "T%d" % req_t)
+			btn.text = "ล็อก\n%s" % req_lv_txt
 			btn.disabled = true
 			UIStyle2499.apply_button(btn, "dark_wood", 11)
+
 		slots_row.add_child(btn)
 		_slot_buttons.append(btn)
+		_slot_cd_overlays.append(cd_ov)
+		_slot_cd_labels.append(cd_lbl)
+		_slot_lv_labels.append(lv_lbl)
 
-	if upgrade_panel.visible:
-		_refresh_upgrade_list()
+		if i < unlocked:
+			_sync_slot_cooldown_visual(i)
 
-
-func _refresh_upgrade_list() -> void:
-	for ch in upgrade_list.get_children():
-		ch.queue_free()
-
-	for m in ConfigManager.get_combat_moves():
-		var mid: String = str(m.get("id", ""))
-		var lv: int = SaveManager.get_combat_move_level(mid)
-		var cost: int = SaveManager.get_combat_move_upgrade_cost(mid)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		upgrade_list.add_child(row)
-
-		var m_tex: Texture2D = _load_move_icon(m)
-		if m_tex != null:
-			var icon_rect := TextureRect.new()
-			icon_rect.texture = m_tex
-			icon_rect.custom_minimum_size = Vector2(36, 36)
-			icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			row.add_child(icon_rect)
-
-		var lbl := Label.new()
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		lbl.add_theme_font_size_override("font_size", 13)
-		lbl.add_theme_color_override("font_color", Color("#111111"))
-		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lbl.text = "%s Lv.%d — %s" % [str(m.get("name", mid)), lv, str(m.get("desc", ""))]
-		row.add_child(lbl)
-
-		var btn_up := Button.new()
-		btn_up.custom_minimum_size = Vector2(104, 40)
-		btn_up.clip_text = true
-		btn_up.text = "อัป (%d$)" % cost
-		UIStyle2499.apply_button(btn_up, "gold", 13)
-		btn_up.pressed.connect(func() -> void:
-			NetworkService.upgrade_combat_move(mid)
-			_refresh_upgrade_list()
-		)
-		row.add_child(btn_up)
+	# Compact [AUTO: ปิด / เปิด] toggle pill right beside the 3 skill icons
+	_btn_auto_toggle = Button.new()
+	_btn_auto_toggle.name = "BtnToggleAutoCast"
+	_btn_auto_toggle.custom_minimum_size = Vector2(62, 52)
+	_btn_auto_toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_btn_auto_toggle.pressed.connect(func() -> void:
+		set_auto_cast_enabled(not is_auto_cast_enabled())
+	)
+	slots_row.add_child(_btn_auto_toggle)
+	_sync_auto_toggle_visual()
 
 
 static var _move_icon_cache: Dictionary = {}

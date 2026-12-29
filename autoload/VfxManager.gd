@@ -550,8 +550,105 @@ func spawn_hud_magnet_orbs(origin_global: Vector2, is_cash: bool = true, count: 
 		tw.tween_callback(orb.queue_free)
 
 
+var _crit_cascade_index: int = 0
+var _crit_cascade_last_msec: int = 0
+var _ro_crit_burst_tex: Texture2D = null
+
+
+func _get_ro_crit_burst_texture() -> Texture2D:
+	if _ro_crit_burst_tex == null and ResourceLoader.exists(UIStyle2499.TEX_RO_CRIT_BURST):
+		_ro_crit_burst_tex = load(UIStyle2499.TEX_RO_CRIT_BURST) as Texture2D
+	return _ro_crit_burst_tex
+
+
+func reset_crit_cascade() -> void:
+	_crit_cascade_index = 0
+	_crit_cascade_last_msec = 0
+
+
+func spawn_ro_crit_damage(parent: Node, dmg_text: String, pos: Vector2, cascade_step: int = -1, duration_sec: float = 1.02) -> Control:
+	if parent == null or not is_instance_valid(parent):
+		return null
+	_vfx_spawn_count += 1
+	var now_ms: int = Time.get_ticks_msec()
+	var step: int = cascade_step
+	if step < 0:
+		if now_ms - _crit_cascade_last_msec <= 700:
+			_crit_cascade_index = (_crit_cascade_index + 1) % 6
+		else:
+			_crit_cascade_index = 0
+		_crit_cascade_last_msec = now_ms
+		step = _crit_cascade_index
+
+	# Diagonal RO Katar staircase cascade: each consecutive crit steps up-right cleanly
+	var stair_offset := Vector2(float(step) * 14.0, -float(step) * 26.0)
+	var spawn_pos: Vector2 = pos + stair_offset
+
+	var holder := Control.new()
+	holder.name = "RoCritPopup"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.position = spawn_pos
+	holder.size = Vector2(116.0, 74.0)
+	holder.pivot_offset = Vector2(58.0, 37.0)
+	holder.z_index = 60 + step
+	holder.scale = Vector2(0.40, 0.40)
+	holder.set_meta("cascade_step", step)
+	holder.set_meta("is_ro_crit", true)
+	parent.add_child(holder)
+
+	var burst_tex: Texture2D = _get_ro_crit_burst_texture()
+	if burst_tex != null:
+		var burst := TextureRect.new()
+		burst.name = "CritBurstSprite"
+		burst.texture = burst_tex
+		burst.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		burst.position = Vector2(4.0, 2.0)
+		burst.size = Vector2(108.0, 70.0)
+		burst.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		burst.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		holder.add_child(burst)
+
+	var tag_lbl := Label.new()
+	tag_lbl.name = "CritTagLabel"
+	tag_lbl.text = "CRIT!"
+	tag_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag_lbl.position = Vector2(0.0, -2.0)
+	tag_lbl.size = Vector2(116.0, 18.0)
+	tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag_lbl.add_theme_font_size_override("font_size", 11)
+	tag_lbl.add_theme_color_override("font_color", Color("#FEF08A"))
+	tag_lbl.add_theme_color_override("font_outline_color", Color("#7F1D1D"))
+	tag_lbl.add_theme_constant_override("outline_size", 4)
+	holder.add_child(tag_lbl)
+
+	var num_lbl := Label.new()
+	num_lbl.name = "CritDmgLabel"
+	num_lbl.text = dmg_text
+	num_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	num_lbl.position = Vector2(-10.0, 14.0)
+	num_lbl.size = Vector2(136.0, 44.0)
+	num_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	num_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	num_lbl.add_theme_font_size_override("font_size", 26)
+	num_lbl.add_theme_color_override("font_color", Color("#FEF9C3"))
+	num_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+	num_lbl.add_theme_constant_override("outline_size", 6)
+	holder.add_child(num_lbl)
+
+	var tw: Tween = holder.create_tween()
+	tw.tween_property(holder, "scale", Vector2(1.35, 1.35), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(holder, "scale", Vector2.ONE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "position:y", spawn_pos.y - 54.0, duration_sec).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "modulate:a", 0.0, duration_sec * 0.45).set_delay(duration_sec * 0.55)
+	tw.tween_callback(holder.queue_free)
+	return holder
+
+
 func spawn_punchy_damage_text(parent: Node, text: String, pos: Vector2, color: Color, font_size: int = 15, is_crit: bool = false, duration_sec: float = 0.95) -> void:
 	if parent == null or not is_instance_valid(parent):
+		return
+	if is_crit:
+		spawn_ro_crit_damage(parent, text, pos - Vector2(36.0, 18.0), -1, maxf(duration_sec, 1.0))
 		return
 	_vfx_spawn_count += 1
 	var lbl := Label.new()
@@ -561,12 +658,12 @@ func spawn_punchy_damage_text(parent: Node, text: String, pos: Vector2, color: C
 	lbl.add_theme_font_size_override("font_size", font_size)
 	lbl.add_theme_color_override("font_color", color)
 	lbl.add_theme_color_override("font_outline_color", Color("#111827"))
-	lbl.add_theme_constant_override("outline_size", 5 if (is_crit or font_size >= 20) else 3)
+	lbl.add_theme_constant_override("outline_size", 5 if font_size >= 20 else 3)
 	lbl.scale = Vector2(0.45, 0.45)
 	parent.add_child(lbl)
 
-	var peak_scale: Vector2 = Vector2(1.42, 1.42) if is_crit else Vector2(1.16, 1.16)
-	var rise_dist: float = 52.0 if is_crit else 36.0
+	var peak_scale: Vector2 = Vector2(1.16, 1.16)
+	var rise_dist: float = 36.0
 	var tw: Tween = lbl.create_tween()
 	tw.tween_property(lbl, "scale", peak_scale, 0.11).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "scale", Vector2.ONE, 0.10)

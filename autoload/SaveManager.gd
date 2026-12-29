@@ -71,7 +71,7 @@ func _setup_auto_save_timer() -> void:
 func _create_default_state() -> Dictionary:
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
 	var brawl_max: int = int(stamina_cfg.get("brawl_max", 5))
 
 	var default_gender: String = "male"
@@ -120,6 +120,8 @@ func _create_default_state() -> Dictionary:
 		"exp": 0,
 		"stat_points": 0,
 		"allocated_stat_points": {"PWR": 0, "DEX": 0, "AGI": 0, "CHA": 0, "LCK": 0, "AURA": 0},
+		"allocated_stat_points_spent": {"PWR": 0, "DEX": 0, "AGI": 0, "CHA": 0, "LCK": 0, "AURA": 0},
+		"auto_cast_skills": false,
 		"announced_feature_unlocks": [],
 		"has_boss_card": false,
 		"has_battle_pass": false,
@@ -533,8 +535,8 @@ func _process_active_tick(delta_sec: float) -> void:
 func _refill_stamina(now_ts: int) -> bool:
 	var changed: bool = false
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
-	var steal_refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 2100)), 1)
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
+	var steal_refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 180)), 1)
 	var brawl_max: int = int(stamina_cfg.get("brawl_max", 5))
 	var brawl_refill_sec: int = maxi(int(stamina_cfg.get("brawl_refill_sec", 1200)), 1)
 
@@ -788,12 +790,15 @@ func recalculate_stats() -> Dictionary:
 
 	stats["active_combo_count"] = resolved_combos.size()
 
-	# 5b. Patch E: Integer +1 Stat Mastery (level starts at 1, exp starts at 0)
+	# 5b. Patch K: RO-style Base Stat (1..99) vs Gear/Body/Crew Bonus separation
 	_ensure_stat_mastery_initialized()
 	var mastery_dict: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var stat_base_max: int = ConfigManager.get_stat_base_max()
+	var base_stats_map: Dictionary = {}
 	for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
 		var entry: Dictionary = mastery_dict.get(skey, {"level": 1, "exp": 0}) as Dictionary
-		var mlv: int = maxi(int(entry.get("level", 1)), 1)
+		var mlv: int = clampi(int(entry.get("level", 1)), 1, stat_base_max)
+		base_stats_map[skey] = mlv
 		stats[skey] = float(stats[skey]) + float(mlv)
 
 	# 5c. Patch B: Turf Businesses permanent stat every 10 levels
@@ -852,16 +857,21 @@ func recalculate_stats() -> Dictionary:
 	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
 	var total_all_stat_mult: float = 1.0 + altar_bonus_pct + equip_all_stats_pct
 	var stat_milestone_mults: Dictionary = {}
+	var bonus_stats_map: Dictionary = {}
 	for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
-		var raw_val: float = maxf(float(stats[base_k]), 0.0)
+		var base_v: int = int(base_stats_map.get(base_k, 1))
+		var raw_val: float = maxf(float(stats[base_k]), float(base_v))
 		if total_all_stat_mult > 1.0:
 			raw_val *= total_all_stat_mult
-		var stat_lv_m: int = get_stat_mastery_level(base_k)
-		var m_mult: int = ConfigManager.compute_milestone_multiplier(stat_lv_m)
+		var m_mult: int = ConfigManager.compute_milestone_multiplier(base_v)
 		stat_milestone_mults[base_k] = m_mult
 		raw_val *= float(m_mult)
-		# Patch E: All 6 stats are strictly flat integers
-		stats[base_k] = int(round(raw_val))
+		# Patch E/K: All 6 stats are strictly flat integers; cleanly separate Base (1..99) + Bonus
+		var final_int: int = maxi(int(round(raw_val)), base_v)
+		stats[base_k] = final_int
+		bonus_stats_map[base_k] = maxi(final_int - base_v, 0)
+	stats["base_stats"] = base_stats_map
+	stats["bonus_stats"] = bonus_stats_map
 	stats["stat_milestone_mults"] = stat_milestone_mults
 
 	# 5f-2. Patch F: Gang Crew passive contributions (Win Moto Cash mult, Fortune Teller Crit & Shard boost)
@@ -871,7 +881,7 @@ func recalculate_stats() -> Dictionary:
 	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0))
 	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0))
 
-	# 5g. Patch E: Concrete combat conversions & Player Max HP
+	# 5g. Patch E/K: Concrete combat conversions, Player Max HP & AURA Tank/CDR Stat
 	var player_lv: int = maxi(int(state.get("level", 1)), 1)
 	var total_pwr: int = int(stats["PWR"])
 	var total_dex: int = int(stats["DEX"])
@@ -880,7 +890,18 @@ func recalculate_stats() -> Dictionary:
 	var total_lck: int = int(stats["LCK"])
 	var total_aura: int = int(stats["AURA"])
 
-	var base_max_hp: float = 100.0 + 18.0 + float(maxi(player_lv - 1, 0) * 11) + float(total_pwr * 6) + float(total_aura * 4)
+	var aura_cfg: Dictionary = ConfigManager.get_aura_tank_config()
+	var aura_def_per_pt: float = float(aura_cfg.get("def_per_point", 1.5))
+	var aura_dr_cap: float = float(aura_cfg.get("def_dr_cap", 0.55))
+	var aura_cdr_per_pt: float = float(aura_cfg.get("skill_cdr_per_point", 0.008))
+	var aura_cdr_cap: float = float(aura_cfg.get("skill_cdr_cap", 0.40))
+	var aura_hp_per_pt: float = float(aura_cfg.get("hp_per_point", 6.0))
+
+	var def_flat: float = snappedf(float(total_aura) * aura_def_per_pt, 0.1)
+	var def_dr_pct: float = clampf(def_flat / (def_flat + 120.0), 0.0, aura_dr_cap)
+	var skill_cdr_pct: float = clampf(float(total_aura) * aura_cdr_per_pt, 0.0, aura_cdr_cap)
+
+	var base_max_hp: float = 100.0 + 18.0 + float(maxi(player_lv - 1, 0) * 11) + float(total_pwr * 6) + float(total_aura) * aura_hp_per_pt
 	var hp_mult: float = 1.0 + float(stats["brawl_hp_pct"]) + altar_bonus_pct
 	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 100)
 	stats["base_dmg"] = 8 + int(round(float(total_pwr) * 2.15))
@@ -889,6 +910,10 @@ func recalculate_stats() -> Dictionary:
 	stats["crit_chance_stat"] = float(total_lck) * 0.005 + float(stats["crew_crit_bonus"])
 	stats["cash_bonus_pct"] = float(total_cha) * 0.02 + float(stats["crew_cash_mult"])
 	stats["move_gauge_bonus_pct"] = float(total_aura) * 0.015
+	stats["DEF"] = def_flat
+	stats["def_value"] = def_flat
+	stats["def_damage_reduction_pct"] = def_dr_pct
+	stats["skill_cdr_pct"] = skill_cdr_pct
 
 	# 6. Patch G: Stage-gated halved full-item drop rate (2.5%-5.0% hard cap to protect Black Market value)
 	stats["item_drop_rate"] = clampf(base_drop, min_drop, max_drop)
@@ -951,15 +976,16 @@ func add_exp(amount: int, log_level_up: bool = true) -> Dictionary:
 	var cur_level: int = maxi(int(state.get("level", 1)), 1)
 	var cur_exp: int = maxi(int(state.get("exp", 0)), 0) + amount
 	var levels_up: int = 0
+	var sp_gained: int = 0
 	var req_exp: int = get_exp_to_next_level(cur_level)
 	while cur_exp >= req_exp:
 		cur_exp -= req_exp
 		cur_level += 1
 		levels_up += 1
+		sp_gained += ConfigManager.get_stat_points_per_level(cur_level)
 		req_exp = get_exp_to_next_level(cur_level)
 	state["level"] = cur_level
 	state["exp"] = cur_exp
-	var sp_gained: int = levels_up * ConfigManager.get_stat_points_per_level()
 	if sp_gained > 0:
 		state["stat_points"] = maxi(int(state.get("stat_points", 0)), 0) + sp_gained
 		EventBus.stat_points_changed.emit(int(state["stat_points"]))
@@ -983,9 +1009,12 @@ func add_exp(amount: int, log_level_up: bool = true) -> Dictionary:
 func add_level(levels: int) -> void:
 	if levels <= 0:
 		return
-	var cur_level: int = maxi(int(state.get("level", 1)), 1) + levels
+	var start_level: int = maxi(int(state.get("level", 1)), 1)
+	var sp_gained: int = 0
+	for i in range(1, levels + 1):
+		sp_gained += ConfigManager.get_stat_points_per_level(start_level + i)
+	var cur_level: int = start_level + levels
 	state["level"] = cur_level
-	var sp_gained: int = levels * ConfigManager.get_stat_points_per_level()
 	state["stat_points"] = maxi(int(state.get("stat_points", 0)), 0) + sp_gained
 	var req_exp: int = get_exp_to_next_level(cur_level)
 	EventBus.stat_points_changed.emit(int(state["stat_points"]))
@@ -1025,9 +1054,13 @@ func get_next_tier_exp_req() -> float:
 func get_stamina_snapshot() -> Dictionary:
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
 	var stamina_dict: Dictionary = state.get("stamina", {})
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
+	var steal_refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 180)), 1)
 	return {
 		"steal_current": int(stamina_dict.get("steal_current", 0)),
-		"steal_max": int(stamina_cfg.get("steal_max", 5)),
+		"steal_max": steal_max,
+		"steal_refill_sec": steal_refill_sec,
+		"steal_refill_remaining_sec": get_steal_stamina_refill_remaining(),
 		"brawl_current": int(stamina_dict.get("brawl_current", 0)),
 		"brawl_max": int(stamina_cfg.get("brawl_max", 5)),
 	}
@@ -1673,8 +1706,8 @@ func has_combo(combo_id: String) -> bool:
 
 func get_steal_stamina_refill_remaining() -> int:
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
-	var refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 2100)), 1)
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
+	var refill_sec: int = maxi(int(stamina_cfg.get("steal_refill_sec", 180)), 1)
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	var steal_cur: int = int(stamina_dict.get("steal_current", steal_max))
 	if steal_cur >= steal_max:
@@ -1737,7 +1770,7 @@ func buy_oliang_energy_drink() -> Dictionary:
 	add_gems(-OLIANG_DRINK_GEM_COST)
 	var now_ts: int = int(Time.get_unix_time_from_system())
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
 	var stamina_dict: Dictionary = state.get("stamina", {})
 	stamina_dict["steal_current"] = steal_max
 	stamina_dict["steal_last_ts"] = now_ts
@@ -1806,7 +1839,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		return {"ok": false, "reason": "no_stamina", "refill_remaining": get_steal_stamina_refill_remaining()}
 
 	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-	var steal_max: int = int(stamina_cfg.get("steal_max", 5))
+	var steal_max: int = int(stamina_cfg.get("steal_max", 10))
 	if steal_cur >= steal_max:
 		stamina_dict["steal_last_ts"] = now_ts
 	if not is_first_steal_ftue:
@@ -1838,6 +1871,8 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 	var result: Dictionary = {
 		"ok": true,
 		"success": false,
+		"pure_miss": false,
+		"miss_text": "",
 		"manual_only": true,
 		"stage": cur_stage,
 		"stage_bracket": str(stage_bracket.get("label", "Stage 1-10")),
@@ -1866,13 +1901,13 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		"cooldown_sec": eff_cd,
 	}
 
-	# Stage 1: Check steal success (100% guaranteed on first-steal FTUE; Timing Bar zones balance skill + DEX/anti_steal)
+	# Stage 1: Check steal success (100% guaranteed on first-steal FTUE; Black/Red = Pure MISS zero drops)
 	var effective_green_chance: float = clampf(success_chance + 0.30, 0.35, 0.98)
 	result["effective_green_chance"] = effective_green_chance
 	var did_succeed: bool = false
 	if is_first_steal_ftue:
 		did_succeed = true
-	elif clean_zone == "red":
+	elif clean_zone == "black" or clean_zone == "red":
 		did_succeed = false
 	elif clean_zone == "gold":
 		did_succeed = true
@@ -2062,36 +2097,45 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 					"steal"
 				)
 	else:
-		# Failed steal -> NEVER drops item or shards, resets consecutive streak, increments steal_caught, public shaming
+		# Failed steal -> NEVER drops item, shards, or enhance stones; resets consecutive streak
 		state["steal_consecutive_count"] = 0
 		result["steal_consecutive"] = 0
-		result["counter_slapped"] = (clean_zone == "red")
-		var caught_count: int = int(stats_dict.get("steal_caught", 0)) + 1
-		stats_dict["steal_caught"] = caught_count
-		state["user_activity_stats"] = stats_dict
-		result["steal_caught_total"] = caught_count
+		if clean_zone == "black":
+			result["pure_miss"] = true
+			result["miss_text"] = "วืด! ไม่ได้ของเลย"
+			result["fine_paid"] = 0
+			EventBus.post_auto_log(
+				"วืด! ไม่ได้ของเลย — %s ล้วงพลาดโซนดำใส่ %s (เสีย 1 แต้มล้วง)" % [player_name, target_name],
+				"steal"
+			)
+		else:
+			result["counter_slapped"] = (clean_zone == "red")
+			var caught_count: int = int(stats_dict.get("steal_caught", 0)) + 1
+			stats_dict["steal_caught"] = caught_count
+			state["user_activity_stats"] = stats_dict
+			result["steal_caught_total"] = caught_count
 
-		var fine: int = 50 * target_tier
-		var hot_info: Dictionary = get_active_hot_time()
-		if bool(hot_info.get("active", false)) and bool((hot_info.get("event", {}) as Dictionary).get("no_loss_penalty", false)):
-			fine = 0
-		elif str(state.get("occupation_id", "")) == "unlucky_thief" or has_combo("shadow_thief"):
-			fine = int(round(float(fine) * 0.5))
-		if fine > 0:
-			add_cash(-fine)
-		result["fine_paid"] = fine
+			var fine: int = 50 * target_tier
+			var hot_info: Dictionary = get_active_hot_time()
+			if bool(hot_info.get("active", false)) and bool((hot_info.get("event", {}) as Dictionary).get("no_loss_penalty", false)):
+				fine = 0
+			elif str(state.get("occupation_id", "")) == "unlucky_thief" or has_combo("shadow_thief"):
+				fine = int(round(float(fine) * 0.5))
+			if fine > 0:
+				add_cash(-fine)
+			result["fine_paid"] = fine
 
-		var slap_txt: String = " โดนตบสวนหน้าหัน!" if clean_zone == "red" else ""
-		EventBus.post_auto_log(
-			"ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา!%s เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)"% [
-				player_name,
-				target_name,
-				slap_txt,
-				fine,
-				caught_count,
-			],
-			"shame"
-		)
+			var slap_txt: String = " โดนตบสวนหน้าหัน!" if clean_zone == "red" else ""
+			EventBus.post_auto_log(
+				"ประจานกลางซอย! %s แอบล้วงกระเป๋า %s แต่พลาดโดนจับคาหนังคาเขา!%s เสียค่าปรับ %d Cash (โดนจับสะสม %d ครั้ง)" % [
+					player_name,
+					target_name,
+					slap_txt,
+					fine,
+					caught_count,
+				],
+				"shame"
+			)
 
 	save_game()
 	_emit_stamina_sync()
@@ -4837,13 +4881,16 @@ func get_stat_effect_summary(stat_key: String) -> String:
 		"AGI":
 			return "ตีไว +%.2f/วิ • ลด CD ล้วง" % (float(val) * 0.03)
 		"DEX":
-			return "แม่น +%.1f%% • ดรอป +%.1f%%" % [float(val) * 0.5, float(val) * 0.1]
+			return "แม่น +%.1f%% • โซนล้วงกว้าง" % (float(val) * 0.5)
 		"LCK":
 			return "คริ +%.1f%%" % (float(val) * 0.5)
 		"CHA":
 			return "Cash +%d%%" % (val * 2)
 		"AURA":
-			return "เกจท่า +%.1f%% • HP +%d" % [float(val) * 1.5, val * 4]
+			var def_v: float = float(computed_stats.get("def_value", float(val) * 1.5))
+			var dr_pct: float = float(computed_stats.get("def_damage_reduction_pct", 0.0)) * 100.0
+			var cdr_pct: float = float(computed_stats.get("skill_cdr_pct", 0.0)) * 100.0
+			return "DEF +%.1f (ลด %.1f%%) • CD -%.1f%% • HP +%d" % [def_v, dr_pct, cdr_pct, val * 6]
 	return ""
 
 
@@ -4851,6 +4898,14 @@ func train_base_stat(stat_key: String) -> Dictionary:
 	var clean_key: String = stat_key.strip_edges().to_upper()
 	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
+
+	_ensure_stat_mastery_initialized()
+	var mastery_chk: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry_chk: Dictionary = mastery_chk.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	var cur_base_lv: int = maxi(int(entry_chk.get("level", 1)), 1)
+	var max_base: int = ConfigManager.get_stat_base_max()
+	if cur_base_lv >= max_base:
+		return {"ok": false, "reason": "stat_maxed", "max_base": max_base, "stat_level": cur_base_lv}
 
 	var cost: int = get_stat_training_cost(clean_key)
 	if int(state.get("cash", 0)) < cost:
@@ -4862,11 +4917,10 @@ func train_base_stat(stat_key: String) -> Dictionary:
 	training_dict[clean_key] = new_train_lv
 	state["stat_training_levels"] = training_dict
 
-	_ensure_stat_mastery_initialized()
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
 	var prev_lv: int = maxi(int(entry.get("level", 1)), 1)
-	var new_stat_lv: int = prev_lv + 1
+	var new_stat_lv: int = mini(prev_lv + 1, max_base)
 	entry["level"] = new_stat_lv
 	mastery[clean_key] = entry
 	state["stat_mastery"] = mastery
@@ -5578,7 +5632,7 @@ func claim_daily_share_reward() -> Dictionary:
 	if oliang_gain > 0:
 		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
 		var stam_dict: Dictionary = state.get("stamina", {})
-		stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 5))
+		stam_dict["steal_current"] = int(stam_cfg.get("steal_max", 10))
 		state["stamina"] = stam_dict
 		state["steal_cooldown_end_ts"] = 0.0
 		_emit_stamina_sync()
@@ -5736,7 +5790,7 @@ func claim_daily_quest_chest(chest_points: int) -> Dictionary:
 	if oliang_gain > 0:
 		var now_ts: int = int(Time.get_unix_time_from_system())
 		var stam_cfg: Dictionary = ConfigManager.get_stamina_config()
-		var steal_max: int = int(stam_cfg.get("steal_max", 5))
+		var steal_max: int = int(stam_cfg.get("steal_max", 10))
 		var stam_dict: Dictionary = state.get("stamina", {})
 		stam_dict["steal_current"] = steal_max
 		stam_dict["steal_last_ts"] = now_ts
@@ -7453,19 +7507,27 @@ func has_activities_attention_badge() -> bool:
 	return false
 
 
-# --- Manual 100% Stat Points Allocation & 30-Gem Reset ---
+# --- Manual 100% RO-Style Stat Points Allocation (Max 99, Escalating Cost) & 30-Gem Reset ---
 
 
 func _ensure_allocated_stat_points_initialized() -> void:
 	var alloc_v: Variant = state.get("allocated_stat_points", null)
 	var alloc: Dictionary = alloc_v as Dictionary if alloc_v is Dictionary else {}
 	var changed: bool = not (alloc_v is Dictionary)
+	var spent_v: Variant = state.get("allocated_stat_points_spent", null)
+	var spent: Dictionary = spent_v as Dictionary if spent_v is Dictionary else {}
+	var spent_changed: bool = not (spent_v is Dictionary)
 	for skey in BASE_STAT_KEYS:
 		if not alloc.has(skey):
 			alloc[skey] = 0
 			changed = true
+		if not spent.has(skey):
+			spent[skey] = maxi(int(alloc.get(skey, 0)), 0)
+			spent_changed = true
 	if changed:
 		state["allocated_stat_points"] = alloc
+	if spent_changed:
+		state["allocated_stat_points_spent"] = spent
 
 
 func get_stat_points() -> int:
@@ -7480,6 +7542,31 @@ func add_stat_points(amount: int) -> int:
 	EventBus.stat_points_changed.emit(updated)
 	EventBus.badges_refresh_requested.emit()
 	return updated
+
+
+func get_base_stat(stat_key: String) -> int:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	_ensure_stat_mastery_initialized()
+	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
+	return clampi(int(entry.get("level", 1)), 1, ConfigManager.get_stat_base_max())
+
+
+func get_bonus_stat(stat_key: String) -> int:
+	var clean_key: String = stat_key.strip_edges().to_upper()
+	var bmap_v: Variant = computed_stats.get("bonus_stats", {})
+	if bmap_v is Dictionary and (bmap_v as Dictionary).has(clean_key):
+		return maxi(int((bmap_v as Dictionary).get(clean_key, 0)), 0)
+	var total_v: int = int(computed_stats.get(clean_key, get_base_stat(clean_key)))
+	return maxi(total_v - get_base_stat(clean_key), 0)
+
+
+func get_next_stat_point_cost(stat_key: String) -> int:
+	return ConfigManager.get_stat_point_cost_for_base(get_base_stat(stat_key))
+
+
+func get_stat_allocation_cost(stat_key: String, steps: int = 1) -> Dictionary:
+	return ConfigManager.get_stat_points_cost_for_steps(get_base_stat(stat_key), steps)
 
 
 func get_allocated_stat_points() -> Dictionary:
@@ -7500,23 +7587,40 @@ func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
 	var clean_key: String = stat_key.strip_edges().to_upper()
 	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
-	var pts_req: int = maxi(amount, 1)
-	var avail: int = get_stat_points()
-	if avail < pts_req:
-		return {"ok": false, "reason": "not_enough_stat_points", "available": avail, "required": pts_req}
 
 	_ensure_stat_mastery_initialized()
 	_ensure_allocated_stat_points_initialized()
 
-	state["stat_points"] = avail - pts_req
-	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
-	alloc[clean_key] = maxi(int(alloc.get(clean_key, 0)), 0) + pts_req
-	state["allocated_stat_points"] = alloc
-
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
-	var prev_lv: int = maxi(int(entry.get("level", 1)), 1)
-	var new_lv: int = prev_lv + pts_req
+	var max_base: int = ConfigManager.get_stat_base_max()
+	var prev_lv: int = clampi(int(entry.get("level", 1)), 1, max_base)
+	if prev_lv >= max_base:
+		return {"ok": false, "reason": "stat_maxed", "max_base": max_base, "stat_level": prev_lv}
+
+	var req_steps: int = mini(maxi(amount, 1), max_base - prev_lv)
+	var cost_info: Dictionary = ConfigManager.get_stat_points_cost_for_steps(prev_lv, req_steps)
+	var pts_req: int = int(cost_info.get("total_cost", 1))
+	var actual_steps: int = int(cost_info.get("steps", req_steps))
+	var avail: int = get_stat_points()
+	if avail < pts_req:
+		return {
+			"ok": false,
+			"reason": "not_enough_stat_points",
+			"available": avail,
+			"required": pts_req,
+			"steps": actual_steps,
+		}
+
+	state["stat_points"] = avail - pts_req
+	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+	alloc[clean_key] = maxi(int(alloc.get(clean_key, 0)), 0) + actual_steps
+	state["allocated_stat_points"] = alloc
+	var spent_map: Dictionary = state.get("allocated_stat_points_spent", {}) as Dictionary
+	spent_map[clean_key] = maxi(int(spent_map.get(clean_key, 0)), 0) + pts_req
+	state["allocated_stat_points_spent"] = spent_map
+
+	var new_lv: int = mini(prev_lv + actual_steps, max_base)
 	entry["level"] = new_lv
 	mastery[clean_key] = entry
 	state["stat_mastery"] = mastery
@@ -7536,10 +7640,14 @@ func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
 	return {
 		"ok": true,
 		"stat_key": clean_key,
+		"steps_added": actual_steps,
 		"spent": pts_req,
 		"remaining_points": int(state["stat_points"]),
 		"stat_level": new_lv,
+		"base_value": new_lv,
+		"bonus_value": get_bonus_stat(clean_key),
 		"total_value": total_val,
+		"next_cost": ConfigManager.get_stat_point_cost_for_base(new_lv),
 		"milestone_hit": milestone_hit,
 	}
 
@@ -7556,21 +7664,25 @@ func reset_stat_points() -> Dictionary:
 	_ensure_stat_mastery_initialized()
 	_ensure_allocated_stat_points_initialized()
 	var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+	var spent_map: Dictionary = state.get("allocated_stat_points_spent", {}) as Dictionary
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var refunded: int = 0
 	for skey in BASE_STAT_KEYS:
-		var pts: int = maxi(int(alloc.get(skey, 0)), 0)
-		if pts > 0:
+		var steps: int = maxi(int(alloc.get(skey, 0)), 0)
+		var pts_spent: int = maxi(int(spent_map.get(skey, steps)), steps)
+		if steps > 0 or pts_spent > 0:
 			var entry: Dictionary = mastery.get(skey, {"level": 1, "exp": 0}) as Dictionary
 			var cur_lv: int = maxi(int(entry.get("level", 1)), 1)
-			entry["level"] = maxi(cur_lv - pts, 1)
+			entry["level"] = maxi(cur_lv - steps, 1)
 			mastery[skey] = entry
 			alloc[skey] = 0
-			refunded += pts
+			spent_map[skey] = 0
+			refunded += pts_spent
 
 	state["gems"] = cur_gems - gem_cost
 	state["stat_mastery"] = mastery
 	state["allocated_stat_points"] = alloc
+	state["allocated_stat_points_spent"] = spent_map
 	state["stat_points"] = get_stat_points() + refunded
 	recalculate_stats()
 	save_game()
@@ -7584,6 +7696,16 @@ func reset_stat_points() -> Dictionary:
 		"stat_points": int(state["stat_points"]),
 		"gems_spent": gem_cost,
 	}
+
+
+func is_auto_cast_skills_enabled() -> bool:
+	return bool(state.get("auto_cast_skills", false))
+
+
+func set_auto_cast_skills_enabled(enabled: bool) -> bool:
+	state["auto_cast_skills"] = enabled
+	save_game()
+	return enabled
 
 
 # --- Level / Tier Feature Unlock Progression ---
@@ -7719,7 +7841,7 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 	if reward_type == "steal_refill":
 		var stam: Dictionary = get_stamina_snapshot()
 		var cd_rem: float = get_steal_cooldown_remaining()
-		if int(stam.get("steal_current", 0)) >= int(stam.get("steal_max", 5)) and cd_rem <= 0.0:
+		if int(stam.get("steal_current", 0)) >= int(stam.get("steal_max", 10)) and cd_rem <= 0.0:
 			return {
 				"ok": false,
 				"reason": "already_full",
@@ -7755,7 +7877,7 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 		)
 	elif reward_type == "steal_refill":
 		var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
-		var steal_max: int = int(stamina_cfg.get("steal_max", 5))
+		var steal_max: int = int(stamina_cfg.get("steal_max", 10))
 		var stamina_dict: Dictionary = state.get("stamina", {})
 		stamina_dict["steal_current"] = steal_max
 		stamina_dict["steal_last_ts"] = int(Time.get_unix_time_from_system())

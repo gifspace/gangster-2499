@@ -1903,8 +1903,71 @@ func get_item_lore_th(item_id: String) -> String:
 			return "%s'%s' หวดทีไรเสียงดังสะเทือนตั้งแต่ปากซอยยันท้ายคลอง!" % [prefix, name_th]
 
 
-func get_stat_points_per_level() -> int:
-	return maxi(int(get_constant("stat_points_per_level", 3)), 1)
+func get_stat_base_max() -> int:
+	return maxi(int(get_constant("stat_base_max", 99)), 1)
+
+
+func get_stat_points_per_level(level: int = 1) -> int:
+	var lv: int = maxi(level, 1)
+	var tiers_v: Variant = get_constant("stat_points_level_tiers", [])
+	if tiers_v is Array and not (tiers_v as Array).is_empty():
+		for entry_v in (tiers_v as Array):
+			if entry_v is Dictionary:
+				var e: Dictionary = entry_v as Dictionary
+				var mn: int = int(e.get("min_lv", 1))
+				var mx: int = int(e.get("max_lv", 9999))
+				if lv >= mn and lv <= mx:
+					return maxi(int(e.get("points", 5)), 1)
+	if lv >= 51:
+		return 12
+	if lv >= 21:
+		return 8
+	return maxi(int(get_constant("stat_points_per_level", 5)), 1)
+
+
+func get_stat_point_cost_for_base(current_base: int) -> int:
+	var max_b: int = get_stat_base_max()
+	if current_base >= max_b:
+		return 0
+	var b: int = maxi(current_base, 1)
+	var curve_v: Variant = get_constant("stat_point_cost_curve", [])
+	if curve_v is Array and not (curve_v as Array).is_empty():
+		for entry_v in (curve_v as Array):
+			if entry_v is Dictionary:
+				var e: Dictionary = entry_v as Dictionary
+				if b >= int(e.get("min_base", 1)) and b <= int(e.get("max_base", max_b)):
+					return maxi(int(e.get("cost", 1)), 1)
+	if b <= 10:
+		return 1
+	if b <= 20:
+		return 2
+	if b <= 30:
+		return 4
+	if b <= 40:
+		return 8
+	if b <= 50:
+		return 16
+	if b <= 60:
+		return 24
+	if b <= 70:
+		return 32
+	if b <= 80:
+		return 40
+	return 50
+
+
+func get_stat_points_cost_for_steps(current_base: int, steps: int) -> Dictionary:
+	var max_b: int = get_stat_base_max()
+	var b: int = clampi(current_base, 1, max_b)
+	var actual_steps: int = mini(maxi(steps, 0), max_b - b)
+	var total_cost: int = 0
+	for i in range(actual_steps):
+		total_cost += get_stat_point_cost_for_base(b + i)
+	return {
+		"steps": actual_steps,
+		"total_cost": total_cost,
+		"target_base": b + actual_steps,
+	}
 
 
 func get_stat_points_reset_gems() -> int:
@@ -1912,12 +1975,26 @@ func get_stat_points_reset_gems() -> int:
 
 
 func get_tier_evo_stat_points_bonus(new_tier: int) -> int:
-	var tbl_var: Variant = get_constant("stat_points_tier_bonus", {"2": 5, "3": 5, "4": 10, "5": 10, "6": 10})
+	var tbl_var: Variant = get_constant("stat_points_tier_bonus", {"2": 10, "3": 10, "4": 15, "5": 15, "6": 20})
 	if tbl_var is Dictionary:
 		var tbl: Dictionary = tbl_var as Dictionary
 		if tbl.has(str(new_tier)):
 			return maxi(int(tbl[str(new_tier)]), 0)
-	return 10 if new_tier >= 4 else 5
+	if new_tier >= 6:
+		return 20
+	if new_tier >= 4:
+		return 15
+	return 10
+
+
+func get_aura_tank_config() -> Dictionary:
+	return {
+		"def_per_point": float(get_constant("aura_def_per_point", 1.5)),
+		"def_dr_cap": clampf(float(get_constant("aura_def_dr_cap", 0.55)), 0.0, 0.90),
+		"skill_cdr_per_point": float(get_constant("aura_skill_cdr_per_point", 0.008)),
+		"skill_cdr_cap": clampf(float(get_constant("aura_skill_cdr_cap", 0.40)), 0.0, 0.80),
+		"hp_per_point": float(get_constant("aura_hp_per_point", 6.0)),
+	}
 
 
 func get_stage_difficulty_multipliers(stage_num: int) -> Dictionary:
