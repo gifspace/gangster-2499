@@ -426,7 +426,7 @@ func _refresh_battle_unlock_banners() -> void:
 		if not brawl_unlocked:
 			_brawl_lock_banner.visible = true
 			if lbl != null:
-				lbl.text = "[ล็อก] ศึกยกพวกตี 5v5 — %s\n(สังเวียนมวยงานวัดปลดที่ Lv.25 / ขั้น 3)" % SaveManager.get_feature_unlock_requirement_text("tier2_suite")
+				lbl.text = "[ล็อก] ศึกยกพวกตี 5v5 — %s\n(สังเวียนมวยงานวัดปลดล็อกที่ Lv.25 / ขั้น 3)" % SaveManager.get_feature_unlock_requirement_text("tier2_suite")
 		elif not arena_unlocked:
 			_brawl_lock_banner.visible = true
 			if lbl != null:

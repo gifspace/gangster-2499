@@ -21,4 +21,5 @@ Microsoft/
 
 # Raw uncropped sprite sheets (Phase 2 art pipeline)
 tools/raw/
+.wrangler/
 

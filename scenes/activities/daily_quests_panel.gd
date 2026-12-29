@@ -158,6 +158,7 @@ func refresh() -> void:
 			UIStyle2499.apply_button(btn, "green", 11)
 		else:
 			UIStyle2499.apply_button(btn, "dark_wood", 11)
+			btn.add_theme_color_override("font_disabled_color", Color("#F3F4F6"))
 
 		btn.pressed.connect(_on_claim_chest_pressed.bind(req_pts, btn))
 		chests_row.add_child(btn)
@@ -182,6 +183,10 @@ func refresh() -> void:
 	var bp_lv: int = int(st.get("battle_pass_level", 1))
 	var bp_xp: int = int(st.get("battle_pass_xp", 0))
 	var has_bp: bool = bool(st.get("has_battle_pass", false))
+	var bp_claimed_free: Array = st.get("battle_pass_claimed_free", []) as Array
+	var bp_claimed_paid: Array = st.get("battle_pass_claimed_paid", []) as Array
+	var is_free_claimed: bool = bp_claimed_free.has(bp_lv)
+	var is_paid_claimed: bool = bp_claimed_paid.has(bp_lv)
 	pass_status_label.text = "สมุดบารมี 30 วัน (Battle Pass): Lv.%d / 30 (XP %d) • %s" % [
 		bp_lv,
 		bp_xp,
@@ -191,19 +196,24 @@ func refresh() -> void:
 		pass_buttons_row.remove_child(ch)
 		ch.queue_free()
 	var btn_free := Button.new()
+	btn_free.name = "BtnBattlePassFree"
 	btn_free.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_free.custom_minimum_size = Vector2(0, 42)
-	btn_free.text = "รับสายฟรี Lv.%d" % bp_lv
-	UIStyle2499.apply_button(btn_free, "crimson", 13)
+	btn_free.text = ("รับสายฟรี Lv.%d แล้ว" % bp_lv) if is_free_claimed else ("รับสายฟรี Lv.%d" % bp_lv)
+	btn_free.disabled = is_free_claimed
+	UIStyle2499.apply_button(btn_free, "green" if is_free_claimed else "crimson", 13)
 	btn_free.pressed.connect(_on_claim_bp_pressed.bind(bp_lv, false, btn_free))
 	pass_buttons_row.add_child(btn_free)
 
 	var btn_paid := Button.new()
+	btn_paid.name = "BtnBattlePassPaid"
 	btn_paid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_paid.custom_minimum_size = Vector2(0, 42)
-	btn_paid.text = "รับพรีเมียม Lv.%d" % bp_lv
-	btn_paid.disabled = not has_bp
-	UIStyle2499.apply_button(btn_paid, "gold" if has_bp else "dark_wood", 13)
+	btn_paid.text = ("รับพรีเมียม Lv.%d แล้ว" % bp_lv) if is_paid_claimed else ("รับพรีเมียม Lv.%d" % bp_lv)
+	btn_paid.disabled = (not has_bp) or is_paid_claimed
+	UIStyle2499.apply_button(btn_paid, "green" if is_paid_claimed else ("gold" if has_bp else "dark_wood"), 13)
+	if not has_bp:
+		btn_paid.add_theme_color_override("font_disabled_color", Color("#E5E7EB"))
 	btn_paid.pressed.connect(_on_claim_bp_pressed.bind(bp_lv, true, btn_paid))
 	pass_buttons_row.add_child(btn_paid)
 

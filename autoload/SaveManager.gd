@@ -3697,10 +3697,12 @@ func _infer_chat_action(category: String, text: String) -> Dictionary:
 			return {"action_type": "revenge", "action_label": "เอาคืน", "target_data": {}}
 		"bidding":
 			return {"action_type": "counter_bid", "action_label": "สู้ราคา", "target_data": {}}
-		"brawl", "tier_upgrade", "hot_time":
+		"brawl", "raid", "tier_upgrade", "hot_time":
 			return {"action_type": "rally", "action_label": "ช่วยกันรุม", "target_data": {}}
 		"rare_drop", "item_drop":
 			return {"action_type": "revenge", "action_label": "เอาคืน", "target_data": {}}
+		"reroll", "equipment", "stage", "quest", "system", "share", "unlock", "activity", "evolution", "shop", "crew", "boss_loot", "enhance":
+			return {}
 		_:
 			if text.find("บิดดิ้ง") != -1 or text.find("ซื้อตัว") != -1 or text.find("ประมูล") != -1:
 				return {"action_type": "counter_bid", "action_label": "สู้ราคา", "target_data": {}}
@@ -3708,7 +3710,9 @@ func _infer_chat_action(category: String, text: String) -> Dictionary:
 				return {"action_type": "counter_catch", "action_label": "จับได้คาหนังคาเขา!", "target_data": {}}
 			if text.find("ล้วง") != -1 or text.find("ขโมย") != -1:
 				return {"action_type": "revenge", "action_label": "เอาคืน", "target_data": {}}
-			return {"action_type": "rally", "action_label": "ช่วยกันรุม", "target_data": {}}
+			if text.find("ยกพวก") != -1 or text.find("ช่วยกัน") != -1 or text.find("บุกซอย") != -1 or text.find("Hot-Time") != -1:
+				return {"action_type": "rally", "action_label": "ช่วยกันรุม", "target_data": {}}
+			return {}
 
 
 func get_social_chat_feed() -> Array:
@@ -5853,6 +5857,8 @@ func get_daily_quests_status() -> Dictionary:
 		"battle_pass_level": maxi(int(state.get("battle_pass_level", 1)), 1),
 		"battle_pass_xp": maxi(int(state.get("battle_pass_xp", 0)), 0),
 		"has_battle_pass": bool(state.get("has_battle_pass", false)),
+		"battle_pass_claimed_free": (state.get("battle_pass_claimed_free", []) as Array).duplicate(),
+		"battle_pass_claimed_paid": (state.get("battle_pass_claimed_paid", []) as Array).duplicate(),
 	}
 
 

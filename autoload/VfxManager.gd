@@ -75,24 +75,32 @@ func _bind_button_juice(btn: Button) -> void:
 	if btn == null or not is_instance_valid(btn) or btn.has_meta("_vfx_juice_bound"):
 		return
 	btn.set_meta("_vfx_juice_bound", true)
+	# Patch M.1.1: Never shrink btn.scale on button_down (shrinking the Control hit-rect before
+	# mouse_up drops edge taps in WebGL!). Use tactile tint on down and bounce only after pressed!
 	btn.button_down.connect(func() -> void:
+		if not is_instance_valid(btn) or btn.disabled:
+			return
+		btn.modulate = Color(0.90, 0.88, 0.84, 1.0)
+	)
+	btn.button_up.connect(func() -> void:
+		if not is_instance_valid(btn):
+			return
+		btn.modulate = Color.WHITE
+	)
+	btn.pressed.connect(func() -> void:
 		if not is_instance_valid(btn) or btn.disabled:
 			return
 		if btn.size != Vector2.ZERO:
 			btn.pivot_offset = btn.size * 0.5
 		var tw: Tween = btn.create_tween()
-		tw.tween_property(btn, "scale", Vector2(0.95, 0.94), 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	)
-	btn.button_up.connect(func() -> void:
-		if not is_instance_valid(btn):
-			return
-		var tw: Tween = btn.create_tween()
-		tw.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.07).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		tw.tween_property(btn, "scale", Vector2.ONE, 0.08)
+		tw.tween_property(btn, "scale", Vector2(1.03, 1.03), 0.06).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "scale", Vector2.ONE, 0.07)
 	)
 	btn.mouse_exited.connect(func() -> void:
-		if is_instance_valid(btn) and btn.scale != Vector2.ONE:
-			btn.scale = Vector2.ONE
+		if is_instance_valid(btn):
+			btn.modulate = Color.WHITE
+			if btn.scale != Vector2.ONE:
+				btn.scale = Vector2.ONE
 	)
 
 

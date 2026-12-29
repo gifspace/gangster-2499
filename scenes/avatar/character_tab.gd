@@ -969,17 +969,22 @@ func _refresh_inspection_roll() -> void:
 
 		var badge := Label.new()
 		badge.add_theme_font_size_override("font_size", 13)
-		badge.add_theme_color_override("font_outline_color", Color("#111111"))
-		badge.add_theme_constant_override("outline_size", 2)
 		if is_unlocked and has_part:
 			badge.text = "[%s]" % rarity
-			badge.add_theme_color_override("font_color", rar_col)
+			if rarity == "C":
+				badge.add_theme_color_override("font_color", Color("#334155"))
+				badge.add_theme_color_override("font_outline_color", Color("#FFFFFF"))
+				badge.add_theme_constant_override("outline_size", 1)
+			else:
+				badge.add_theme_color_override("font_color", rar_col)
+				badge.add_theme_color_override("font_outline_color", Color("#111111"))
+				badge.add_theme_constant_override("outline_size", 2)
 		elif is_unlocked and not has_part:
 			badge.text = "[ว่าง]"
-			badge.add_theme_color_override("font_color", COLOR_MUTED)
+			badge.add_theme_color_override("font_color", Color("#374151"))
 		else:
 			badge.text = "[ล็อกขั้น]"
-			badge.add_theme_color_override("font_color", COLOR_MUTED)
+			badge.add_theme_color_override("font_color", Color("#991B1B"))
 		top_line.add_child(badge)
 
 		var slot_stat_lbl := Label.new()
@@ -993,10 +998,10 @@ func _refresh_inspection_roll() -> void:
 			slot_stat_lbl.add_theme_color_override("font_color", Color("#111111"))
 		elif is_unlocked and not has_part:
 			slot_stat_lbl.text = "%s (%s)" % [slot_name, stat_key]
-			slot_stat_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			slot_stat_lbl.add_theme_color_override("font_color", Color("#1F2937"))
 		else:
 			slot_stat_lbl.text = "%s (%s)" % [slot_name, stat_key]
-			slot_stat_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			slot_stat_lbl.add_theme_color_override("font_color", Color("#1F2937"))
 		top_line.add_child(slot_stat_lbl)
 
 		var flavor_lbl := Label.new()
@@ -1009,13 +1014,13 @@ func _refresh_inspection_roll() -> void:
 			if part_name.is_empty():
 				part_name = str(vis_info.get("flavor_name", slot_name))
 			flavor_lbl.text = part_name
-			flavor_lbl.add_theme_color_override("font_color", Color("#4B5563"))
+			flavor_lbl.add_theme_color_override("font_color", Color("#374151"))
 		elif is_unlocked and not has_part:
 			flavor_lbl.text = "ยังไม่มี — แตะสุ่มเพื่อรับ!"
-			flavor_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			flavor_lbl.add_theme_color_override("font_color", Color("#374151"))
 		else:
 			flavor_lbl.text = "เลื่อนขั้น 2 เพื่อปลดล็อก"
-			flavor_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			flavor_lbl.add_theme_color_override("font_color", Color("#374151"))
 		info_col.add_child(flavor_lbl)
 
 		# Action buttons (compact, crisp, zero clipping on 540px)

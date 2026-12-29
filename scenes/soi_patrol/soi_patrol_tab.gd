@@ -616,6 +616,30 @@ func _on_stage_changed_bg(new_stage: int) -> void:
 	_apply_stage_background(new_stage, true)
 
 
+const BG_SEAM_OVERLAP := 52.0
+const BG_FEATHER_SHADER_CODE := """
+shader_type canvas_item;
+uniform float fade_u = 0.088;
+void fragment() {
+	vec4 c = texture(TEXTURE, UV);
+	float edge_a = smoothstep(0.0, fade_u, UV.x);
+	COLOR = vec4(c.rgb, c.a * edge_a);
+}
+"""
+
+var _bg_feather_mat: ShaderMaterial = null
+
+
+func _get_bg_feather_material() -> ShaderMaterial:
+	if _bg_feather_mat == null:
+		var sh := Shader.new()
+		sh.code = BG_FEATHER_SHADER_CODE
+		_bg_feather_mat = ShaderMaterial.new()
+		_bg_feather_mat.shader = sh
+		_bg_feather_mat.set_shader_parameter("fade_u", BG_SEAM_OVERLAP / (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP))
+	return _bg_feather_mat
+
+
 func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
 	var info: Dictionary = ConfigManager.get_stage_district_info(stage_num)
 	var bg_path: String = str(info.get("bg_path", "res://assets/bg/soi_1956_bg.webp"))
@@ -630,10 +654,11 @@ func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
 		if bg_tex != null:
 			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
 			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
-			var scale_x: float = STAGE_SCROLL_WIDTH / tex_w
+			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP) / tex_w
 			var crop_y: float = maxf(tex_h * 0.28, 0.0)
 			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
-			var scale_y: float = 410.0 / maxf(crop_h, 1.0)
+			var scale_y: float = 396.0 / maxf(crop_h, 1.0)
+			var fmat: ShaderMaterial = _get_bg_feather_material()
 			for spr in _bg_tile_sprites:
 				if is_instance_valid(spr):
 					spr.texture = bg_tex
@@ -641,6 +666,7 @@ func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
 					spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 					spr.scale = Vector2(scale_x, scale_y)
 					spr.flip_h = false
+					spr.material = fmat
 
 	if show_banner and not prev_district.is_empty() and prev_district != district_id:
 		_show_district_transition_banner(district_name, stage_num)
@@ -703,8 +729,8 @@ func _build_parallax_street() -> void:
 	_parallax_strips.clear()
 	_bg_tile_sprites.clear()
 
-	# Patch M.1: Seamless non-flipped looping for illustrated 1956 Bangkok backgrounds
-	# so Thai shop signs ("เฉลิมกรุง 2499", etc.) NEVER mirror backwards!
+	# Patch M.1.1: Seamless non-flipped 52px edge-feathered crossfade looping for illustrated
+	# 1956 Bangkok backgrounds — ZERO mirrored Thai signs AND ZERO sharp vertical tile seam!
 	var bg_path: String = "res://assets/bg/soi_1956_bg.webp"
 	if ResourceLoader.exists(bg_path):
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
@@ -713,10 +739,11 @@ func _build_parallax_street() -> void:
 			var tile_b := Sprite2D.new()
 			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
 			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
-			var scale_x: float = STAGE_SCROLL_WIDTH / tex_w
+			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP) / tex_w
 			var crop_y: float = maxf(tex_h * 0.28, 0.0)
 			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
-			var scale_y: float = 410.0 / maxf(crop_h, 1.0)
+			var scale_y: float = 396.0 / maxf(crop_h, 1.0)
+			var fmat: ShaderMaterial = _get_bg_feather_material()
 			for spr in [tile_a, tile_b]:
 				spr.texture = bg_tex
 				spr.centered = false
@@ -724,8 +751,11 @@ func _build_parallax_street() -> void:
 				spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 				spr.scale = Vector2(scale_x, scale_y)
 				spr.flip_h = false
-			tile_a.position = Vector2(0.0, 0.0)
-			tile_b.position = Vector2(STAGE_SCROLL_WIDTH, 0.0)
+				spr.material = fmat
+			tile_a.position = Vector2(-BG_SEAM_OVERLAP, 0.0)
+			tile_a.z_index = 0
+			tile_b.position = Vector2(STAGE_SCROLL_WIDTH - BG_SEAM_OVERLAP, 0.0)
+			tile_b.z_index = 1
 			layer_sky.add_child(tile_a)
 			layer_sky.add_child(tile_b)
 			_bg_tile_sprites.append(tile_a)
@@ -734,11 +764,12 @@ func _build_parallax_street() -> void:
 				"tile_a": tile_a,
 				"tile_b": tile_b,
 				"speed_mult": 0.48,
+				"feathered": true,
 			})
 			# Subtle sidewalk curb divider between Sidewalk (passerby) & Main Road (combat lane)
-			var curb := _make_rect_poly(Rect2(0.0, 350.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.48))
+			var curb := _make_rect_poly(Rect2(0.0, 344.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.48))
 			layer_road.add_child(curb)
-			var lane_shade := _make_rect_poly(Rect2(0.0, 354.0, STAGE_SCROLL_WIDTH, 60.0), Color(0.10, 0.08, 0.06, 0.22))
+			var lane_shade := _make_rect_poly(Rect2(0.0, 348.0, STAGE_SCROLL_WIDTH, 54.0), Color(0.10, 0.08, 0.06, 0.22))
 			layer_road.add_child(lane_shade)
 			_apply_stage_background(SaveManager.get_current_stage(), false)
 			return
@@ -921,10 +952,33 @@ func _update_parallax(delta: float) -> void:
 		var speed: float = PARALLAX_BASE_SPEED * float(strip["speed_mult"])
 		tile_a.position.x -= speed * delta
 		tile_b.position.x -= speed * delta
-		if tile_a.position.x <= -STAGE_SCROLL_WIDTH:
-			tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
-		if tile_b.position.x <= -STAGE_SCROLL_WIDTH:
-			tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
+		if bool(strip.get("feathered", false)):
+			var off_limit: float = -(STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP)
+			if tile_a.position.x <= off_limit:
+				tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
+				tile_a.z_index = 1
+				tile_b.z_index = 0
+			if tile_b.position.x <= off_limit:
+				tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
+				tile_b.z_index = 1
+				tile_a.z_index = 0
+		else:
+			if tile_a.position.x <= -STAGE_SCROLL_WIDTH:
+				tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
+			if tile_b.position.x <= -STAGE_SCROLL_WIDTH:
+				tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
+
+
+const MALE_HAIR_IDS: Array[String] = [
+	"hair_base_01", "hair_base_02", "hair_base_03", "hair_base_06",
+	"hair_base_07", "hair_base_08", "hair_base_11", "hair_base_14",
+	"hair_base_17", "hair_base_18", "hair_base_20",
+]
+const FEMALE_HAIR_IDS: Array[String] = [
+	"hair_base_04", "hair_base_05", "hair_base_09", "hair_base_10",
+	"hair_base_12", "hair_base_13", "hair_base_15", "hair_base_16",
+	"hair_base_19",
+]
 
 
 func _generate_async_soi_pool() -> void:
@@ -941,10 +995,11 @@ func _generate_async_soi_pool() -> void:
 	for i in range(max_members):
 		var is_player_snapshot: bool = (i % 20) < 11  # 55 real player snapshots, 45 NPCs
 		var f_id: String = "face_base_%02d" % (1 + (rng.randi() % 10))
-		var h_id: String = "hair_base_%02d" % (1 + (rng.randi() % 20))
 		if is_player_snapshot:
 			var p_gender: String = all_genders[rng.randi() % all_genders.size()]
 			var is_fem: bool = (p_gender == "female" or p_gender == "queen")
+			var hair_pool: Array[String] = FEMALE_HAIR_IDS if is_fem else MALE_HAIR_IDS
+			var h_id: String = hair_pool[rng.randi() % hair_pool.size()]
 			var pref_pool: Array[String] = ASYNC_PLAYER_PREFIXES_FEMALE if is_fem else ASYNC_PLAYER_PREFIXES_MALE
 			var pref: String = pref_pool[rng.randi() % pref_pool.size()]
 			var suff: String = ASYNC_PLAYER_SUFFIXES[rng.randi() % ASYNC_PLAYER_SUFFIXES.size()]
@@ -968,6 +1023,9 @@ func _generate_async_soi_pool() -> void:
 		else:
 			var arch: Dictionary = NPC_ARCHETYPES[i % NPC_ARCHETYPES.size()]
 			var n_gender: String = str(arch.get("gender", "male"))
+			var is_fem_npc: bool = (n_gender == "female" or n_gender == "queen")
+			var npc_hair_pool: Array[String] = FEMALE_HAIR_IDS if is_fem_npc else MALE_HAIR_IDS
+			var h_id: String = npc_hair_pool[rng.randi() % npc_hair_pool.size()]
 			var name_list: Array = arch["names"]
 			var npc_name: String = "%s (%s)" % [str(name_list[rng.randi() % name_list.size()]), str(arch["role"])]
 			var n_tier: int = int(arch.get("tier", 1))
@@ -1093,8 +1151,12 @@ func _spawn_next_passerby() -> void:
 	var is_player: bool = str(_current_passerby_data.get("type", "npc")) == "player"
 	var tag: String = "[T%d]" % int(_current_passerby_data.get("tier", 1)) if is_player else "[NPC]"
 	var short_name: String = str(_current_passerby_data.get("name", ""))
-	if short_name.length() > 16:
-		short_name = short_name.substr(0, 15) + "…"
+	if not is_player:
+		var paren_idx: int = short_name.find(" (")
+		if paren_idx > 0:
+			short_name = short_name.substr(0, paren_idx).strip_edges()
+	if short_name.length() > 18:
+		short_name = short_name.substr(0, 17) + "…"
 	passerby_info_label.text = "%s %s" % [tag, short_name]
 	passerby_info_panel.z_index = 44
 	passerby_info_panel.visible = true
@@ -1102,6 +1164,8 @@ func _spawn_next_passerby() -> void:
 
 
 func _update_passerby(delta: float) -> void:
+	if _steal_timing_modal != null and _steal_timing_modal.visible:
+		return
 	if _current_passerby_avatar == null:
 		_passerby_respawn_timer -= delta
 		if _passerby_respawn_timer <= 0.0:
@@ -1469,6 +1533,22 @@ func _show_counter_alert(msg: String) -> void:
 func _on_steal_popup_pressed() -> void:
 	if _current_passerby_data.is_empty():
 		return
+	_start_steal_for_target(_current_passerby_data.duplicate(true))
+
+
+func _on_steal_rival_pressed() -> void:
+	if not _wave9_rival_data.is_empty():
+		var rival_snap: Dictionary = _wave9_rival_data.duplicate(true)
+		if not rival_snap.has("type"):
+			rival_snap["type"] = "player"
+		_start_steal_for_target(rival_snap)
+		return
+	_on_steal_popup_pressed()
+
+
+func _start_steal_for_target(target_snapshot: Dictionary) -> void:
+	if target_snapshot.is_empty():
+		return
 	var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 	if cd_rem > 0.0:
 		_spawn_floating_text("คูลดาวน์ยังไม่หมด!", Vector2(180.0, 120.0), COLOR_WARN)
@@ -1478,12 +1558,12 @@ func _on_steal_popup_pressed() -> void:
 		_spawn_floating_text("แต้มล้วงหมด! กดเติมพลังล้วง", Vector2(140.0, 120.0), COLOR_WARN)
 		return
 	if not SaveManager.is_tutorial_first_steal_done():
-		_resolve_timed_steal("green", _current_passerby_data)
+		_resolve_timed_steal("green", target_snapshot)
 		return
 	if _steal_timing_modal != null and _steal_timing_modal.has_method("open_for_target"):
-		_steal_timing_modal.call("open_for_target", _current_passerby_data)
+		_steal_timing_modal.call("open_for_target", target_snapshot)
 		return
-	_resolve_timed_steal("green", _current_passerby_data)
+	_resolve_timed_steal("green", target_snapshot)
 
 
 func _on_steal_timing_completed(zone: String, target_data: Dictionary, _needle_pos: float) -> void:
@@ -1836,21 +1916,26 @@ func _setup_patch_c_idle_combat() -> void:
 	margin.add_child(vbox)
 
 	var hdr_row := HBoxContainer.new()
-	hdr_row.add_theme_constant_override("separation", 5)
+	hdr_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(hdr_row)
 	_combat_header_lbl = Label.new()
 	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_combat_header_lbl.custom_minimum_size = Vector2(0, 30)
+	_combat_header_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_combat_header_lbl.clip_text = true
 	_combat_header_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_combat_header_lbl.add_theme_font_size_override("font_size", 14)
 	_combat_header_lbl.add_theme_color_override("font_color", Color("#D92D20"))
 	hdr_row.add_child(_combat_header_lbl)
 
-	# Patch M.1: Crisp arcade [เลือกด่าน] button right next to Stage X-Y!
+	# Patch M.1.1: Fixed-position right-aligned arcade buttons (32px tall, zero horizontal shift on Rival/Boss!)
 	_btn_stage_selector = Button.new()
 	_btn_stage_selector.name = "BtnStageSelector"
 	_btn_stage_selector.text = "เลือกด่าน"
-	_btn_stage_selector.custom_minimum_size = Vector2(78, 26)
-	UIStyle2499.apply_button(_btn_stage_selector, "gold", 11)
+	_btn_stage_selector.custom_minimum_size = Vector2(86, 32)
+	_btn_stage_selector.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_btn_stage_selector.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	UIStyle2499.apply_button(_btn_stage_selector, "gold", 12)
 	_btn_stage_selector.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
 		open_stage_selector_modal()
@@ -1859,21 +1944,30 @@ func _setup_patch_c_idle_combat() -> void:
 
 	_btn_auto_boss_farm = Button.new()
 	_btn_auto_boss_farm.name = "BtnAutoBossFarm"
-	_btn_auto_boss_farm.custom_minimum_size = Vector2(76, 26)
+	_btn_auto_boss_farm.custom_minimum_size = Vector2(88, 32)
+	_btn_auto_boss_farm.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_btn_auto_boss_farm.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_btn_auto_boss_farm.pressed.connect(_on_toggle_auto_boss_farm)
 	hdr_row.add_child(_btn_auto_boss_farm)
 	_refresh_auto_boss_farm_btn()
 
-	_combat_boss_timer_lbl = Label.new()
-	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 11)
-	_combat_boss_timer_lbl.add_theme_color_override("font_color", Color("#161D36"))
-	hdr_row.add_child(_combat_boss_timer_lbl)
+	var enemy_row := HBoxContainer.new()
+	enemy_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(enemy_row)
 
 	_combat_enemy_name_lbl = Label.new()
+	_combat_enemy_name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_combat_enemy_name_lbl.clip_text = true
 	_combat_enemy_name_lbl.add_theme_font_size_override("font_size", 13)
 	_combat_enemy_name_lbl.add_theme_color_override("font_color", Color("#111111"))
 	_combat_enemy_name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	vbox.add_child(_combat_enemy_name_lbl)
+	enemy_row.add_child(_combat_enemy_name_lbl)
+
+	_combat_boss_timer_lbl = Label.new()
+	_combat_boss_timer_lbl.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 11)
+	_combat_boss_timer_lbl.add_theme_color_override("font_color", Color("#161D36"))
+	enemy_row.add_child(_combat_boss_timer_lbl)
 
 	_combat_enemy_hp_bar = ProgressBar.new()
 	_combat_enemy_hp_bar.custom_minimum_size = Vector2(0, 16)
@@ -1936,7 +2030,7 @@ func _setup_patch_c_idle_combat() -> void:
 	_btn_steal_rival.add_theme_font_size_override("font_size", 15)
 	_btn_steal_rival.visible = false
 	_style_button(_btn_steal_rival, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
-	_btn_steal_rival.pressed.connect(_on_steal_popup_pressed)
+	_btn_steal_rival.pressed.connect(_on_steal_rival_pressed)
 	_combat_actions_row.add_child(_btn_steal_rival)
 
 	_btn_bid_rival = Button.new()
@@ -2900,7 +2994,8 @@ func _spawn_wave(wave_num: int) -> void:
 	_btn_bid_rival.visible = keep_wave9_actions
 	_btn_wave9_share_fb.visible = keep_wave9_actions
 	_btn_wave9_share_tg.visible = keep_wave9_actions
-	_btn_retry_boss.visible = _boss_farm_mode
+	# Patch M.1.1: Avoid duplicate [ท้าชนบอส] buttons in Farm Mode — use single golden stage-top button!
+	_btn_retry_boss.visible = false
 
 	var is_boss_wave: bool = false
 	if _current_wave <= 8:
@@ -4440,8 +4535,7 @@ func _refresh_boss_farm_ui() -> void:
 		_btn_stage_challenge_boss.visible = _boss_farm_mode
 		_btn_stage_challenge_boss.text = "[ท้าชนบอส Stage %d]" % st
 	if _btn_retry_boss != null:
-		_btn_retry_boss.visible = _boss_farm_mode
-		_btn_retry_boss.text = "ท้าชนบอส Stage %d" % st
+		_btn_retry_boss.visible = false
 
 
 # --- Patch F / Patch J: 3+2 Squad (3 Active NPC Crew + 2 Hired Soi Mercenaries) & Forward-Dash Attacks ---
@@ -5361,19 +5455,33 @@ func _sync_event_actor_controls(actor: Dictionary) -> void:
 		else:
 			# Strictly inside Upper Sidewalk Lane (26%-44% -> y = 104..178)
 			by = clampf(by, 104.0, 178.0 - bh)
-			# Horizontal anti-collision vs walk-by Soi player name badge so [รถซาเล้งผ่านมา!] NEVER collides!
+			# Collect obstacle rects: passerby badge, steal button, and any other active event actor badges
+			var obstacles: Array[Rect2] = []
 			if passerby_info_panel != null and passerby_info_panel.visible:
-				var p_rect := Rect2(passerby_info_panel.position, Vector2(maxf(passerby_info_panel.size.x, 132.0), maxf(passerby_info_panel.size.y, 24.0)))
+				obstacles.append(Rect2(passerby_info_panel.position, Vector2(maxf(passerby_info_panel.size.x, 132.0), maxf(passerby_info_panel.size.y, 24.0))))
+			if steal_popup_button != null and steal_popup_button.visible:
+				obstacles.append(Rect2(steal_popup_button.position, Vector2(maxf(steal_popup_button.size.x, 112.0), maxf(steal_popup_button.size.y, 32.0))))
+			for other_key in _event_actors.keys():
+				var other_a: Dictionary = _event_actors[other_key] as Dictionary
+				var other_b: Button = other_a.get("badge_btn", null) as Button
+				if other_b == null or other_b == badge_btn or not is_instance_valid(other_b) or not other_b.visible:
+					continue
+				obstacles.append(Rect2(other_b.position, Vector2(maxf(other_b.size.x, other_b.get_combined_minimum_size().x), maxf(other_b.size.y, 24.0))))
+			for obs in obstacles:
 				var b_rect := Rect2(Vector2(bx, by), Vector2(bw, bh))
-				if b_rect.grow(4.0).intersects(p_rect):
-					var push_right: float = p_rect.position.x + p_rect.size.x + 8.0
-					var push_left: float = p_rect.position.x - bw - 8.0
-					if push_right + bw <= stage_w - 6.0:
+				if b_rect.grow(4.0).intersects(obs):
+					var push_right: float = obs.position.x + obs.size.x + 8.0
+					var push_left: float = obs.position.x - bw - 8.0
+					var push_down: float = obs.position.y + obs.size.y + 4.0
+					var push_up: float = obs.position.y - bh - 4.0
+					if push_down + bh <= 184.0:
+						by = push_down
+					elif push_up >= 96.0:
+						by = push_up
+					elif push_right + bw <= stage_w - 6.0:
 						bx = push_right
 					elif push_left >= 6.0:
 						bx = push_left
-					else:
-						by = clampf(p_rect.position.y + p_rect.size.y + 4.0, 132.0, 178.0 - bh)
 		badge_btn.position = Vector2(bx, by)
 
 
@@ -5805,10 +5913,16 @@ func _update_ftue_steal_pointer(btn_pos: Vector2, btn_w: float) -> void:
 		_ftue_pointer_panel.visible = false
 		return
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
-	var pw: float = 290.0
-	var px: float = clampf(btn_pos.x + (btn_w - pw) * 0.5, 8.0, stage_w - pw - 8.0)
-	_ftue_pointer_panel.position = Vector2(px, btn_pos.y + 52.0)
-	_ftue_pointer_panel.size = Vector2(pw, 52.0)
+	var pw: float = 228.0
+	var ph: float = 46.0
+	# Patch M.1.1: Anchor FTUE box cleanly beside [ล้วง!] (never on top of walk-by character sprite!)
+	var px: float = btn_pos.x - pw - 8.0
+	if px < 8.0:
+		px = minf(btn_pos.x + btn_w + 8.0, stage_w - pw - 8.0)
+	var py: float = clampf(btn_pos.y - 6.0, 32.0, 96.0)
+	_ftue_pointer_panel.position = Vector2(px, py)
+	_ftue_pointer_panel.size = Vector2(pw, ph)
+	_ftue_pointer_panel.z_index = 46
 	_ftue_pointer_panel.visible = true
 
 

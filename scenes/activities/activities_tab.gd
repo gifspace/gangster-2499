@@ -368,7 +368,7 @@ func _refresh_occupation_card() -> void:
 
 	var saved_hint: String = str(SaveManager.state.get("last_fortune_hint", ""))
 	if saved_hint.is_empty():
-		fortune_hint_label.text = "ซื้อ \"ใบดูดวงลับ\"เพื่อแอบส่องสถิติที่ใกล้ปลดล็อกอาชีพลับที่สุด!"
+		fortune_hint_label.text = "ซื้อ \"ใบดูดวงลับ\" เพื่อแอบส่องสถิติที่ใกล้ปลดล็อกอาชีพลับที่สุด!"
 	else:
 		fortune_hint_label.text = saved_hint
 

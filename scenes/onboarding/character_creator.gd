@@ -119,11 +119,21 @@ func _style_option_button(opt: OptionButton) -> void:
 	opt.add_theme_stylebox_override("normal", _make_box(Color("#fffdf8"), COLOR_GOLD, 8, 2))
 	opt.add_theme_stylebox_override("hover", _make_box(Color("#fef3c7"), COLOR_GOLD_BRIGHT, 8, 2))
 	opt.add_theme_stylebox_override("pressed", _make_box(Color("#fde68a"), COLOR_CRIMSON, 8, 2))
+	opt.add_theme_stylebox_override("hover_pressed", _make_box(Color("#fde68a"), COLOR_CRIMSON, 8, 2))
 	opt.add_theme_stylebox_override("focus", _make_box(Color("#fffdf8"), COLOR_CRIMSON, 8, 2))
 	opt.add_theme_color_override("font_color", COLOR_DARK)
 	opt.add_theme_color_override("font_hover_color", COLOR_DARK)
 	opt.add_theme_color_override("font_pressed_color", COLOR_CRIMSON)
+	opt.add_theme_color_override("font_hover_pressed_color", COLOR_CRIMSON)
 	opt.add_theme_color_override("font_focus_color", COLOR_DARK)
+	opt.add_theme_color_override("font_disabled_color", COLOR_MUTED)
+	var popup: PopupMenu = opt.get_popup()
+	if popup != null:
+		popup.add_theme_stylebox_override("panel", _make_box(Color("#fffdf8"), COLOR_GOLD, 8, 2))
+		popup.add_theme_stylebox_override("hover", _make_box(Color("#fde68a"), COLOR_CRIMSON, 6, 1))
+		popup.add_theme_color_override("font_color", COLOR_DARK)
+		popup.add_theme_color_override("font_hover_color", COLOR_CRIMSON)
+		popup.add_theme_color_override("font_accelerator_color", COLOR_MUTED)
 
 
 func _make_box(bg: Color, border: Color, radius: int, border_w: int) -> StyleBoxFlat:
@@ -347,9 +357,25 @@ func _apply_base_appearance_preview() -> void:
 		kunio_avatar.call("set_base_appearance", _selected_base_face_id, _selected_base_hair_id)
 
 
+func _set_creator_form_interactive(enabled: bool) -> void:
+	var fmode: Control.FocusMode = Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+	for ctrl in [
+		name_line_edit, province_option, _face_base_option, _hair_base_option,
+		btn_gacha_start, btn_gender_male, btn_gender_female, btn_gender_queen, btn_gender_tomdee,
+	]:
+		if ctrl != null and is_instance_valid(ctrl):
+			ctrl.focus_mode = fmode
+			if ctrl is BaseButton:
+				(ctrl as BaseButton).disabled = not enabled
+			elif ctrl is LineEdit:
+				(ctrl as LineEdit).editable = enabled
+
+
 func _build_gacha_overlay() -> void:
 	_gacha_overlay = ColorRect.new()
 	_gacha_overlay.visible = false
+	_gacha_overlay.z_index = 80
+	_gacha_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
 	_gacha_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_gacha_overlay.color = Color(0.06, 0.04, 0.02, 0.88)
 	add_child(_gacha_overlay)
@@ -430,6 +456,9 @@ func _build_gacha_overlay() -> void:
 	_style_button(_btn_gacha_enter, COLOR_CRIMSON, COLOR_GOLD_BRIGHT, COLOR_CREAM)
 	_btn_gacha_enter.pressed.connect(func() -> void:
 		_gacha_overlay.visible = false
+		if kunio_avatar != null:
+			kunio_avatar.visible = true
+		_set_creator_form_interactive(true)
 		_on_confirm_start_pressed()
 	)
 	vbox.add_child(_btn_gacha_enter)
@@ -453,6 +482,11 @@ func trigger_spawn_gacha_animation() -> Dictionary:
 
 	if _gacha_overlay != null and _gacha_cards_box != null:
 		_gacha_overlay.visible = true
+		if kunio_avatar != null:
+			kunio_avatar.visible = false
+		_set_creator_form_interactive(false)
+		if _btn_gacha_enter != null:
+			_btn_gacha_enter.grab_focus()
 		for ch in _gacha_cards_box.get_children():
 			ch.queue_free()
 

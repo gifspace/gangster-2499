@@ -58,13 +58,33 @@ func _ready() -> void:
 	_build_sunburst_rays()
 	_shockwave_layer = Node2D.new()
 	_shockwave_layer.name = "ShockwaveLayer"
-	_shockwave_layer.z_index = 5
+	_shockwave_layer.z_index = 3
 	god_rays_root.get_parent().add_child(_shockwave_layer)
+	# Patch M.1.1: Strict Z-ordering so sunburst rays & spotlight NEVER draw in front of reveal cards!
+	blackout_bg.z_index = 0
+	spotlight_beam.z_index = 1
+	god_rays_root.z_index = 2
+	stage_center.z_index = 10
+	burst_particles.z_index = 12
+	ember_particles.z_index = 12
+	tap_hint_label.z_index = 14
+	screen_flash.z_index = 20
 	_base_stage_pos = stage_center.position
 
 	btn_share_fb.pressed.connect(_on_share_fb_pressed)
 	btn_share_tg.pressed.connect(_on_share_tg_pressed)
 	btn_continue.pressed.connect(_on_continue_pressed)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _phase == "anticipation" or _phase == "fakeout":
+			fast_forward_reveal()
+		elif _phase == "revealed" and btn_continue.visible:
+			_on_continue_pressed()
 
 
 func _process(delta: float) -> void:

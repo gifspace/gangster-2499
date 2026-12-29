@@ -586,9 +586,14 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 			spr.scale = Vector2(0.28, 0.28) if vtier == "legend" else Vector2(0.25, 0.25)
 			spr.modulate = Color(1.08, 1.04, 0.94, 1.0) if vtier == "legend" else Color.WHITE
 		"leg":
-			spr.position = Vector2(0, 47)
-			spr.scale = Vector2(0.46, 0.44) if vtier == "legend" else Vector2(0.42, 0.40)
-			spr.modulate = Color.WHITE
+			if vtier == "basic":
+				# Patch M.1.1: Base body WebPs already draw red Kunio sneakers; hide leg_basic
+				# thumbnail so stray blue flip-flop never peeks behind right foot!
+				spr.visible = false
+			else:
+				spr.position = Vector2(0, 47)
+				spr.scale = Vector2(0.46, 0.44) if vtier == "legend" else Vector2(0.42, 0.40)
+				spr.modulate = Color.WHITE
 		"face":
 			if vtier == "cool":
 				spr.position = Vector2(14, -36)

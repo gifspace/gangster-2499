@@ -4,7 +4,7 @@ extends Node
 ## Enables silky-smooth mobile touch & mouse-drag scrolling with inertia on any ScrollContainer,
 ## and automatically sets MOUSE_FILTER_PASS on descendant layout/panel nodes so cards never eat drags.
 
-const DRAG_DEADZONE_PX := 10.0
+const DRAG_DEADZONE_PX := 14.0
 const INERTIA_DECAY := 7.5
 const MAX_INERTIA_SPEED := 2200.0
 
@@ -80,14 +80,41 @@ func _apply_pass_recursive(node: Node) -> void:
 		_apply_pass_recursive(ch)
 
 
+func _get_my_canvas_layer() -> int:
+	var n: Node = _scroll
+	while n != null:
+		if n is CanvasLayer:
+			return (n as CanvasLayer).layer
+		n = n.get_parent()
+	return 0
+
+
+func _is_blocked_by_higher_modal() -> bool:
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx == null:
+		return false
+	var my_layer: int = _get_my_canvas_layer()
+	for ch in vfx.get_children():
+		if ch is CanvasLayer:
+			var cl: CanvasLayer = ch as CanvasLayer
+			if cl.layer <= my_layer or cl.layer < 100 or not cl.visible:
+				continue
+			for m in cl.get_children():
+				if m is Control and (m as Control).visible and (m as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+					return true
+	return false
+
+
 func _is_point_inside_scroll(global_pt: Vector2) -> bool:
 	if _scroll == null or not _scroll.is_visible_in_tree():
+		return false
+	if _is_blocked_by_higher_modal():
 		return false
 	return _scroll.get_global_rect().has_point(global_pt)
 
 
 func _input(event: InputEvent) -> void:
-	if _scroll == null or not _scroll.is_visible_in_tree():
+	if _scroll == null or not _scroll.is_visible_in_tree() or _is_blocked_by_higher_modal():
 		_pressing = false
 		_dragging = false
 		return

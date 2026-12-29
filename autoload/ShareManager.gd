@@ -8,7 +8,7 @@ extends Node
 
 signal share_completed(channel: String, result: Dictionary)
 
-const DEFAULT_INVITE_URL := "https://gangster2499.pages.dev"
+const DEFAULT_INVITE_URL := "https://gangster-2499.pages.dev"
 
 
 func get_invite_url() -> String:

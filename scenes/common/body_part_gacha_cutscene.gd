@@ -64,6 +64,7 @@ func _ready() -> void:
 func _build_ui() -> void:
 	_dim_bg = ColorRect.new()
 	_dim_bg.name = "DimBg"
+	_dim_bg.z_index = 0
 	_dim_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_dim_bg.color = Color(0.03, 0.02, 0.04, 0.92)
 	_dim_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,6 +73,7 @@ func _build_ui() -> void:
 	# Dark dramatic spotlight cone focusing center stage
 	_spotlight_poly = Polygon2D.new()
 	_spotlight_poly.name = "DarkSpotlightCone"
+	_spotlight_poly.z_index = 1
 	_spotlight_poly.polygon = PackedVector2Array([
 		Vector2(180.0, 0.0),
 		Vector2(360.0, 0.0),
@@ -83,6 +85,7 @@ func _build_ui() -> void:
 
 	_sunburst_root = Node2D.new()
 	_sunburst_root.name = "SunburstRoot"
+	_sunburst_root.z_index = 2
 	_sunburst_root.position = Vector2(270.0, 440.0)
 	_sunburst_root.visible = false
 	add_child(_sunburst_root)
@@ -100,6 +103,7 @@ func _build_ui() -> void:
 
 	_beam_poly = Polygon2D.new()
 	_beam_poly.name = "LightBeam"
+	_beam_poly.z_index = 3
 	_beam_poly.visible = false
 	_beam_poly.polygon = PackedVector2Array([
 		Vector2(215.0, 0.0),
@@ -112,6 +116,7 @@ func _build_ui() -> void:
 
 	_burst_particles = CPUParticles2D.new()
 	_burst_particles.name = "BurstParticles"
+	_burst_particles.z_index = 12
 	_burst_particles.position = Vector2(270.0, 440.0)
 	_burst_particles.emitting = false
 	_burst_particles.one_shot = true
@@ -129,6 +134,7 @@ func _build_ui() -> void:
 
 	_stage_holder = Control.new()
 	_stage_holder.name = "StageHolder"
+	_stage_holder.z_index = 10
 	_stage_holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_stage_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_stage_holder)
@@ -287,6 +293,7 @@ func _build_ui() -> void:
 
 	_tap_hint_lbl = Label.new()
 	_tap_hint_lbl.name = "TapHintLabel"
+	_tap_hint_lbl.z_index = 14
 	_tap_hint_lbl.text = "แตะหน้าจอเพื่อข้ามอนิเมชัน"
 	_tap_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_tap_hint_lbl.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
@@ -301,10 +308,22 @@ func _build_ui() -> void:
 
 	_screen_flash = ColorRect.new()
 	_screen_flash.name = "ScreenFlash"
+	_screen_flash.z_index = 20
 	_screen_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_screen_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen_flash.color = Color(1.0, 0.94, 0.65, 0.0)
 	add_child(_screen_flash)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if _phase == "slam" or _phase == "fakeout":
+			fast_forward()
+		elif _phase == "revealed":
+			close_cutscene()
 
 
 func _process(delta: float) -> void:
@@ -524,7 +543,9 @@ func _reveal_result() -> void:
 		_grade_banner_lbl.text = "เกรด A โก๋หลังวัง!%s" % banner_suffix
 	else:
 		_grade_banner_lbl.text = "ผลตรวจร่างกาย เกรด %s%s" % [_best_rarity, banner_suffix]
-	_grade_banner_lbl.add_theme_color_override("font_color", rar_col)
+	var banner_col: Color = Color("#334155") if _best_rarity == "C" else rar_col
+	_grade_banner_lbl.add_theme_color_override("font_color", banner_col)
+	_grade_banner_lbl.add_theme_color_override("font_outline_color", Color("#FFFFFF") if _best_rarity == "C" else Color("#111111"))
 
 	var card_bg: Color = Color("#2E1065") if _best_rarity == "MYTHIC" else (Color("#FEF2F2") if _best_rarity == "LEGEND" else (Color("#FFFBEB") if _best_rarity == "S" else Color("#FFFDF5")))
 	_result_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(card_bg, rar_col, 8, 4, 4, 4, 5, 14.0, 12.0, 14.0, 12.0, Vector2(4, 4), Color("#111111")))
