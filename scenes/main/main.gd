@@ -69,6 +69,12 @@ var _promotion_modal: Control = null
 var _item_detail_modal: Control = null
 var _codex_encyclopedia: Control = null
 var _feature_unlock_modal: Control = null
+var _daily_quests_layer: CanvasLayer = null
+var _daily_quests_modal: Control = null
+var _quest_toast_layer: CanvasLayer = null
+var _quest_toast_btn: Button = null
+var _quest_toast_tween: Tween = null
+var _hud_currency_pop_count: int = 0
 var _nav_buttons: Dictionary = {}
 var _nav_red_dots: Dictionary = {}
 var _nav_lock_pills: Dictionary = {}
@@ -121,6 +127,10 @@ func _exit_tree() -> void:
 	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia, _feature_unlock_modal]:
 		if modal_ref != null and is_instance_valid(modal_ref):
 			modal_ref.queue_free()
+	if _daily_quests_layer != null and is_instance_valid(_daily_quests_layer):
+		_daily_quests_layer.queue_free()
+	if _quest_toast_layer != null and is_instance_valid(_quest_toast_layer):
+		_quest_toast_layer.queue_free()
 	_shop_modal = null
 	_black_market_panel = null
 	_welcome_back_modal = null
@@ -128,6 +138,10 @@ func _exit_tree() -> void:
 	_promotion_modal = null
 	_item_detail_modal = null
 	_codex_encyclopedia = null
+	_daily_quests_layer = null
+	_daily_quests_modal = null
+	_quest_toast_layer = null
+	_quest_toast_btn = null
 
 
 func _setup_hud_currency_icons() -> void:
@@ -615,6 +629,9 @@ func _connect_signals() -> void:
 	EventBus.open_promotion_modal_requested.connect(open_promotion_confirm_modal)
 	EventBus.open_item_detail_requested.connect(open_item_detail_modal)
 	EventBus.open_codex_encyclopedia_requested.connect(open_codex_encyclopedia)
+	EventBus.open_daily_quests_requested.connect(open_daily_quests_modal)
+	EventBus.daily_quest_completed.connect(_on_daily_quest_completed_toast)
+	EventBus.hud_currency_pop_requested.connect(_on_hud_currency_pop)
 
 
 func _on_open_character_subtab_requested(subtab_id: String) -> void:
@@ -713,6 +730,10 @@ func _play_sfx(sfx_name: String) -> void:
 
 
 func _select_tab(tab_id: String) -> void:
+	if tab_id == "patrol":
+		tab_id = "soi_patrol"
+	elif tab_id == "social":
+		tab_id = "social_chat"
 	if _active_tab_id != tab_id:
 		_play_sfx("ui_click")
 	_active_tab_id = tab_id
@@ -1287,4 +1308,114 @@ func show_feature_unlock_modal(unlock_data: Dictionary) -> Control:
 
 func get_feature_unlock_modal() -> Control:
 	return _feature_unlock_modal
+
+
+# ==============================================================================
+# PATCH M.1: Guided Daily Quest Modal (CanvasLayer=104), Live Completion Toast,
+#            & Top HUD Gem/Cash Pop VFX
+# ==============================================================================
+
+func open_daily_quests_modal() -> Control:
+	if _daily_quests_modal == null or not is_instance_valid(_daily_quests_modal):
+		_daily_quests_layer = CanvasLayer.new()
+		_daily_quests_layer.name = "DailyQuestsModalLayer"
+		_daily_quests_layer.layer = 104
+		get_tree().root.add_child(_daily_quests_layer)
+		var dq_scene: PackedScene = load("res://scenes/activities/daily_quests_panel.tscn") as PackedScene
+		if dq_scene != null:
+			_daily_quests_modal = dq_scene.instantiate() as Control
+			_daily_quests_layer.add_child(_daily_quests_modal)
+	if _daily_quests_modal != null and _daily_quests_modal.has_method("open_panel"):
+		_daily_quests_modal.call("open_panel")
+	return _daily_quests_modal
+
+
+func get_daily_quests_modal() -> Control:
+	return _daily_quests_modal
+
+
+func _on_daily_quest_completed_toast(quest_info: Dictionary) -> void:
+	if not bool(SaveManager.state.get("onboarding_completed", false)):
+		return
+	_play_sfx("bell")
+	if _quest_toast_layer == null or not is_instance_valid(_quest_toast_layer):
+		_quest_toast_layer = CanvasLayer.new()
+		_quest_toast_layer.name = "DailyQuestToastLayer"
+		_quest_toast_layer.layer = 112
+		get_tree().root.add_child(_quest_toast_layer)
+	if _quest_toast_btn == null or not is_instance_valid(_quest_toast_btn):
+		_quest_toast_btn = Button.new()
+		_quest_toast_btn.name = "DailyQuestCompletionToast"
+		_quest_toast_btn.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		_quest_toast_btn.offset_left = 16.0
+		_quest_toast_btn.offset_right = -16.0
+		_quest_toast_btn.offset_top = -66.0
+		_quest_toast_btn.offset_bottom = -10.0
+		_quest_toast_btn.clip_text = true
+		_quest_toast_btn.add_theme_stylebox_override("normal", UIStyle2499.make_arcade_box(Color("#14532D"), Color("#FACC15"), 10, 3, 3, 3, 4, 12.0, 8.0, 12.0, 8.0, Vector2(2, 3), Color("#111111")))
+		_quest_toast_btn.add_theme_stylebox_override("hover", UIStyle2499.make_arcade_box(Color("#166534"), Color("#FDE047"), 10, 3, 3, 3, 4, 12.0, 8.0, 12.0, 8.0, Vector2(2, 3), Color("#111111")))
+		_quest_toast_btn.add_theme_stylebox_override("pressed", UIStyle2499.make_arcade_box(Color("#15803D"), Color("#FEF08A"), 10, 3, 3, 3, 2, 12.0, 8.0, 12.0, 8.0, Vector2(1, 2), Color("#111111")))
+		_quest_toast_btn.add_theme_font_size_override("font_size", 13)
+		_quest_toast_btn.add_theme_color_override("font_color", Color("#FEF08A"))
+		_quest_toast_btn.add_theme_color_override("font_outline_color", Color("#111111"))
+		_quest_toast_btn.add_theme_constant_override("outline_size", 3)
+		_quest_toast_btn.pressed.connect(func() -> void:
+			_play_sfx("ui_click")
+			_quest_toast_btn.visible = false
+			open_daily_quests_modal()
+		)
+		_quest_toast_layer.add_child(_quest_toast_btn)
+
+	var qname: String = str(quest_info.get("name", "ภารกิจรายวัน"))
+	var cur: int = int(quest_info.get("current", 1))
+	var tgt: int = int(quest_info.get("target", 1))
+	_quest_toast_btn.text = "ภารกิจสำเร็จ: %s (%d/%d)! — แตะเพื่อรับรางวัล" % [qname, cur, tgt]
+	_quest_toast_btn.visible = true
+	_quest_toast_btn.modulate = Color.WHITE
+
+	if _quest_toast_tween != null and _quest_toast_tween.is_valid():
+		_quest_toast_tween.kill()
+
+	if DisplayServer.get_name() == "headless":
+		_quest_toast_btn.offset_top = 10.0
+		_quest_toast_btn.offset_bottom = 66.0
+		return
+
+	_quest_toast_btn.offset_top = -66.0
+	_quest_toast_btn.offset_bottom = -10.0
+	_quest_toast_tween = create_tween()
+	_quest_toast_tween.tween_property(_quest_toast_btn, "offset_top", 10.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_quest_toast_tween.parallel().tween_property(_quest_toast_btn, "offset_bottom", 66.0, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_quest_toast_tween.tween_interval(2.5)
+	_quest_toast_tween.tween_property(_quest_toast_btn, "offset_top", -66.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_quest_toast_tween.parallel().tween_property(_quest_toast_btn, "offset_bottom", -10.0, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_quest_toast_tween.tween_callback(func() -> void:
+		if is_instance_valid(_quest_toast_btn):
+			_quest_toast_btn.visible = false
+	)
+
+
+func get_active_quest_toast() -> Button:
+	return _quest_toast_btn
+
+
+func _on_hud_currency_pop(kind: String) -> void:
+	_hud_currency_pop_count += 1
+	var pill_name: String = "GemPill" if kind == "gems" else "CashPill"
+	var pill: Control = find_child(pill_name, true, false) as Control
+	if pill == null or not is_instance_valid(pill):
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	pill.pivot_offset = pill.size * 0.5
+	var tw: Tween = pill.create_tween()
+	tw.tween_property(pill, "scale", Vector2(1.16, 1.16), 0.08).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(pill, "modulate", Color(1.45, 1.32, 0.72, 1.0), 0.08)
+	tw.tween_property(pill, "scale", Vector2.ONE, 0.16)
+	tw.parallel().tween_property(pill, "modulate", Color.WHITE, 0.16)
+
+
+func get_hud_currency_pop_count() -> int:
+	return _hud_currency_pop_count
+
 

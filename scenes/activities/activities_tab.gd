@@ -490,7 +490,9 @@ func _setup_patch_b_daily_quests() -> void:
 	btn_dq.text = "ภารกิจรายวัน (7 ข้อ / 100 แต้ม) & สมุดบารมี 30 วัน"
 	_style_button(btn_dq, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
 	btn_dq.pressed.connect(func() -> void:
-		if _daily_quests_panel != null and _daily_quests_panel.has_method("open_panel"):
+		if EventBus.open_daily_quests_requested.get_connections().size() > 0:
+			EventBus.open_daily_quests_requested.emit()
+		elif _daily_quests_panel != null and _daily_quests_panel.has_method("open_panel"):
 			_daily_quests_panel.call("open_panel")
 	)
 	parent_vbox.add_child(btn_dq)

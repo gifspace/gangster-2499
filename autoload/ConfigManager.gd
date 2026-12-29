@@ -2139,3 +2139,152 @@ func get_daily_cash_shop_item(item_id: String) -> Dictionary:
 		if str(it.get("id", "")) == item_id:
 			return it
 	return {}
+
+
+# ==============================================================================
+# PATCH M.1: Tier-Gated Body Part Grade Caps & Stage-Specific Boss Loot Tables
+# ==============================================================================
+
+const BODY_PART_GRADE_ORDER: Array[String] = ["C", "B", "A", "S", "LEGEND", "MYTHIC"]
+
+
+func get_body_part_grade_rank(grade: String) -> int:
+	var g: String = grade.strip_edges().to_upper()
+	var idx: int = BODY_PART_GRADE_ORDER.find(g)
+	return idx if idx >= 0 else 0
+
+
+func get_body_part_tier_cap_info(tier_num: int) -> Dictionary:
+	var t: int = clampi(tier_num, 1, 6)
+	var bp_cfg: Dictionary = _config.get("body_parts", {}) as Dictionary
+	var caps_cfg: Dictionary = bp_cfg.get("tier_grade_caps", {}) as Dictionary
+	var weights_cfg: Dictionary = bp_cfg.get("tier_rarity_weights", {}) as Dictionary
+
+	var default_caps: Dictionary = {
+		"1": "B",
+		"2": "A",
+		"3": "S",
+		"4": "LEGEND",
+		"5": "MYTHIC",
+		"6": "MYTHIC",
+	}
+	var default_weights: Dictionary = {
+		"1": {"C": 0.82, "B": 0.18},
+		"2": {"C": 0.58, "B": 0.32, "A": 0.10},
+		"3": {"C": 0.42, "B": 0.36, "A": 0.18, "S": 0.04},
+		"4": {"C": 0.30, "B": 0.36, "A": 0.24, "S": 0.085, "LEGEND": 0.015},
+		"5": {"C": 0.20, "B": 0.32, "A": 0.28, "S": 0.15, "LEGEND": 0.045, "MYTHIC": 0.005},
+		"6": {"C": 0.20, "B": 0.32, "A": 0.28, "S": 0.15, "LEGEND": 0.045, "MYTHIC": 0.005},
+	}
+
+	var tkey: String = str(t)
+	var max_grade: String = str(caps_cfg.get(tkey, default_caps.get(tkey, "B"))).strip_edges().to_upper()
+	var w_var: Variant = weights_cfg.get(tkey, default_weights.get(tkey, {"C": 0.82, "B": 0.18}))
+	var weights: Dictionary = (w_var as Dictionary).duplicate(true) if w_var is Dictionary else {"C": 0.82, "B": 0.18}
+
+	var next_tier: int = 0
+	var next_grade: String = ""
+	for nt in range(t + 1, 7):
+		var ng: String = str(caps_cfg.get(str(nt), default_caps.get(str(nt), "MYTHIC"))).strip_edges().to_upper()
+		if get_body_part_grade_rank(ng) > get_body_part_grade_rank(max_grade):
+			next_tier = nt
+			next_grade = ng
+			break
+
+	var summary_th: String = "เพดานเกรดปัจจุบัน: [%s] • เลื่อนขั้น %d เพื่อปลดล็อก [%s]!" % [max_grade, next_tier, next_grade] if next_tier > 0 else "เพดานเกรดปัจจุบัน: [%s] (ปลดล็อกสูงสุดแล้ว!)" % max_grade
+	return {
+		"tier": t,
+		"max_grade": max_grade,
+		"max_rank": get_body_part_grade_rank(max_grade),
+		"weights": weights,
+		"next_unlock_tier": next_tier,
+		"next_unlock_grade": next_grade,
+		"summary_th": summary_th,
+	}
+
+
+func get_body_part_rarity_weights_for_tier(tier_num: int) -> Dictionary:
+	var info: Dictionary = get_body_part_tier_cap_info(tier_num)
+	return (info.get("weights", {"C": 0.82, "B": 0.18}) as Dictionary).duplicate(true)
+
+
+func clamp_body_part_rarity_to_tier(rarity: String, tier_num: int) -> String:
+	var info: Dictionary = get_body_part_tier_cap_info(tier_num)
+	var max_g: String = str(info.get("max_grade", "B"))
+	var max_rk: int = int(info.get("max_rank", 1))
+	var r: String = rarity.strip_edges().to_upper()
+	var rk: int = get_body_part_grade_rank(r)
+	if rk > max_rk:
+		return max_g
+	return r if BODY_PART_GRADE_ORDER.has(r) else "C"
+
+
+func get_all_stage_districts() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var idle_cfg: Dictionary = _config.get("idle_combat", {}) as Dictionary
+	var list_v: Variant = idle_cfg.get("stage_districts", [])
+	if list_v is Array:
+		for entry in (list_v as Array):
+			if entry is Dictionary:
+				out.append((entry as Dictionary).duplicate(true))
+	return out
+
+
+func get_stage_district_signature_items(stage_num: int) -> Array[Dictionary]:
+	var info: Dictionary = get_stage_district_info(stage_num)
+	var ids_v: Variant = info.get("signature_item_ids", [])
+	var out: Array[Dictionary] = []
+	if ids_v is Array:
+		for iid_v in (ids_v as Array):
+			var it: Dictionary = get_equipment_catalog_item(str(iid_v))
+			if not it.is_empty():
+				out.append(it)
+	return out
+
+
+func roll_stage_boss_loot(stage_num: int, force_full_item: bool = false) -> Dictionary:
+	var st: int = maxi(stage_num, 1)
+	var info: Dictionary = get_stage_district_info(st)
+	var sig_items: Array[Dictionary] = get_stage_district_signature_items(st)
+	var shard_range_v: Variant = info.get("boss_shard_range", [1, 2])
+	var sh_min: int = 1
+	var sh_max: int = 2
+	if shard_range_v is Array and (shard_range_v as Array).size() >= 2:
+		sh_min = maxi(int((shard_range_v as Array)[0]), 1)
+		sh_max = maxi(int((shard_range_v as Array)[1]), sh_min)
+	var shard_count: int = randi_range(sh_min, sh_max)
+
+	var shard_drops: Array[Dictionary] = []
+	if not sig_items.is_empty():
+		var picked_sh: Dictionary = sig_items[randi() % sig_items.size()]
+		shard_drops.append({
+			"item_id": str(picked_sh.get("id", "")),
+			"item_name": str(picked_sh.get("name_th", picked_sh.get("name", ""))),
+			"rarity": str(picked_sh.get("rarity", "C")).to_upper(),
+			"icon_path": str(picked_sh.get("icon_path", "")),
+			"amount": shard_count,
+		})
+
+	var stone_grade: String = str(info.get("enhance_stone_grade", "C")).strip_edges().to_upper()
+	var bonus_stone_grade: String = str(info.get("enhance_stone_bonus_grade", "")).strip_edges().to_upper()
+	if not bonus_stone_grade.is_empty() and randf() < 0.25:
+		stone_grade = bonus_stone_grade
+	var stone_amount: int = randi_range(1, 2)
+
+	var full_rate: float = clampf(float(info.get("boss_full_item_rate", 0.03)), 0.02, 0.04)
+	var full_item: Dictionary = {}
+	if (force_full_item or randf() < full_rate) and not sig_items.is_empty():
+		var picked_full: Dictionary = sig_items[randi() % sig_items.size()]
+		full_item = create_equipment_instance(str(picked_full.get("id", "")))
+
+	return {
+		"stage": st,
+		"district_id": str(info.get("id", "district_1_10")),
+		"district_name": str(info.get("name_th", "ซอยสภากาแฟ 2499")),
+		"shard_drops": shard_drops,
+		"full_item": full_item,
+		"full_item_rate": full_rate,
+		"enhance_stone_grade": stone_grade,
+		"enhance_stone_amount": stone_amount,
+	}
+

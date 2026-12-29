@@ -149,6 +149,16 @@ signal open_promotion_modal_requested()
 signal stat_points_changed(remaining_points: int)
 @warning_ignore("unused_signal")
 signal feature_unlocked(unlock_data: Dictionary)
+@warning_ignore("unused_signal")
+signal daily_quest_completed(quest_info: Dictionary)
+@warning_ignore("unused_signal")
+signal open_daily_quests_requested()
+@warning_ignore("unused_signal")
+signal hud_currency_pop_requested(kind: String)
+@warning_ignore("unused_signal")
+signal open_stage_selector_requested()
+@warning_ignore("unused_signal")
+signal challenge_boss_requested()
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

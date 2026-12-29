@@ -1337,7 +1337,10 @@ func roll_body_parts() -> Dictionary:
 		pity_triggered = "A+"
 	state["pity_counter"] = pity_cur
 
-	var weights: Dictionary = ConfigManager.get_body_part_rarity_weights()
+	var cur_tier: int = maxi(int(state.get("tier", 1)), 1)
+	var cap_info: Dictionary = ConfigManager.get_body_part_tier_cap_info(cur_tier)
+	var tier_max_grade: String = str(cap_info.get("max_grade", "B"))
+	var weights: Dictionary = (cap_info.get("weights", {"C": 0.82, "B": 0.18}) as Dictionary).duplicate(true)
 	var rolled_rarities: Dictionary = {}
 	var has_a_plus: bool = false
 	var has_s_plus: bool = false
@@ -1345,6 +1348,7 @@ func roll_body_parts() -> Dictionary:
 		var rarity: String = ConfigManager.roll_weighted(weights)
 		if rarity.is_empty():
 			rarity = "C"
+		rarity = ConfigManager.clamp_body_part_rarity_to_tier(rarity, cur_tier)
 		rolled_rarities[slot_id] = rarity
 		if rarity in ["A", "S", "LEGEND", "MYTHIC"]:
 			has_a_plus = true
@@ -1354,28 +1358,30 @@ func roll_body_parts() -> Dictionary:
 	var allow_legend_pity: bool = bool(pity_cfg.get("guarantee_legend_or_mythic", false))
 	if pity_triggered == "S+" and not has_s_plus:
 		var target_slot: String = rollable_ids[randi() % rollable_ids.size()]
-		if allow_legend_pity:
+		var pity_r: String = "S"
+		if allow_legend_pity and weights.has("LEGEND"):
 			var s_weights: Dictionary = {
-				"S": float(weights.get("S", 0.07)),
-				"LEGEND": float(weights.get("LEGEND", 0.02)),
+				"S": maxf(float(weights.get("S", 0.04)), 0.01),
+				"LEGEND": float(weights.get("LEGEND", 0.015)),
 			}
-			rolled_rarities[target_slot] = ConfigManager.roll_weighted(s_weights)
-		else:
-			rolled_rarities[target_slot] = "S"
+			pity_r = ConfigManager.roll_weighted(s_weights)
+		rolled_rarities[target_slot] = ConfigManager.clamp_body_part_rarity_to_tier(pity_r, cur_tier)
 	elif pity_triggered == "A+" and not has_a_plus:
 		var target_slot: String = rollable_ids[randi() % rollable_ids.size()]
-		var a_weights: Dictionary = {
-			"A": float(weights.get("A", 0.16)),
-			"S": float(weights.get("S", 0.07)),
-		}
-		if allow_legend_pity:
-			a_weights["LEGEND"] = float(weights.get("LEGEND", 0.02))
-		rolled_rarities[target_slot] = ConfigManager.roll_weighted(a_weights)
+		var a_weights: Dictionary = {}
+		if weights.has("A"):
+			a_weights["A"] = float(weights.get("A", 0.10))
+		if weights.has("S"):
+			a_weights["S"] = float(weights.get("S", 0.04))
+		if allow_legend_pity and weights.has("LEGEND"):
+			a_weights["LEGEND"] = float(weights.get("LEGEND", 0.015))
+		var pity_a_r: String = ConfigManager.roll_weighted(a_weights) if not a_weights.is_empty() else tier_max_grade
+		rolled_rarities[target_slot] = ConfigManager.clamp_body_part_rarity_to_tier(pity_a_r, cur_tier)
 
 	var rolled_summary: Dictionary = {}
 	var highest_tier_hit: String = ""
 	for slot_id in rollable_ids:
-		var rarity: String = str(rolled_rarities.get(slot_id, "C"))
+		var rarity: String = ConfigManager.clamp_body_part_rarity_to_tier(str(rolled_rarities.get(slot_id, "C")), cur_tier)
 		var bonus_range: Array = ConfigManager.get_body_part_stat_bonus_range(rarity)
 		var min_b: int = int(bonus_range[0])
 		var max_b: int = int(bonus_range[1])
@@ -1415,6 +1421,7 @@ func roll_body_parts() -> Dictionary:
 		"pity_triggered": pity_triggered,
 		"pity_counter": pity_cur,
 		"cost": cost,
+		"tier_max_grade": tier_max_grade,
 	}
 
 
@@ -2163,6 +2170,7 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 				"shame"
 			)
 
+	progress_daily_quest("dq_steal", 1)
 	save_game()
 	_emit_stamina_sync()
 	EventBus.steal_completed.emit(result)
@@ -5701,25 +5709,73 @@ func ensure_daily_quests_reset() -> void:
 	var dq: Dictionary = dq_var as Dictionary if dq_var is Dictionary else {}
 	var today: String = _get_today_key()
 	if str(dq.get("day", "")) != today:
-		dq = {"day": today, "progress": {}, "claimed_chests": []}
+		dq = {"day": today, "progress": {}, "claimed_quests": [], "claimed_chests": []}
 		state["daily_quests"] = dq
+	else:
+		if not dq.has("claimed_quests") or not (dq["claimed_quests"] is Array):
+			dq["claimed_quests"] = []
+		if not dq.has("claimed_chests") or not (dq["claimed_chests"] is Array):
+			dq["claimed_chests"] = []
+		state["daily_quests"] = dq
+
+
+func _normalize_daily_quest_id(quest_id: String) -> String:
+	match quest_id:
+		"dq_brawl":
+			return "dq_boss"
+		"dq_spend":
+			return "dq_upgrade_stat"
+		"dq_chat", "dq_share", "dq_help":
+			return "dq_social"
+		_:
+			return quest_id
+
+
+func _get_daily_quest_cfg(quest_id: String) -> Dictionary:
+	var norm_id: String = _normalize_daily_quest_id(quest_id)
+	for q in ConfigManager.get_daily_quests_config():
+		if str(q.get("id", "")) == norm_id:
+			return q
+	return {}
 
 
 func progress_daily_quest(quest_id: String, delta: int = 1) -> Dictionary:
 	ensure_daily_quests_reset()
+	var norm_id: String = _normalize_daily_quest_id(quest_id)
 	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
 	var prog: Dictionary = dq.get("progress", {}) as Dictionary
-	var prev: int = int(prog.get(quest_id, 0))
-	prog[quest_id] = prev + maxi(delta, 1)
+	var target: int = _get_daily_quest_target(norm_id)
+	var prev: int = int(prog.get(norm_id, 0))
+	var next_val: int = prev + maxi(delta, 1)
+	prog[norm_id] = next_val
 	dq["progress"] = prog
 	state["daily_quests"] = dq
 	var status: Dictionary = get_daily_quests_status()
 	EventBus.daily_quests_updated.emit(int(status.get("total_points", 0)))
+	EventBus.badges_refresh_requested.emit()
+
+	# Patch M.1: Emit live completion toast signal the EXACT moment a quest completes!
+	if prev < target and next_val >= target:
+		var q_cfg: Dictionary = _get_daily_quest_cfg(norm_id)
+		if not q_cfg.is_empty():
+			EventBus.daily_quest_completed.emit({
+				"id": norm_id,
+				"name": str(q_cfg.get("name", norm_id)),
+				"current": target,
+				"target": target,
+				"points": int(q_cfg.get("points", 10)),
+				"reward_cash": int(q_cfg.get("reward_cash", 0)),
+				"reward_stone": int(q_cfg.get("reward_stone", 0)),
+			})
 	return status
 
 
 func _get_daily_quest_target(quest_id: String) -> int:
-	match quest_id:
+	var norm_id: String = _normalize_daily_quest_id(quest_id)
+	var q_cfg: Dictionary = _get_daily_quest_cfg(norm_id)
+	if not q_cfg.is_empty() and int(q_cfg.get("target", 0)) > 0:
+		return int(q_cfg.get("target", 1))
+	match norm_id:
 		"dq_steal":
 			return 3
 		"dq_activity":
@@ -5728,14 +5784,21 @@ func _get_daily_quest_target(quest_id: String) -> int:
 			return 1
 
 
+func get_claimable_daily_quest_count() -> int:
+	var st: Dictionary = get_daily_quests_status()
+	return int(st.get("claimable_count", 0))
+
+
 func get_daily_quests_status() -> Dictionary:
 	ensure_daily_quests_reset()
 	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
 	var prog: Dictionary = dq.get("progress", {}) as Dictionary
+	var claimed_quests: Array = dq.get("claimed_quests", []) as Array
 	var claimed_chests: Array = dq.get("claimed_chests", []) as Array
 	var quests_out: Array[Dictionary] = []
 	var total_pts: int = 0
 	var max_pts: int = 0
+	var claimable_count: int = 0
 
 	for q in ConfigManager.get_daily_quests_config():
 		var qid: String = str(q.get("id", ""))
@@ -5743,9 +5806,12 @@ func get_daily_quests_status() -> Dictionary:
 		var target: int = _get_daily_quest_target(qid)
 		var cur: int = int(prog.get(qid, 0))
 		var done: bool = cur >= target
+		var is_claimed: bool = claimed_quests.has(qid)
 		max_pts += pts
 		if done:
 			total_pts += pts
+			if not is_claimed:
+				claimable_count += 1
 		quests_out.append({
 			"id": qid,
 			"name": str(q.get("name", qid)),
@@ -5753,16 +5819,29 @@ func get_daily_quests_status() -> Dictionary:
 			"current": mini(cur, target),
 			"target": target,
 			"done": done,
+			"claimed": is_claimed,
+			"reward_cash": int(q.get("reward_cash", 0)),
+			"reward_stone": int(q.get("reward_stone", 0)),
+			"nav_target": str(q.get("nav_target", "patrol")),
+			"icon_path": str(q.get("icon_path", "res://assets/ui/icon_fight.webp")),
 		})
 
 	var chests_out: Array[Dictionary] = []
 	for ch in ConfigManager.get_daily_quest_chests_config():
 		var req_pts: int = int(ch.get("points", 0))
+		var is_unlocked: bool = total_pts >= req_pts
+		var is_ch_claimed: bool = claimed_chests.has(req_pts)
+		if is_unlocked and not is_ch_claimed:
+			claimable_count += 1
 		chests_out.append({
 			"points": req_pts,
+			"gems": int(ch.get("gems", 0)),
+			"cash": int(ch.get("cash", 0)),
+			"stage_shards": int(ch.get("stage_shards", 0)),
+			"oliang_energy": int(ch.get("oliang_energy", 0)),
 			"reward": str(ch.get("reward", "")),
-			"unlocked": total_pts >= req_pts,
-			"claimed": claimed_chests.has(req_pts),
+			"unlocked": is_unlocked,
+			"claimed": is_ch_claimed,
 		})
 
 	return {
@@ -5770,10 +5849,52 @@ func get_daily_quests_status() -> Dictionary:
 		"chests": chests_out,
 		"total_points": total_pts,
 		"max_points": max_pts,
+		"claimable_count": claimable_count,
 		"battle_pass_level": maxi(int(state.get("battle_pass_level", 1)), 1),
 		"battle_pass_xp": maxi(int(state.get("battle_pass_xp", 0)), 0),
 		"has_battle_pass": bool(state.get("has_battle_pass", false)),
 	}
+
+
+func claim_daily_quest(quest_id: String) -> Dictionary:
+	ensure_daily_quests_reset()
+	var norm_id: String = _normalize_daily_quest_id(quest_id)
+	var q_cfg: Dictionary = _get_daily_quest_cfg(norm_id)
+	if q_cfg.is_empty():
+		return {"ok": false, "reason": "invalid_quest"}
+	var dq: Dictionary = state.get("daily_quests", {}) as Dictionary
+	var prog: Dictionary = dq.get("progress", {}) as Dictionary
+	var claimed_q: Array = dq.get("claimed_quests", []) as Array
+	if claimed_q.has(norm_id):
+		return {"ok": false, "reason": "already_claimed"}
+	var target: int = _get_daily_quest_target(norm_id)
+	if int(prog.get(norm_id, 0)) < target:
+		return {"ok": false, "reason": "not_completed"}
+
+	claimed_q.append(norm_id)
+	dq["claimed_quests"] = claimed_q
+	state["daily_quests"] = dq
+
+	var cash_gain: int = maxi(int(q_cfg.get("reward_cash", 0)), 0)
+	var stone_gain: int = maxi(int(q_cfg.get("reward_stone", 0)), 0)
+	var dist: Dictionary = ConfigManager.get_stage_district_info(get_current_stage())
+	var stone_grade: String = str(dist.get("enhance_stone_grade", "C")).to_upper()
+
+	var rewards: Dictionary = {}
+	if cash_gain > 0:
+		add_cash(cash_gain)
+		rewards["cash"] = cash_gain
+	if stone_gain > 0:
+		add_enhance_stones(stone_grade, stone_gain)
+		rewards["stones"] = stone_gain
+		rewards["stone_grade"] = stone_grade
+	rewards["points"] = int(q_cfg.get("points", 0))
+
+	save_game()
+	var status: Dictionary = get_daily_quests_status()
+	EventBus.daily_quests_updated.emit(int(status.get("total_points", 0)))
+	EventBus.badges_refresh_requested.emit()
+	return {"ok": true, "quest_id": norm_id, "rewards": rewards}
 
 
 func claim_daily_quest_chest(chest_points: int) -> Dictionary:
@@ -5834,8 +5955,47 @@ func claim_daily_quest_chest(chest_points: int) -> Dictionary:
 	state["battle_pass_level"] = clampi(1 + int(floor(float(state["battle_pass_xp"]) / 100.0)), 1, 30)
 	save_game()
 	EventBus.daily_quests_updated.emit(total_pts)
+	EventBus.badges_refresh_requested.emit()
 	EventBus.post_auto_log("เปิดหีบภารกิจรายวัน %d แต้มสำเร็จ! (+%d Gems)" % [chest_points, gems_gain], "quest")
 	return {"ok": true, "chest_points": chest_points, "rewards": reward_summary}
+
+
+func claim_all_daily_quests_and_chests() -> Dictionary:
+	var st: Dictionary = get_daily_quests_status()
+	var total_rewards: Dictionary = {"gems": 0, "cash": 0, "stones": 0, "stone_grade": "C", "shards": 0, "shard_type": "C", "oliang_energy": 0}
+	var claimed_count: int = 0
+
+	for q_v in st.get("quests", []):
+		if q_v is Dictionary:
+			var q: Dictionary = q_v as Dictionary
+			if bool(q.get("done", false)) and not bool(q.get("claimed", false)):
+				var res: Dictionary = claim_daily_quest(str(q.get("id", "")))
+				if bool(res.get("ok", false)):
+					claimed_count += 1
+					var rw: Dictionary = res.get("rewards", {}) as Dictionary
+					total_rewards["cash"] = int(total_rewards["cash"]) + int(rw.get("cash", 0))
+					if int(rw.get("stones", 0)) > 0:
+						total_rewards["stones"] = int(total_rewards["stones"]) + int(rw.get("stones", 0))
+						total_rewards["stone_grade"] = str(rw.get("stone_grade", "C"))
+
+	for ch_v in st.get("chests", []):
+		if ch_v is Dictionary:
+			var ch: Dictionary = ch_v as Dictionary
+			if bool(ch.get("unlocked", false)) and not bool(ch.get("claimed", false)):
+				var cres: Dictionary = claim_daily_quest_chest(int(ch.get("points", 0)))
+				if bool(cres.get("ok", false)):
+					claimed_count += 1
+					var crw: Dictionary = cres.get("rewards", {}) as Dictionary
+					total_rewards["gems"] = int(total_rewards["gems"]) + int(crw.get("gems", 0))
+					total_rewards["cash"] = int(total_rewards["cash"]) + int(crw.get("cash", 0))
+					if int(crw.get("shards", 0)) > 0:
+						total_rewards["shards"] = int(total_rewards["shards"]) + int(crw.get("shards", 0))
+						total_rewards["shard_type"] = str(crw.get("shard_type", "C"))
+					total_rewards["oliang_energy"] = int(total_rewards["oliang_energy"]) + int(crw.get("oliang_energy", 0))
+
+	if claimed_count == 0:
+		return {"ok": false, "reason": "nothing_to_claim"}
+	return {"ok": true, "claimed_count": claimed_count, "rewards": total_rewards}
 
 
 func claim_battle_pass_reward(day_level: int, is_paid: bool = false) -> Dictionary:
@@ -5942,6 +6102,14 @@ func get_current_stage() -> int:
 	return maxi(int(state.get("current_stage", 1)), 1)
 
 
+func get_highest_unlocked_stage() -> int:
+	var cur: int = get_current_stage()
+	var high: int = maxi(int(state.get("highest_stage", cur)), cur)
+	if int(state.get("highest_stage", 0)) < high:
+		state["highest_stage"] = high
+	return high
+
+
 func get_current_wave() -> int:
 	return clampi(int(state.get("current_wave", 1)), 1, 10)
 
@@ -5955,22 +6123,52 @@ func set_current_wave(wave_num: int) -> int:
 func advance_stage() -> int:
 	var next_stage: int = get_current_stage() + 1
 	state["current_stage"] = next_stage
+	state["highest_stage"] = maxi(get_highest_unlocked_stage(), next_stage)
 	state["current_wave"] = 1
 	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(next_stage)
-	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle & เรต Shard เพิ่มขึ้น!)"% next_stage, "stage")
+	EventBus.post_auto_log("ผ่านด่าน! เลื่อนขึ้นสู่ Stage %d (รายได้ Idle & เรต Shard เพิ่มขึ้น!)" % next_stage, "stage")
 	return next_stage
 
 
 func set_current_stage(stage_num: int) -> int:
 	var target: int = maxi(stage_num, 1)
 	state["current_stage"] = target
+	state["highest_stage"] = maxi(get_highest_unlocked_stage(), target)
 	state["current_wave"] = 1
 	recalculate_stats()
 	save_game()
 	EventBus.stage_changed.emit(target)
 	return target
+
+
+func select_stage_for_farming(stage_num: int) -> Dictionary:
+	var high: int = get_highest_unlocked_stage()
+	var target: int = maxi(stage_num, 1)
+	if target > high:
+		return {"ok": false, "reason": "stage_locked", "highest_stage": high, "requested": target}
+	state["current_stage"] = target
+	state["current_wave"] = 1
+	recalculate_stats()
+	save_game()
+	EventBus.stage_changed.emit(target)
+	var dist: Dictionary = ConfigManager.get_stage_district_info(target)
+	EventBus.post_auto_log("ย้ายไปฟาร์มบอส Stage %d (%s)!" % [target, str(dist.get("name_th", ""))], "stage")
+	return {"ok": true, "stage": target, "highest_stage": high, "is_old_stage": target < high}
+
+
+func return_to_highest_stage() -> Dictionary:
+	return select_stage_for_farming(get_highest_unlocked_stage())
+
+
+func is_auto_boss_farm_enabled() -> bool:
+	return bool(state.get("auto_boss_farm", false))
+
+
+func set_auto_boss_farm_enabled(enabled: bool) -> void:
+	state["auto_boss_farm"] = enabled
+	save_game()
 
 
 func get_unlocked_move_slot_count() -> int:
@@ -6473,7 +6671,7 @@ func upgrade_crew_member(crew_id: String) -> Dictionary:
 	var milestone_hit: int = _detect_milestone_crossed(prev_lv, new_lv)
 	var milestone_mult: int = int(power_info.get("milestone_mult", 1))
 
-	progress_daily_quest("dq_spend", 1)
+	progress_daily_quest("dq_crew_bid", 1)
 	save_game()
 	EventBus.gang_crew_changed.emit(crew_dict.duplicate(true))
 	EventBus.cash_sinks_updated.emit()
@@ -6813,7 +7011,7 @@ func bid_hire_mercenary(merc_id: String) -> Dictionary:
 		hired_ids.append(merc_id)
 	state["hired_mercenary_ids"] = hired_ids
 
-	progress_daily_quest("dq_spend", 1)
+	progress_daily_quest("dq_crew_bid", 1)
 	save_game()
 
 	var mname: String = str(entry.get("name", merc_id))
@@ -7417,6 +7615,7 @@ func merge_equipment_stars(uid_a: String, uid_b: String) -> Dictionary:
 			"equipment"
 		)
 
+	progress_daily_quest("dq_forge", 1)
 	return {
 		"ok": true,
 		"item": item_a.duplicate(true),
@@ -7549,6 +7748,7 @@ func enhance_equipment(item_uid: String, override_roll: float = -1.0) -> Diction
 	state["inventory"] = inv
 	_sync_inventory_item_to_equipped(item)
 	recalculate_stats()
+	progress_daily_quest("dq_forge", 1)
 	save_game()
 	EventBus.inventory_changed.emit(inv)
 
@@ -7649,7 +7849,10 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 		return {"ok": false, "reason": "slot_locked", "slot_id": clean_slot}
 
 	var clean_curr: String = currency.strip_edges().to_lower()
-	var cfg: Dictionary = ConfigManager.get_single_part_reroll_config()
+	var cur_tier: int = maxi(int(state.get("tier", 1)), 1)
+	var cap_info: Dictionary = ConfigManager.get_body_part_tier_cap_info(cur_tier)
+	var tier_max_grade: String = str(cap_info.get("max_grade", "B"))
+	var tier_weights: Dictionary = (cap_info.get("weights", {"C": 0.82, "B": 0.18}) as Dictionary).duplicate(true)
 	var cost: int = 0
 	var rolled_rarity: String = "C"
 	var pity_triggered: String = ""
@@ -7663,10 +7866,10 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 		var rec: Dictionary = _ensure_single_part_cash_reroll_today()
 		rec["count"] = int(rec.get("count", 0)) + 1
 		state["single_part_cash_reroll"] = rec
-		var cash_weights: Dictionary = cfg.get("cash_rarity_weights", {"C": 0.5, "B": 0.32, "A": 0.165, "S": 0.015}) as Dictionary
-		rolled_rarity = ConfigManager.roll_weighted(cash_weights)
-		if rolled_rarity.is_empty() or not (rolled_rarity in ["C", "B", "A", "S"]):
+		rolled_rarity = ConfigManager.roll_weighted(tier_weights)
+		if rolled_rarity.is_empty():
 			rolled_rarity = "C"
+		rolled_rarity = ConfigManager.clamp_body_part_rarity_to_tier(rolled_rarity, cur_tier)
 	elif clean_curr == "gems":
 		cost = get_single_part_gem_reroll_cost()
 		if int(state.get("gems", 0)) < cost:
@@ -7684,20 +7887,25 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 			pity_triggered = "A+"
 		state["pity_counter"] = pity_cur
 
-		var gem_weights: Dictionary = cfg.get("gem_rarity_weights", {"C": 0.25, "B": 0.3, "A": 0.27, "S": 0.14, "LEGEND": 0.04}) as Dictionary
-		rolled_rarity = ConfigManager.roll_weighted(gem_weights)
+		rolled_rarity = ConfigManager.roll_weighted(tier_weights)
 		if rolled_rarity.is_empty():
 			rolled_rarity = "C"
+		rolled_rarity = ConfigManager.clamp_body_part_rarity_to_tier(rolled_rarity, cur_tier)
 		var allow_legend_pity: bool = bool(pity_cfg.get("guarantee_legend_or_mythic", false))
-		if pity_triggered == "S+" and not (rolled_rarity in ["S", "LEGEND"]):
-			if allow_legend_pity:
-				rolled_rarity = ConfigManager.roll_weighted({"S": 0.78, "LEGEND": 0.22})
-			else:
-				rolled_rarity = "S"
-		elif pity_triggered == "A+" and not (rolled_rarity in ["A", "S", "LEGEND"]):
-			rolled_rarity = ConfigManager.roll_weighted({"A": 0.65, "S": 0.35})
+		if pity_triggered == "S+" and not (rolled_rarity in ["S", "LEGEND", "MYTHIC"]):
+			var s_pity: String = "S"
+			if allow_legend_pity and tier_weights.has("LEGEND"):
+				s_pity = ConfigManager.roll_weighted({"S": 0.85, "LEGEND": 0.15})
+			rolled_rarity = ConfigManager.clamp_body_part_rarity_to_tier(s_pity, cur_tier)
+		elif pity_triggered == "A+" and not (rolled_rarity in ["A", "S", "LEGEND", "MYTHIC"]):
+			var a_pity: String = "A"
+			if tier_weights.has("S"):
+				a_pity = ConfigManager.roll_weighted({"A": 0.82, "S": 0.18})
+			rolled_rarity = ConfigManager.clamp_body_part_rarity_to_tier(a_pity, cur_tier)
 	else:
 		return {"ok": false, "reason": "invalid_currency"}
+
+	rolled_rarity = ConfigManager.clamp_body_part_rarity_to_tier(rolled_rarity, cur_tier)
 
 	var bonus_range: Array = ConfigManager.get_body_part_stat_bonus_range(rolled_rarity)
 	var rolled_bonus: float = float(randi_range(int(bonus_range[0]), int(bonus_range[1])))
@@ -7747,6 +7955,7 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 		"prev_part": prev_part_copy,
 		"part": new_part.duplicate(true),
 		"rarity": rolled_rarity,
+		"tier_max_grade": tier_max_grade,
 		"pity_triggered": pity_triggered,
 		"pity_counter": pity_cur,
 		"cash_rolls_today": get_single_part_cash_reroll_count_today(),
@@ -8033,18 +8242,14 @@ func has_character_attention_badge() -> bool:
 
 
 func has_activities_attention_badge() -> bool:
+	if get_claimable_daily_quest_count() > 0:
+		return true
 	if not is_feature_unlocked("activities_jobs"):
 		return false
 	if get_free_envelope_cooldown_remaining() <= 0.0:
 		return true
 	if can_claim_soi_roll_call():
 		return true
-	var dq: Dictionary = get_daily_quests_status()
-	for chest_var in dq.get("chests", []):
-		if chest_var is Dictionary:
-			var ch: Dictionary = chest_var as Dictionary
-			if bool(ch.get("unlocked", false)) and not bool(ch.get("claimed", false)):
-				return true
 	return false
 
 
@@ -8170,6 +8375,7 @@ func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
 	var milestone_mult: int = ConfigManager.compute_milestone_multiplier(new_lv)
 
 	recalculate_stats()
+	progress_daily_quest("dq_upgrade_stat", 1)
 	save_game()
 	var total_val: int = int(computed_stats.get(clean_key, new_lv))
 	EventBus.stat_points_changed.emit(int(state["stat_points"]))

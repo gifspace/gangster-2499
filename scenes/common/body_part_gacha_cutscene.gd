@@ -20,11 +20,13 @@ const GRADE_RANK: Dictionary = {
 }
 
 var _dim_bg: ColorRect = null
+var _spotlight_poly: Polygon2D = null
 var _beam_poly: Polygon2D = null
 var _sunburst_root: Node2D = null
 var _burst_particles: CPUParticles2D = null
 var _stage_holder: Control = null
 var _dossier_card: PanelContainer = null
+var _dossier_crack_lines: Node2D = null
 var _dossier_title: Label = null
 var _dossier_stamp: Label = null
 var _dossier_sub: Label = null
@@ -52,7 +54,7 @@ var _ray_speed: float = 1.6
 
 
 func _ready() -> void:
-	name = "BodyPartGachaCutscene"
+	name = "BodyPartGachaModal"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
@@ -63,9 +65,21 @@ func _build_ui() -> void:
 	_dim_bg = ColorRect.new()
 	_dim_bg.name = "DimBg"
 	_dim_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_dim_bg.color = Color(0.05, 0.03, 0.03, 0.88)
+	_dim_bg.color = Color(0.03, 0.02, 0.04, 0.92)
 	_dim_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_dim_bg)
+
+	# Dark dramatic spotlight cone focusing center stage
+	_spotlight_poly = Polygon2D.new()
+	_spotlight_poly.name = "DarkSpotlightCone"
+	_spotlight_poly.polygon = PackedVector2Array([
+		Vector2(180.0, 0.0),
+		Vector2(360.0, 0.0),
+		Vector2(500.0, 960.0),
+		Vector2(40.0, 960.0),
+	])
+	_spotlight_poly.color = Color(1.0, 0.94, 0.72, 0.14)
+	add_child(_spotlight_poly)
 
 	_sunburst_root = Node2D.new()
 	_sunburst_root.name = "SunburstRoot"
@@ -101,15 +115,15 @@ func _build_ui() -> void:
 	_burst_particles.position = Vector2(270.0, 440.0)
 	_burst_particles.emitting = false
 	_burst_particles.one_shot = true
-	_burst_particles.amount = 42
+	_burst_particles.amount = 48
 	_burst_particles.lifetime = 0.85
 	_burst_particles.explosiveness = 0.92
 	_burst_particles.spread = 180.0
 	_burst_particles.gravity = Vector2(0, 190)
-	_burst_particles.initial_velocity_min = 90.0
-	_burst_particles.initial_velocity_max = 270.0
+	_burst_particles.initial_velocity_min = 95.0
+	_burst_particles.initial_velocity_max = 290.0
 	_burst_particles.scale_amount_min = 3.0
-	_burst_particles.scale_amount_max = 7.0
+	_burst_particles.scale_amount_max = 7.5
 	_burst_particles.color = Color("#FDE047")
 	add_child(_burst_particles)
 
@@ -158,6 +172,28 @@ func _build_ui() -> void:
 	_dossier_sub.add_theme_font_size_override("font_size", 14)
 	_dossier_sub.add_theme_color_override("font_color", Color("#44403C"))
 	d_vb.add_child(_dossier_sub)
+
+	# Fake-out crack shatter lightning lines overlaid on the dossier card!
+	_dossier_crack_lines = Node2D.new()
+	_dossier_crack_lines.name = "FakeoutCrackLines"
+	_dossier_crack_lines.visible = false
+	_dossier_card.add_child(_dossier_crack_lines)
+	var crack_paths: Array = [
+		PackedVector2Array([Vector2(185, 0), Vector2(168, 56), Vector2(204, 108), Vector2(174, 162), Vector2(196, 220)]),
+		PackedVector2Array([Vector2(0, 96), Vector2(92, 118), Vector2(185, 108), Vector2(278, 86), Vector2(370, 128)]),
+		PackedVector2Array([Vector2(44, 0), Vector2(126, 74), Vector2(185, 108), Vector2(256, 158), Vector2(332, 220)]),
+	]
+	for cp in crack_paths:
+		var glow_l := Line2D.new()
+		glow_l.points = cp
+		glow_l.width = 7.0
+		glow_l.default_color = Color("#FDE047")
+		_dossier_crack_lines.add_child(glow_l)
+		var core_l := Line2D.new()
+		core_l.points = cp
+		core_l.width = 3.0
+		core_l.default_color = Color("#FFFFFF")
+		_dossier_crack_lines.add_child(core_l)
 
 	# Phase 3: Crisp Kunio Arcade Result Reveal Card
 	var center := CenterContainer.new()
@@ -300,7 +336,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func has_fakeout_for_rarity(rarity: String) -> bool:
 	var r: String = rarity.strip_edges().to_upper()
-	return r in ["S", "LEGEND", "MYTHIC"]
+	return r in ["A", "S", "LEGEND", "MYTHIC"]
 
 
 func was_fakeout_triggered() -> bool:
@@ -315,7 +351,7 @@ func get_canvas_layer() -> int:
 	var p: Node = get_parent()
 	if p is CanvasLayer:
 		return (p as CanvasLayer).layer
-	return 105
+	return 108
 
 
 func open_cutscene(payload: Dictionary) -> Dictionary:
@@ -346,39 +382,45 @@ func open_cutscene(payload: Dictionary) -> Dictionary:
 	_beam_poly.visible = false
 	_sunburst_root.visible = false
 	_burst_particles.emitting = false
+	if _dossier_crack_lines != null:
+		_dossier_crack_lines.visible = false
 	_tap_hint_lbl.visible = true
 	_screen_flash.color = Color(1.0, 0.94, 0.65, 0.0)
 
 	_dossier_card.visible = true
 	_dossier_card.position = Vector2(85.0, -240.0)
-	_dossier_card.rotation_degrees = -6.0
-	_dossier_card.scale = Vector2(1.05, 1.05)
+	_dossier_card.rotation_degrees = -12.0
+	_dossier_card.scale = Vector2(0.88, 0.88)
 	_dossier_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#D6B683"), Color("#111111"), 8, 4, 4, 4, 6, 16.0, 14.0, 16.0, 14.0, Vector2(4, 4), Color("#78350F")))
 	_dossier_stamp.text = "[ ลับสุดยอด • ตรวจร่างกาย ]"
 	_dossier_stamp.add_theme_color_override("font_color", Color("#D92D20"))
 	_dossier_sub.text = "กำลังฉีกแฟ้มประวัติ 2499..."
 
-	_play_sfx("gacha_tick")
+	_play_sfx_pitched("gacha_tick", 0.92)
 
 	if DisplayServer.get_name() == "headless":
 		_fakeout_triggered = has_fakeout_for_rarity(_best_rarity)
 		_reveal_result()
 		return {"ok": true, "rarity": _best_rarity, "fakeout": _fakeout_triggered, "layer": get_canvas_layer()}
 
-	# Step 1 (~0.55s): Manila police dossier slams onto screen & shakes
+	# Step 1 (~0.62s): Manila police dossier spins/slams into spotlight & shakes with rising pitch SFX
 	_tween = create_tween()
 	_tween.tween_property(_dossier_card, "position:y", 335.0, 0.16).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
 	_tween.parallel().tween_property(_dossier_card, "rotation_degrees", 0.0, 0.16)
+	_tween.parallel().tween_property(_dossier_card, "scale", Vector2(1.06, 1.06), 0.16)
 	_tween.tween_callback(func() -> void:
 		_trigger_shake(7.5, 0.18)
 		_play_sfx("punch")
 	)
-	_tween.tween_property(_dossier_card, "rotation_degrees", -5.0, 0.07)
-	_tween.tween_property(_dossier_card, "rotation_degrees", 6.0, 0.07)
-	_tween.tween_property(_dossier_card, "rotation_degrees", -7.0, 0.06)
+	_tween.tween_property(_dossier_card, "rotation_degrees", -7.0, 0.065)
+	_tween.tween_callback(func() -> void: _play_sfx_pitched("gacha_tick", 1.12))
+	_tween.tween_property(_dossier_card, "rotation_degrees", 8.0, 0.065)
+	_tween.tween_callback(func() -> void: _play_sfx_pitched("gacha_tick", 1.32))
+	_tween.tween_property(_dossier_card, "rotation_degrees", -9.0, 0.06)
+	_tween.tween_callback(func() -> void: _play_sfx_pitched("gacha_tick", 1.54))
 	_tween.tween_property(_dossier_card, "rotation_degrees", 0.0, 0.06)
-	_tween.parallel().tween_property(_dossier_card, "scale", Vector2(1.12, 0.92), 0.10)
-	# Step 2: Tear open with beam (or Blue [A] fake-out for S / LEGEND / MYTHIC!)
+	_tween.parallel().tween_property(_dossier_card, "scale", Vector2(1.14, 0.90), 0.09)
+	# Step 2: Burst of light beams (or dramatic Fake-Out crack for A+ / S / LEGEND / MYTHIC!)
 	_tween.tween_callback(_begin_tear_or_fakeout)
 	return {"ok": true, "rarity": _best_rarity, "fakeout": has_fakeout_for_rarity(_best_rarity), "layer": get_canvas_layer()}
 
@@ -391,27 +433,34 @@ func _begin_tear_or_fakeout() -> void:
 	_sunburst_root.visible = true
 
 	if has_fakeout_for_rarity(_best_rarity):
-		# Dramatic Fake-Out Twist: flashes Blue [A] -> pauses 0.35s -> heavy shake -> shatters to Gold/Crimson/Rainbow!
+		# Dramatic Fake-Out Crack: flashes Green/Blue -> cracks open with lightning lines ->
+		# shatters into Gold/Purple/Rainbow with heavy screen shake!
 		_phase = "fakeout"
 		_fakeout_triggered = true
-		var blue_a := Color("#3B82F6")
-		_beam_poly.color = Color(blue_a.r, blue_a.g, blue_a.b, 0.62)
-		_sunburst_root.modulate = Color(blue_a.r, blue_a.g, blue_a.b, 0.55)
-		_dossier_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#DBEAFE"), blue_a, 8, 4, 4, 4, 6, 16.0, 14.0, 16.0, 14.0, Vector2(4, 4), Color("#1E3A8A")))
-		_dossier_stamp.text = "[ เกรด A ... เดี๋ยวก่อน!! ]"
-		_dossier_stamp.add_theme_color_override("font_color", Color("#1D4ED8"))
-		_dossier_sub.text = "ออร่าทะลุแฟ้ม! มันกำลังแตกตัว!!"
-		_flash(Color(0.35, 0.60, 1.0, 0.58), 0.25)
-		_trigger_shake(6.0, 0.20)
+		var is_a_only: bool = (_best_rarity == "A")
+		var fake_col: Color = Color("#22C55E") if is_a_only else Color("#3B82F6")
+		var fake_bg: Color = Color("#DCFCE7") if is_a_only else Color("#DBEAFE")
+		var fake_label: String = "[ เกรด B ... เดี๋ยวก่อน!! ]" if is_a_only else "[ เกรด A ... เดี๋ยวก่อน!! ]"
+		_beam_poly.color = Color(fake_col.r, fake_col.g, fake_col.b, 0.62)
+		_sunburst_root.modulate = Color(fake_col.r, fake_col.g, fake_col.b, 0.55)
+		_dossier_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(fake_bg, fake_col, 8, 4, 4, 4, 6, 16.0, 14.0, 16.0, 14.0, Vector2(4, 4), Color("#1E3A8A")))
+		_dossier_stamp.text = fake_label
+		_dossier_stamp.add_theme_color_override("font_color", fake_col.darkened(0.25))
+		_dossier_sub.text = "รอยร้าวสีทองทะลุแฟ้ม! มันกำลังแตกตัว!!"
+		if _dossier_crack_lines != null:
+			_dossier_crack_lines.visible = true
+		_flash(Color(fake_col.r, fake_col.g, fake_col.b, 0.56), 0.24)
+		_trigger_shake(8.0, 0.24)
 		_play_sfx("loupe_shimmer")
 
 		_tween = create_tween()
-		_tween.tween_interval(0.35)
+		_tween.tween_interval(0.36)
 		_tween.tween_callback(func() -> void:
-			_trigger_shake(15.0, 0.32)
+			_trigger_shake(16.0, 0.34)
 			_play_sfx("cheat_death_gong")
-			_flash(Color(rar_col.r, rar_col.g, rar_col.b, 0.88), 0.42)
-			_fire_burst(rar_col, 56, 290.0)
+			var shatter_col: Color = Color("#C084FC") if _best_rarity == "MYTHIC" else rar_col
+			_flash(Color(shatter_col.r, shatter_col.g, shatter_col.b, 0.90), 0.44)
+			_fire_burst(shatter_col, 62, 310.0)
 			_reveal_result()
 		)
 	else:
@@ -594,4 +643,12 @@ func _trigger_shake(mag: float, dur: float) -> void:
 func _play_sfx(sfx_name: String) -> void:
 	var am: Node = get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", sfx_name)
+
+
+func _play_sfx_pitched(sfx_name: String, pitch_val: float) -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx_pitched"):
+		am.call("play_sfx_pitched", sfx_name, pitch_val)
+	elif am != null and am.has_method("play_sfx"):
 		am.call("play_sfx", sfx_name)

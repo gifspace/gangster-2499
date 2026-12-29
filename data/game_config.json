@@ -420,11 +420,11 @@
       }
     },
     "rarity_weights": {
-      "C": 0.45,
-      "B": 0.3,
-      "A": 0.16,
-      "S": 0.07,
-      "LEGEND": 0.02
+      "C": 0.3,
+      "B": 0.36,
+      "A": 0.24,
+      "S": 0.085,
+      "LEGEND": 0.015
     },
     "counts_per_part": {
       "C": 3,
@@ -761,6 +761,54 @@
           "aura_color": "#A855F7",
           "flavor_name": "มหาอักขระมังกรฟ้าเจ้าพ่อ 2499"
         }
+      }
+    },
+    "tier_grade_caps": {
+      "1": "B",
+      "2": "A",
+      "3": "S",
+      "4": "LEGEND",
+      "5": "MYTHIC",
+      "6": "MYTHIC"
+    },
+    "tier_rarity_weights": {
+      "1": {
+        "C": 0.82,
+        "B": 0.18
+      },
+      "2": {
+        "C": 0.58,
+        "B": 0.32,
+        "A": 0.1
+      },
+      "3": {
+        "C": 0.42,
+        "B": 0.36,
+        "A": 0.18,
+        "S": 0.04
+      },
+      "4": {
+        "C": 0.3,
+        "B": 0.36,
+        "A": 0.24,
+        "S": 0.085,
+        "LEGEND": 0.015
+      },
+      "5": {
+        "C": 0.2,
+        "B": 0.32,
+        "A": 0.28,
+        "S": 0.15,
+        "LEGEND": 0.045,
+        "MYTHIC": 0.005
+      },
+      "6": {
+        "C": 0.2,
+        "B": 0.32,
+        "A": 0.28,
+        "S": 0.15,
+        "LEGEND": 0.045,
+        "MYTHIC": 0.005
       }
     }
   },
@@ -2596,39 +2644,74 @@
     },
     "daily_quests": [
       {
-        "id": "dq_chat",
-        "name": "พิมพ์คุยหรือกดรีแอ็กชันในแชตซอย 1 ครั้ง",
-        "points": 15
-      },
-      {
-        "id": "dq_share",
-        "name": "กดแชร์การ์ด/ลิงก์ลง Telegram 1 ครั้ง",
-        "points": 15
-      },
-      {
         "id": "dq_steal",
-        "name": "กดขโมยในฉากเดินซอย 3 ครั้ง",
-        "points": 15
+        "name": "ล้วงกระเป๋าในซอย 3 ครั้ง",
+        "target": 3,
+        "points": 15,
+        "reward_cash": 1000,
+        "reward_stone": 0,
+        "nav_target": "patrol",
+        "icon_path": "res://assets/ui/icon_steal.webp"
+      },
+      {
+        "id": "dq_boss",
+        "name": "ปราบบอสด่าน 1 ตัว",
+        "target": 1,
+        "points": 20,
+        "reward_cash": 1500,
+        "reward_stone": 1,
+        "nav_target": "patrol_boss",
+        "icon_path": "res://assets/ui/icon_fight.webp"
       },
       {
         "id": "dq_activity",
-        "name": "กดป็อปอัปเงินหรือกิจกรรมคูลดาวน์ 2 ครั้ง",
-        "points": 15
+        "name": "ทำกิจกรรมซอย 2 ครั้ง",
+        "target": 2,
+        "points": 15,
+        "reward_cash": 1200,
+        "reward_stone": 0,
+        "nav_target": "activities",
+        "icon_path": "res://assets/ui/nav_jobs.webp"
       },
       {
-        "id": "dq_brawl",
-        "name": "ลงเวทีมวยสนามหรือร่วมทัพยกพวกตี 1 ครั้ง",
-        "points": 20
+        "id": "dq_upgrade_stat",
+        "name": "อัปสเตตัส / สกิล 1 ครั้ง",
+        "target": 1,
+        "points": 15,
+        "reward_cash": 1000,
+        "reward_stone": 0,
+        "nav_target": "avatar_status",
+        "icon_path": "res://assets/ui/nav_hero.webp"
       },
       {
-        "id": "dq_spend",
-        "name": "ใช้เงินเกมฝึก Stat / อัปกิจการ / ร้านโชห่วย 1 ครั้ง",
-        "points": 10
+        "id": "dq_forge",
+        "name": "ตีบวก / ผสมดาว 1 ครั้ง",
+        "target": 1,
+        "points": 15,
+        "reward_cash": 1000,
+        "reward_stone": 1,
+        "nav_target": "avatar_bag",
+        "icon_path": "res://assets/ui/stone_c.webp"
       },
       {
-        "id": "dq_help",
-        "name": "กดช่วยเพื่อนซ่อมร้านหรือเช็กชื่อรวมพล 1 ครั้ง",
-        "points": 10
+        "id": "dq_crew_bid",
+        "name": "อัป / ประมูลลูกน้อง 1 ครั้ง",
+        "target": 1,
+        "points": 10,
+        "reward_cash": 1000,
+        "reward_stone": 0,
+        "nav_target": "avatar_crew",
+        "icon_path": "res://assets/ui/nav_brawl.webp"
+      },
+      {
+        "id": "dq_social",
+        "name": "แชร์ซอย / เช็กชื่อ 1 ครั้ง",
+        "target": 1,
+        "points": 10,
+        "reward_cash": 800,
+        "reward_stone": 0,
+        "nav_target": "social",
+        "icon_path": "res://assets/ui/nav_chat.webp"
       }
     ],
     "daily_quest_chests": [
@@ -3208,35 +3291,140 @@
         "max_stage": 10,
         "id": "district_1_10",
         "name_th": "ซอยสภากาแฟ 2499",
-        "bg_path": "res://assets/bg/soi_1956_bg.webp"
+        "zone_short_th": "ด่าน 1–10 • ซอยสภากาแฟ",
+        "bg_path": "res://assets/bg/soi_1956_bg.webp",
+        "enhance_stone_grade": "C",
+        "boss_full_item_rate": 0.025,
+        "boss_shard_range": [
+          1,
+          2
+        ],
+        "loot_desc_th": "ดรอปเศษ/ไอเทมเกรด C–B (อาวุธเริ่มต้น, เสื้อผ้า, พระพื้นฐาน) + หินตีบวก C",
+        "signature_item_ids": [
+          "wp_bamboo_stick",
+          "wp_glass_bottle",
+          "dr_white_tee_2499",
+          "dr_rubber_flipflops",
+          "am_sai_sin_soi",
+          "am_clay_coin_2499",
+          "am_yantra_cloth_red",
+          "fx_old_bicycle",
+          "wp_iron_pipe",
+          "dr_floral_shirt",
+          "am_wooden_salika"
+        ]
       },
       {
         "min_stage": 11,
         "max_stage": 20,
         "id": "district_11_20",
         "name_th": "ตลาดสดริมคลอง & ท่าเรือไม้ 2499",
-        "bg_path": "res://assets/bg/bg_stage_11_20.webp"
+        "zone_short_th": "ด่าน 11–20 • ตลาดสด / ท่าเรือ",
+        "bg_path": "res://assets/bg/bg_stage_11_20.webp",
+        "enhance_stone_grade": "B",
+        "boss_full_item_rate": 0.03,
+        "boss_shard_range": [
+          1,
+          2
+        ],
+        "loot_desc_th": "ดรอปไอเทมซิกเนเจอร์เกรด B (ท่อแป๊บ/โซ่, เสื้อเชิ้ตลายดอก, ตะกรุดทองแดง) + หินตีบวก B",
+        "signature_item_ids": [
+          "wp_iron_pipe",
+          "wp_chain_whip",
+          "dr_floral_shirt",
+          "dr_canvas_kicks",
+          "am_copper_takrut",
+          "am_wooden_salika",
+          "am_old_locket_soi",
+          "fx_samlor_pedal",
+          "fx_boom_megaphone"
+        ]
       },
       {
         "min_stage": 21,
         "max_stage": 30,
         "id": "district_21_30",
         "name_th": "หน้าโรงหนังเก่า & งานวัดยามเย็น",
-        "bg_path": "res://assets/bg/bg_stage_21_30.webp"
+        "zone_short_th": "ด่าน 21–30 • โรงหนัง / งานวัด",
+        "bg_path": "res://assets/bg/bg_stage_21_30.webp",
+        "enhance_stone_grade": "A",
+        "boss_full_item_rate": 0.035,
+        "boss_shard_range": [
+          1,
+          2
+        ],
+        "loot_desc_th": "ดรอปไอเทมซิกเนเจอร์เกรด A (แว่นกันแดด, พระเครื่อง A, อาวุธตีไกล/ไม้คิว) + หินตีบวก A",
+        "signature_item_ids": [
+          "dr_aviator_shades",
+          "dr_denim_vest",
+          "am_silver_naga_2499",
+          "am_silver_kuman_lucky",
+          "am_silver_hanuman",
+          "wp_snooker_cue",
+          "wp_brass_knuckles",
+          "fx_tuk_tuk_2499",
+          "fx_alley_lookout"
+        ]
       },
       {
         "min_stage": 31,
         "max_stage": 40,
         "id": "district_31_40",
         "name_th": "ย่านเยาวราช 2499 ยามค่ำ",
-        "bg_path": "res://assets/bg/bg_stage_31_40.webp"
+        "zone_short_th": "ด่าน 31–40 • เยาวราชกลางคืน",
+        "bg_path": "res://assets/bg/bg_stage_31_40.webp",
+        "enhance_stone_grade": "S",
+        "boss_full_item_rate": 0.035,
+        "boss_shard_range": [
+          1,
+          2
+        ],
+        "loot_desc_th": "ดรอปไอเทมเกรด S (ช้างดาวทอง, ไม้เบสบอลหนาม, แว่นเรย์แบน 2499, พระหายาก) + หินตีบวก S",
+        "signature_item_ids": [
+          "wp_gold_sandal",
+          "wp_barbed_bat",
+          "dr_rayban_2499",
+          "dr_street_sneakers",
+          "am_tiger_takrut",
+          "am_lucky_charm",
+          "am_luangpho_wai",
+          "fx_vespa_1956",
+          "fx_transistor_radio"
+        ]
       },
       {
         "min_stage": 41,
         "max_stage": 9999,
         "id": "district_41_plus",
         "name_th": "คฤหาสน์เจ้าพ่อ & ท่าเรือมืด 2499",
-        "bg_path": "res://assets/bg/bg_stage_41_plus.webp"
+        "zone_short_th": "ด่าน 41+ • คฤหาสน์เจ้าพ่อ",
+        "bg_path": "res://assets/bg/bg_stage_41_plus.webp",
+        "enhance_stone_grade": "LEGEND",
+        "enhance_stone_bonus_grade": "MYTHIC",
+        "boss_full_item_rate": 0.04,
+        "boss_shard_range": [
+          1,
+          2
+        ],
+        "loot_desc_th": "ดรอปไอเทมระดับ LEGEND & MYTHIC (กีตาร์ทอง, ลูกซองเจ้าพ่อ, เบญจภาคี, สูทขาว) + หิน L/M",
+        "signature_item_ids": [
+          "wp_gold_guitar",
+          "wp_port_katana",
+          "wp_boss_shotgun",
+          "wp_lek_lai_knuckles",
+          "am_khunphaen_thonglor",
+          "am_saber_tiger",
+          "am_benjapakee_soiluek",
+          "am_leklai_2499",
+          "dr_leather_jacket",
+          "dr_boss_loafers",
+          "dr_white_silk_suit",
+          "dr_emperor_sandals",
+          "fx_army_jeep",
+          "fx_righthand_gunner",
+          "fx_convertible_2499",
+          "fx_parade_band"
+        ]
       }
     ]
   },

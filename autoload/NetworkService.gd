@@ -610,6 +610,26 @@ func claim_daily_quest_chest(chest_points: int, callback: Callable = Callable())
 	return pending
 
 
+func claim_daily_quest(quest_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_daily_quest(quest_id)
+		_finish("quests/claim_quest", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "quest_id": quest_id}
+	_finish("quests/claim_quest", false, pending, callback)
+	return pending
+
+
+func claim_all_daily_quests_and_chests(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.claim_all_daily_quests_and_chests()
+		_finish("quests/claim_all", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("quests/claim_all", false, pending, callback)
+	return pending
+
+
 func market_list(callback: Callable = Callable()) -> Dictionary:
 	if USE_MOCK:
 		var res: Dictionary = SaveManager.get_black_market_listings_payload()
@@ -668,6 +688,26 @@ func grant_enhance_stones(grade: String, amount: int, source: String = "boss", c
 		return res
 	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "grade": grade, "amount": amount}
 	_finish("inventory/enhance_stones", false, pending, callback)
+	return pending
+
+
+func select_stage_for_farming(stage_num: int, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.select_stage_for_farming(stage_num)
+		_finish("stage/select_farm", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "stage": stage_num}
+	_finish("stage/select_farm", false, pending, callback)
+	return pending
+
+
+func return_to_highest_stage(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.return_to_highest_stage()
+		_finish("stage/return_highest", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("stage/return_highest", false, pending, callback)
 	return pending
 
 

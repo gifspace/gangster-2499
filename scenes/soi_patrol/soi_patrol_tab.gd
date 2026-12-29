@@ -121,11 +121,24 @@ var _recent_logs: Array[String] = []
 var _quick_bag_btn: Button = null
 var _quick_bag_dot: Panel = null
 var _btn_steal_cash_ticket: Button = null
+var _stage_selector_layer: CanvasLayer = null
+var _stage_selector_modal: Control = null
+var _btn_stage_selector: Button = null
+var _btn_auto_boss_farm: Button = null
+var _last_wave_drop_record: Dictionary = {}
+var _last_boss_loot_record: Dictionary = {}
+var _quest_tracker_panel: PanelContainer = null
+var _quest_tracker_lbl: Label = null
+var _quest_tracker_go_btn: Button = null
+var _quest_tracker_open_btn: Button = null
+var _quest_tracker_badge_panel: PanelContainer = null
+var _quest_tracker_badge_lbl: Label = null
 
 
 func _ready() -> void:
 	_apply_theme()
 	_setup_quick_bag_bar()
+	_setup_daily_quest_tracker_bar()
 	_build_parallax_street()
 	_generate_async_soi_pool()
 	_connect_signals()
@@ -143,6 +156,10 @@ func _exit_tree() -> void:
 	for m in [_steal_timing_modal, _ftue_equip_overlay, celebration_overlay]:
 		if m != null and is_instance_valid(m) and m.get_parent() != self:
 			m.queue_free()
+	if _stage_selector_layer != null and is_instance_valid(_stage_selector_layer):
+		_stage_selector_layer.queue_free()
+		_stage_selector_layer = null
+		_stage_selector_modal = null
 
 
 func _mount_patrol_modals_on_top_layer() -> void:
@@ -248,6 +265,162 @@ func _refresh_quick_bag_badge() -> void:
 		_quick_bag_dot.visible = SaveManager.has_bag_attention_badge()
 
 
+func _setup_daily_quest_tracker_bar() -> void:
+	var parent_vbox: Node = patrol_stage_panel.get_parent()
+	if parent_vbox == null or parent_vbox.get_node_or_null("DailyQuestTrackerBar") != null:
+		return
+	_quest_tracker_panel = PanelContainer.new()
+	_quest_tracker_panel.name = "DailyQuestTrackerBar"
+	_quest_tracker_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quest_tracker_panel.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1C1917"), Color("#F59E0B"), 6, 2, 2, 2, 2, 6.0, 4.0, 6.0, 4.0, Vector2(1, 1), Color("#111111")))
+	parent_vbox.add_child(_quest_tracker_panel)
+	parent_vbox.move_child(_quest_tracker_panel, patrol_stage_panel.get_index())
+
+	var hb := HBoxContainer.new()
+	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_theme_constant_override("separation", 6)
+	_quest_tracker_panel.add_child(hb)
+
+	_quest_tracker_open_btn = Button.new()
+	_quest_tracker_open_btn.name = "BtnStreetDailyQuest"
+	_quest_tracker_open_btn.text = "ภารกิจ"
+	_quest_tracker_open_btn.custom_minimum_size = Vector2(76, 30)
+	UIStyle2499.apply_button(_quest_tracker_open_btn, "gold", 12)
+	_quest_tracker_open_btn.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		EventBus.open_daily_quests_requested.emit()
+	)
+	hb.add_child(_quest_tracker_open_btn)
+
+	_quest_tracker_badge_panel = PanelContainer.new()
+	_quest_tracker_badge_panel.name = "QuestTrackerRedBadge"
+	_quest_tracker_badge_panel.visible = false
+	_quest_tracker_badge_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_quest_tracker_badge_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_quest_tracker_badge_panel.offset_left = -16.0
+	_quest_tracker_badge_panel.offset_top = -5.0
+	_quest_tracker_badge_panel.offset_right = 4.0
+	_quest_tracker_badge_panel.offset_bottom = 13.0
+	var b_st := StyleBoxFlat.new()
+	b_st.bg_color = Color("#EF4444")
+	b_st.border_color = Color("#FEF08A")
+	b_st.set_border_width_all(2)
+	b_st.set_corner_radius_all(9)
+	_quest_tracker_badge_panel.add_theme_stylebox_override("panel", b_st)
+	_quest_tracker_badge_lbl = Label.new()
+	_quest_tracker_badge_lbl.text = "1"
+	_quest_tracker_badge_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_quest_tracker_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_quest_tracker_badge_lbl.add_theme_font_size_override("font_size", 10)
+	_quest_tracker_badge_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+	_quest_tracker_badge_panel.add_child(_quest_tracker_badge_lbl)
+	_quest_tracker_open_btn.add_child(_quest_tracker_badge_panel)
+
+	_quest_tracker_lbl = Label.new()
+	_quest_tracker_lbl.name = "QuestTrackerTextLabel"
+	_quest_tracker_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_quest_tracker_lbl.clip_text = true
+	_quest_tracker_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_quest_tracker_lbl.add_theme_font_size_override("font_size", 12)
+	_quest_tracker_lbl.add_theme_color_override("font_color", Color("#FEF3C7"))
+	hb.add_child(_quest_tracker_lbl)
+
+	_quest_tracker_go_btn = Button.new()
+	_quest_tracker_go_btn.name = "BtnQuestTrackerAction"
+	_quest_tracker_go_btn.text = "ไปทำ!"
+	_quest_tracker_go_btn.custom_minimum_size = Vector2(88, 30)
+	UIStyle2499.apply_button(_quest_tracker_go_btn, "blue", 12)
+	_quest_tracker_go_btn.pressed.connect(_on_quest_tracker_action_pressed)
+	hb.add_child(_quest_tracker_go_btn)
+
+
+var _quest_tracker_next_nav: String = ""
+var _quest_tracker_has_claimable: bool = false
+
+
+func _refresh_daily_quest_tracker() -> void:
+	if _quest_tracker_lbl == null or not is_instance_valid(_quest_tracker_lbl):
+		return
+	var st: Dictionary = SaveManager.get_daily_quests_status()
+	var claim_cnt: int = SaveManager.get_claimable_daily_quest_count()
+	_quest_tracker_has_claimable = claim_cnt > 0
+
+	if _quest_tracker_badge_panel != null and is_instance_valid(_quest_tracker_badge_panel):
+		_quest_tracker_badge_panel.visible = claim_cnt > 0
+		if _quest_tracker_badge_lbl != null:
+			_quest_tracker_badge_lbl.text = str(claim_cnt)
+
+	# Prioritize claimable milestone chest -> claimable quest -> next incomplete quest
+	var ready_chest_gems: int = 0
+	for ch_v in st.get("chests", []):
+		if ch_v is Dictionary:
+			var ch: Dictionary = ch_v as Dictionary
+			if bool(ch.get("unlocked", false)) and not bool(ch.get("claimed", false)):
+				ready_chest_gems = int(ch.get("gems", 5))
+				break
+
+	var ready_quest_name: String = ""
+	var next_quest: Dictionary = {}
+	for q_v in st.get("quests", []):
+		if q_v is Dictionary:
+			var q: Dictionary = q_v as Dictionary
+			var done: bool = bool(q.get("done", false))
+			var claimed: bool = bool(q.get("claimed", false))
+			if done and not claimed and ready_quest_name.is_empty():
+				ready_quest_name = str(q.get("name", ""))
+			elif not done and next_quest.is_empty():
+				next_quest = q
+
+	if ready_chest_gems > 0:
+		_quest_tracker_lbl.text = "หีบภารกิจพร้อมเปิด! (%d/%d แต้ม)" % [int(st.get("total_points", 0)), int(st.get("max_points", 100))]
+		_quest_tracker_lbl.add_theme_color_override("font_color", Color("#4ADE80"))
+		_quest_tracker_go_btn.text = "รับ +%dG!" % ready_chest_gems
+		UIStyle2499.apply_button(_quest_tracker_go_btn, "green", 12)
+		_quest_tracker_next_nav = ""
+	elif not ready_quest_name.is_empty():
+		_quest_tracker_lbl.text = "สำเร็จ: %s" % ready_quest_name
+		_quest_tracker_lbl.add_theme_color_override("font_color", Color("#4ADE80"))
+		_quest_tracker_go_btn.text = "รับรางวัล!"
+		UIStyle2499.apply_button(_quest_tracker_go_btn, "green", 12)
+		_quest_tracker_next_nav = ""
+	elif not next_quest.is_empty():
+		_quest_tracker_lbl.text = "%s (%d/%d)" % [str(next_quest.get("name", "")), int(next_quest.get("current", 0)), int(next_quest.get("target", 1))]
+		_quest_tracker_lbl.add_theme_color_override("font_color", Color("#FEF3C7"))
+		_quest_tracker_go_btn.text = "ไปทำ!"
+		UIStyle2499.apply_button(_quest_tracker_go_btn, "blue", 12)
+		_quest_tracker_next_nav = str(next_quest.get("nav_target", "patrol"))
+	else:
+		_quest_tracker_lbl.text = "ภารกิจวันนี้ครบ 100/100 แต้มแล้ว! (รับครบ 30G)"
+		_quest_tracker_lbl.add_theme_color_override("font_color", Color("#FDE047"))
+		_quest_tracker_go_btn.text = "ดูรางวัล"
+		UIStyle2499.apply_button(_quest_tracker_go_btn, "gold", 12)
+		_quest_tracker_next_nav = ""
+
+
+func _on_quest_tracker_action_pressed() -> void:
+	_play_sfx("ui_click")
+	if _quest_tracker_has_claimable or _quest_tracker_next_nav.is_empty():
+		EventBus.open_daily_quests_requested.emit()
+		return
+	match _quest_tracker_next_nav:
+		"patrol":
+			_spawn_floating_text("แตะ [ล้วง!] บนหัวคนเดินผ่าน!", Vector2(120.0, 140.0), Color("#FDE047"), 14, 1.5)
+		"patrol_boss":
+			challenge_stage_boss()
+		"activities":
+			EventBus.open_tab_requested.emit("activities")
+		"avatar_status":
+			EventBus.open_character_subtab_requested.emit("status")
+		"avatar_bag":
+			EventBus.open_character_subtab_requested.emit("bag")
+		"avatar_crew":
+			EventBus.open_character_subtab_requested.emit("crew")
+		"social":
+			EventBus.open_tab_requested.emit("social")
+		_:
+			EventBus.open_daily_quests_requested.emit()
+
+
 func _process(delta: float) -> void:
 	_update_parallax(delta)
 	_update_passerby(delta)
@@ -309,9 +482,13 @@ func _apply_theme() -> void:
 
 	UIStyle2499.apply_button(btn_debug_hot_time, "crimson", 14)
 	btn_debug_hot_time.visible = false
-	UIStyle2499.apply_button(steal_popup_button, "crimson", 15)
-	steal_popup_button.custom_minimum_size = Vector2(118, 36)
-	steal_popup_button.size = Vector2(118, 36)
+	UIStyle2499.apply_button(steal_popup_button, "crimson", 14)
+	steal_popup_button.custom_minimum_size = Vector2(112, 32)
+	steal_popup_button.size = Vector2(112, 32)
+	if floating_text_layer != null:
+		floating_text_layer.z_index = 10
+	passerby_info_panel.z_index = 44
+	steal_popup_button.z_index = 45
 	UIStyle2499.apply_button(active_event_button, "gold", 16)
 	active_event_button.custom_minimum_size = Vector2(228, 50)
 	UIStyle2499.apply_button(btn_oliang, "gold", 17)
@@ -377,6 +554,9 @@ func _connect_signals() -> void:
 	EventBus.stage_changed.connect(_on_stage_changed_bg)
 	EventBus.enhance_stones_changed.connect(func(_es: Dictionary) -> void: _refresh_quick_bag_badge())
 	EventBus.cash_sinks_updated.connect(_refresh_cooldown_and_stamina)
+	EventBus.daily_quests_updated.connect(func(_pts: int) -> void: _refresh_daily_quest_tracker())
+	EventBus.open_stage_selector_requested.connect(open_stage_selector_modal)
+	EventBus.challenge_boss_requested.connect(challenge_stage_boss)
 
 
 func _on_stat_mastery_leveled_up(stat_key: String, _new_level: int, _total_value: int) -> void:
@@ -402,6 +582,7 @@ func refresh_all() -> void:
 	_refresh_hot_time_banner()
 	_refresh_pending_counters()
 	_refresh_quick_bag_badge()
+	_refresh_daily_quest_tracker()
 
 
 var _bg_tile_sprites: Array[Sprite2D] = []
@@ -459,6 +640,7 @@ func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
 					spr.region_enabled = true
 					spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 					spr.scale = Vector2(scale_x, scale_y)
+					spr.flip_h = false
 
 	if show_banner and not prev_district.is_empty() and prev_district != district_id:
 		_show_district_transition_banner(district_name, stage_num)
@@ -521,8 +703,8 @@ func _build_parallax_street() -> void:
 	_parallax_strips.clear()
 	_bg_tile_sprites.clear()
 
-	# Seamless illustrated 1956 Bangkok alley background (soi_1956_bg.webp)
-	# Alternating flip_h = false and flip_h = true eliminates any vertical tile seam!
+	# Patch M.1: Seamless non-flipped looping for illustrated 1956 Bangkok backgrounds
+	# so Thai shop signs ("เฉลิมกรุง 2499", etc.) NEVER mirror backwards!
 	var bg_path: String = "res://assets/bg/soi_1956_bg.webp"
 	if ResourceLoader.exists(bg_path):
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
@@ -541,8 +723,7 @@ func _build_parallax_street() -> void:
 				spr.region_enabled = true
 				spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 				spr.scale = Vector2(scale_x, scale_y)
-			tile_a.flip_h = false
-			tile_b.flip_h = true
+				spr.flip_h = false
 			tile_a.position = Vector2(0.0, 0.0)
 			tile_b.position = Vector2(STAGE_SCROLL_WIDTH, 0.0)
 			layer_sky.add_child(tile_a)
@@ -813,12 +994,16 @@ func get_soi_pool_size() -> int:
 
 
 const SKY_LANE_Y := 62.0
-const SIDEWALK_GROUND_Y := 162.0
+const SIDEWALK_GROUND_Y := 186.0
 const BACK_LANE_Y := SIDEWALK_GROUND_Y
 const BACK_LANE_SCALE := 0.62
+const PASSERBY_SPRITE_HEIGHT := 76.0
+const PASSERBY_HEAD_OFFSET_Y := 42.0
 
 var _passerby_walk_phase: float = 0.0
 var _passerby_shadow: Polygon2D = null
+var _passerby_rim_ring: Polygon2D = null
+var _passerby_rim_outline: Line2D = null
 
 
 func _spawn_next_passerby() -> void:
@@ -828,8 +1013,13 @@ func _spawn_next_passerby() -> void:
 		_current_passerby_avatar.queue_free()
 		_current_passerby_avatar = null
 	if _passerby_shadow != null and is_instance_valid(_passerby_shadow):
-		_passerby_shadow.queue_free()
+		if _passerby_shadow.get_parent() != null:
+			_passerby_shadow.get_parent().queue_free()
+		else:
+			_passerby_shadow.queue_free()
 		_passerby_shadow = null
+	_passerby_rim_ring = null
+	_passerby_rim_outline = null
 
 	_current_passerby_data = _soi_pool[_pool_cursor % _soi_pool.size()]
 	_pool_cursor = (_pool_cursor + 1) % _soi_pool.size()
@@ -837,18 +1027,40 @@ func _spawn_next_passerby() -> void:
 	_passerby_stolen_this_pass = false
 	_passerby_walk_phase = randf() * TAU
 
-	# Upper Sidewalk Lane (26%-44% of stage height — strictly separated from Front Combat Lane 58%-88%)
+	# Upper Sidewalk Lane: shadow + bright yellow/white rim glow ring so walk-by target pops cleanly from background!
+	var sh_holder := Node2D.new()
+	sh_holder.name = "PasserbyShadowAnchor"
+	sh_holder.z_index = 0
+	sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
+	passerby_root.add_child(sh_holder)
+
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null and vfx.has_method("spawn_ground_shadow"):
-		var sh_holder := Node2D.new()
-		sh_holder.name = "PasserbyShadowAnchor"
-		sh_holder.z_index = 0
-		sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
-		passerby_root.add_child(sh_holder)
-		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 20.0, 6.0) as Polygon2D
+		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 22.0, 7.0) as Polygon2D
+
+	var rim_pts: PackedVector2Array = PackedVector2Array()
+	var rim_ring_pts: PackedVector2Array = PackedVector2Array()
+	for seg in range(25):
+		var ang: float = (TAU * float(seg)) / 24.0
+		var pt := Vector2(cos(ang) * 26.0, sin(ang) * 8.5)
+		rim_pts.append(pt)
+		if seg < 24:
+			rim_ring_pts.append(pt)
+	_passerby_rim_ring = Polygon2D.new()
+	_passerby_rim_ring.name = "PasserbyRimGlow"
+	_passerby_rim_ring.polygon = rim_ring_pts
+	_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.34)
+	sh_holder.add_child(_passerby_rim_ring)
+
+	_passerby_rim_outline = Line2D.new()
+	_passerby_rim_outline.name = "PasserbyRimOutline"
+	_passerby_rim_outline.points = rim_pts
+	_passerby_rim_outline.width = 2.4
+	_passerby_rim_outline.default_color = Color(1.0, 0.98, 0.72, 0.92)
+	sh_holder.add_child(_passerby_rim_outline)
 
 	var avatar_inst: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
-	avatar_inst.z_index = 1
+	avatar_inst.z_index = 2
 	avatar_inst.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y)
 	avatar_inst.scale = Vector2(-BACK_LANE_SCALE, BACK_LANE_SCALE)
 	passerby_root.add_child(avatar_inst)
@@ -884,7 +1096,9 @@ func _spawn_next_passerby() -> void:
 	if short_name.length() > 16:
 		short_name = short_name.substr(0, 15) + "…"
 	passerby_info_label.text = "%s %s" % [tag, short_name]
+	passerby_info_panel.z_index = 44
 	passerby_info_panel.visible = true
+	steal_popup_button.z_index = 45
 
 
 func _update_passerby(delta: float) -> void:
@@ -898,23 +1112,38 @@ func _update_passerby(delta: float) -> void:
 	_passerby_walk_phase += delta * 10.5
 	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 3.5
 	_current_passerby_avatar.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + walk_bob)
-	if _passerby_shadow != null and is_instance_valid(_passerby_shadow) and _passerby_shadow.get_parent() is Node2D:
-		(_passerby_shadow.get_parent() as Node2D).position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
+	var rim_parent: Node2D = null
+	if _passerby_rim_ring != null and is_instance_valid(_passerby_rim_ring):
+		rim_parent = _passerby_rim_ring.get_parent() as Node2D
+		var pulse: float = 0.85 + 0.15 * sin(_passerby_walk_phase * 0.7)
+		_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.28 + 0.12 * pulse)
+	elif _passerby_shadow != null and is_instance_valid(_passerby_shadow):
+		rim_parent = _passerby_shadow.get_parent() as Node2D
+	if rim_parent != null:
+		rim_parent.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
 	var badge_w: float = maxf(passerby_info_panel.size.x, 132.0)
+	var badge_h: float = maxf(passerby_info_panel.size.y, 22.0)
+	var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 112.0)
+	var btn_h: float = maxf(steal_popup_button.custom_minimum_size.y, 32.0)
+
+	# Patch M.1: Anchor BOTH [T3] Name and red [ล้วง!] cleanly ABOVE the walk-by character's head
+	# (offset y = -PASSERBY_SPRITE_HEIGHT - 16 from character center -> zero overlap with full character sprite!)
+	var head_top_y: float = SIDEWALK_GROUND_Y - PASSERBY_HEAD_OFFSET_Y
+	var steal_btn_y: float = clampf(SIDEWALK_GROUND_Y - PASSERBY_SPRITE_HEIGHT - 16.0, 56.0, head_top_y - btn_h - 10.0)
+	var head_badge_y: float = maxf(steal_btn_y - badge_h - 4.0, 32.0)
+
 	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
-	# Strictly inside Upper Sidewalk Lane (26%-44% -> y = 104..172)
-	var head_badge_y: float = 104.0
 	passerby_info_panel.position = Vector2(info_x, head_badge_y)
+	passerby_info_panel.z_index = 44
 
 	var in_encounter_zone: bool = _passerby_x >= 72.0 and _passerby_x <= (stage_w - 24.0)
 	var show_steal_btn: bool = in_encounter_zone and not _passerby_stolen_this_pass
 	steal_popup_button.visible = show_steal_btn
+	steal_popup_button.z_index = 45
 	if show_steal_btn:
-		var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 118.0)
 		var btn_x: float = clampf(_passerby_x - btn_w * 0.5, 8.0, stage_w - btn_w - 8.0)
-		var steal_btn_y: float = 132.0
 		steal_popup_button.position = Vector2(btn_x, steal_btn_y)
 		var cd_rem: float = SaveManager.get_steal_cooldown_remaining()
 		var stam: Dictionary = SaveManager.get_stamina_snapshot()
@@ -934,13 +1163,35 @@ func _update_passerby(delta: float) -> void:
 	if _passerby_x < -64.0:
 		_current_passerby_avatar.queue_free()
 		_current_passerby_avatar = null
-		if _passerby_shadow != null and is_instance_valid(_passerby_shadow) and _passerby_shadow.get_parent() != null:
-			_passerby_shadow.get_parent().queue_free()
+		if rim_parent != null and is_instance_valid(rim_parent):
+			rim_parent.queue_free()
 		_passerby_shadow = null
+		_passerby_rim_ring = null
+		_passerby_rim_outline = null
 		passerby_info_panel.visible = false
 		steal_popup_button.visible = false
 		_hide_ftue_steal_pointer()
 		_passerby_respawn_timer = randf_range(0.5, 1.1)
+
+
+func get_passerby_steal_layout_metrics() -> Dictionary:
+	var av_y: float = _current_passerby_avatar.position.y if (_current_passerby_avatar != null and is_instance_valid(_current_passerby_avatar)) else SIDEWALK_GROUND_Y
+	var head_top_y: float = av_y - PASSERBY_HEAD_OFFSET_Y
+	var feet_y: float = av_y + 34.0
+	var btn_h: float = maxf(steal_popup_button.custom_minimum_size.y, 32.0)
+	var badge_h: float = maxf(passerby_info_panel.size.y, 22.0)
+	return {
+		"avatar_y": av_y,
+		"avatar_head_top_y": head_top_y,
+		"avatar_feet_y": feet_y,
+		"info_panel_top_y": passerby_info_panel.position.y,
+		"info_panel_bottom_y": passerby_info_panel.position.y + badge_h,
+		"steal_btn_top_y": steal_popup_button.position.y,
+		"steal_btn_bottom_y": steal_popup_button.position.y + btn_h,
+		"steal_btn_z": steal_popup_button.z_index,
+		"floating_text_z": floating_text_layer.z_index if floating_text_layer != null else 0,
+		"has_rim_glow": _passerby_rim_ring != null and is_instance_valid(_passerby_rim_ring),
+	}
 
 
 func _update_passive_patrol_cash(delta: float) -> void:
@@ -1585,6 +1836,7 @@ func _setup_patch_c_idle_combat() -> void:
 	margin.add_child(vbox)
 
 	var hdr_row := HBoxContainer.new()
+	hdr_row.add_theme_constant_override("separation", 5)
 	vbox.add_child(hdr_row)
 	_combat_header_lbl = Label.new()
 	_combat_header_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1593,8 +1845,27 @@ func _setup_patch_c_idle_combat() -> void:
 	_combat_header_lbl.add_theme_color_override("font_color", Color("#D92D20"))
 	hdr_row.add_child(_combat_header_lbl)
 
+	# Patch M.1: Crisp arcade [เลือกด่าน] button right next to Stage X-Y!
+	_btn_stage_selector = Button.new()
+	_btn_stage_selector.name = "BtnStageSelector"
+	_btn_stage_selector.text = "เลือกด่าน"
+	_btn_stage_selector.custom_minimum_size = Vector2(78, 26)
+	UIStyle2499.apply_button(_btn_stage_selector, "gold", 11)
+	_btn_stage_selector.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		open_stage_selector_modal()
+	)
+	hdr_row.add_child(_btn_stage_selector)
+
+	_btn_auto_boss_farm = Button.new()
+	_btn_auto_boss_farm.name = "BtnAutoBossFarm"
+	_btn_auto_boss_farm.custom_minimum_size = Vector2(76, 26)
+	_btn_auto_boss_farm.pressed.connect(_on_toggle_auto_boss_farm)
+	hdr_row.add_child(_btn_auto_boss_farm)
+	_refresh_auto_boss_farm_btn()
+
 	_combat_boss_timer_lbl = Label.new()
-	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 12)
+	_combat_boss_timer_lbl.add_theme_font_size_override("font_size", 11)
 	_combat_boss_timer_lbl.add_theme_color_override("font_color", Color("#161D36"))
 	hdr_row.add_child(_combat_boss_timer_lbl)
 
@@ -2142,6 +2413,11 @@ func _pick_enemy_for_stage(stage_num: int) -> Dictionary:
 	return pool[randi() % pool.size()].duplicate(true)
 
 
+const SWARM_LANE_Y_OFFSETS: Array[float] = [-14.0, 0.0, 14.0, 26.0]
+const SWARM_DMG_X_OFFSETS: Array[float] = [-26.0, 18.0, -14.0, 28.0]
+const PLAYER_MAX_ATTACK_TILT_DEG := 14.0
+
+
 func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is_rival: bool = false) -> bool:
 	if _active_enemies.size() >= _max_active_enemies:
 		return false
@@ -2158,7 +2434,9 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		stop_x = clampf(PLAYER_BASE_X + 180.0 + float(slot_idx) * 20.0, PLAYER_BASE_X + 180.0, 420.0)
 	else:
 		stop_x = minf(stop_x, 420.0)
-	var lane_y: float = FRONT_LANE_Y - (6.0 if is_boss else 0.0) + float((slot_idx % 2) * 8 - 4)
+	# Patch M.1: Stagger swarm vertical depth (-14 / 0 / +14 / +26px) so 3-4 enemies NEVER stack HP bars!
+	var depth_offset: float = 0.0 if (is_boss or is_rival) else SWARM_LANE_Y_OFFSETS[slot_idx % SWARM_LANE_Y_OFFSETS.size()]
+	var lane_y: float = FRONT_LANE_Y - (6.0 if is_boss else 0.0) + depth_offset
 
 	var max_hp: float = 100.0
 	var atk_dmg: float = 14.0
@@ -2195,6 +2473,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 	var hp_bar: ProgressBar = built["hp_bar"] as ProgressBar
 	var name_lbl: Label = built["name_lbl"] as Label
 	root_n.position = Vector2(SWARM_SPAWN_X, lane_y)
+	root_n.z_index = 2 + (slot_idx % 4)
 	hp_bar.max_value = maxf(max_hp, 1.0)
 	hp_bar.value = max_hp
 	_sync_arcade_hp_highlight(hp_bar)
@@ -2210,6 +2489,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		"status_row": built["status_row"] as HBoxContainer,
 		"status_icon_nodes": built["status_icon_nodes"] as Dictionary,
 		"statuses": {},
+		"slot_idx": slot_idx,
 		"name": display_name,
 		"data": enemy_data,
 		"is_boss": is_boss,
@@ -2405,7 +2685,7 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 				if vfx != null and vfx.has_method("trigger_hitstop"):
 					vfx.call("trigger_hitstop", 0.04)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos + Vector2(26.0, -30.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", -16.0 if wid == "wp_gold_guitar" else 12.0, 0.10)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", clampf(-14.0 if wid == "wp_gold_guitar" else 12.0, -PLAYER_MAX_ATTACK_TILT_DEG, PLAYER_MAX_ATTACK_TILT_DEG), 0.10)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 0.0, 0.16)
 				if vfx != null and vfx.has_method("spawn_projectile_trail") and _enemies_root != null:
@@ -2424,25 +2704,30 @@ func _play_choreographed_attack(target: Dictionary, is_crit: bool = false) -> Di
 		# === MELEE RARE WEAPONS (Bat / Katana / Lek Lai Knuckles): 3 UNIQUE COMBO MOVES ===
 		match step:
 			0:
-				# Hit 1: Fast diagonal dash slash
+				# Hit 1: Fast diagonal dash slash (upright ±12° tilt)
 				_last_choreography_tag = "%s_hit1_diagonal" % wid
 				_player_lunge_tween.tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 0.86, _player_base_scale.y * 1.14), 0.05)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "position:x", _player_base_pos.x - 10.0, 0.05)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", -10.0, 0.05)
 				_player_lunge_tween.tween_property(player_avatar, "position:x", minf(tx - 44.0, _player_base_pos.x + 175.0), 0.07).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", Vector2(_player_base_scale.x * 1.12, _player_base_scale.y * 0.90), 0.07)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 12.0, 0.07)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 				_player_lunge_tween.parallel().tween_property(player_avatar, "scale", _player_base_scale, 0.14)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 0.0, 0.14)
 				if vfx != null and vfx.has_method("spawn_slash_arc") and _enemies_root != null:
 					vfx.call("spawn_slash_arc", _enemies_root, contact_pos, slash_col, 58.0, -72.0, 58.0, 13.0, 0.22)
 			1:
-				# Hit 2: Rising Spin Uppercut -> Enemy Air Pop!
+				# Hit 2: Rising Uppercut -> Enemy Air Pop! (Patch M.1: upright dynamic tilt clamped to ±14° max!)
 				_last_choreography_tag = "%s_hit2_uppercut_airpop" % wid
 				result["air_pop"] = true
 				result["combo_mult"] = 1.15
 				result["combo_tag"] = " [เสยลอยฟ้า!]"
+				_player_lunge_tween.tween_property(player_avatar, "rotation_degrees", -12.0, 0.05)
 				_player_lunge_tween.tween_property(player_avatar, "position", Vector2(minf(tx - 38.0, _player_base_pos.x + 175.0), _player_base_pos.y - 34.0), 0.10).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 360.0, 0.18)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", PLAYER_MAX_ATTACK_TILT_DEG, 0.10)
 				_player_lunge_tween.tween_property(player_avatar, "position", _player_base_pos, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+				_player_lunge_tween.parallel().tween_property(player_avatar, "rotation_degrees", 0.0, 0.14)
 				_player_lunge_tween.tween_callback(func() -> void:
 					if is_instance_valid(player_avatar):
 						player_avatar.rotation_degrees = 0.0
@@ -2720,6 +3005,10 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		if _knockout_timer <= 0.0:
 			_complete_respawn()
 		return
+
+	# Patch M.1: Guarantee player stays upright (±14° max tilt) during all attacks & combat
+	if player_avatar != null and is_instance_valid(player_avatar):
+		player_avatar.rotation_degrees = clampf(player_avatar.rotation_degrees, -PLAYER_MAX_ATTACK_TILT_DEG, PLAYER_MAX_ATTACK_TILT_DEG)
 
 	if _enemy_stun_sec > 0.0:
 		_enemy_stun_sec = maxf(_enemy_stun_sec - delta, 0.0)
@@ -3493,8 +3782,11 @@ func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is
 			_ftue_glow_hits_remaining -= 1
 		var ex_pos: float = float(ent.get("x", 228.0))
 		var ey_pos: float = float(ent.get("y", FRONT_LANE_Y))
-		var tx: float = ex_pos + randf_range(-12.0, 12.0) - 18.0
-		var ty: float = ey_pos - (86.0 if is_dot else 76.0)
+		var e_slot: int = int(ent.get("slot_idx", 0))
+		var x_stagger: float = SWARM_DMG_X_OFFSETS[e_slot % SWARM_DMG_X_OFFSETS.size()]
+		var y_stagger: float = float((e_slot % 4) * -6)
+		var tx: float = ex_pos + x_stagger + randf_range(-5.0, 5.0) - 14.0
+		var ty: float = ey_pos - (86.0 if is_dot else 74.0) + y_stagger
 		var is_big: bool = (is_crit_or_heavy or ftue_glow) and not is_dot
 		var col: Color = custom_num_color if custom_num_color.a > 0.01 else (Color("#fde047") if is_big else Color("#ffffff"))
 		var fsz: int = 14 if is_dot else (24 if ftue_glow else (22 if is_crit_or_heavy else 15))
@@ -3556,6 +3848,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	ent["dying"] = true
 	var is_boss: bool = bool(ent.get("is_boss", false))
 	var is_rival: bool = bool(ent.get("is_rival", false))
+	var cur_stage: int = SaveManager.get_current_stage()
 	if is_boss or is_rival:
 		_cancel_perfect_counter_qte()
 	_play_sfx("coin")
@@ -3579,32 +3872,38 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cha_bonus) * cash_passive_mult * shock_cash_mult))
 	var exp_gain: int = int(round(float(ent.get("exp_reward", 18)) * (1.0 + lck * 0.008)))
 
+	# Patch M.1 Rule:
+	# - Waves 1-8 (Regular Mobs) & Wave 9 (Rival): Cash + EXP + small zone-matching Enhance Stone chance ONLY.
+	#   STRICTLY ZERO Equipment or Item Shards from regular mobs!
+	# - Wave 10 Stage Boss ONLY: Guaranteed 1-2 Stage-Specific Item Shards + 2%-4% Full Item from stage loot table + guaranteed Enhance Stone!
 	var reward_shards: Dictionary = {}
-	# Fortune Teller Crew passive + Hex debuff: boosted Shard & Enhance Stone drop luck!
-	var crew_shard_ch: float = float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0)) + (0.12 if was_hexed else 0.0)
-	var got_crew_shard: bool = crew_shard_ch > 0.0 and randf() < crew_shard_ch
-	if got_crew_shard:
-		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
-	if was_hexed and randf() < (0.10 + float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0))):
-		var hex_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(SaveManager.get_current_stage())
-		var hex_grade: String = str(hex_bracket.get("primary_shard", "C")).strip_edges().to_upper()
-		NetworkService.grant_enhance_stones(hex_grade, 1, "crew_hex")
-		_spawn_floating_text("+1 หินตีบวก %s (ปีชง!)" % hex_grade, Vector2(210.0, 224.0), Color("#C084FC"), 12)
-	if is_boss:
-		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
-		var boss_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(SaveManager.get_current_stage())
-		var boss_stone_grade: String = str(boss_bracket.get("primary_shard", "C")).strip_edges().to_upper()
-		var boss_stone_amt: int = randi_range(1, 2)
-		NetworkService.grant_enhance_stones(boss_stone_grade, boss_stone_amt, "boss")
-		_spawn_floating_text("+%d หินตีบวกเกรด %s!" % [boss_stone_amt, boss_stone_grade], Vector2(180.0, 186.0), ConfigManager.get_rarity_color(boss_stone_grade), 14)
+	var mob_stone_dropped: int = 0
+	var dist_info: Dictionary = ConfigManager.get_stage_district_info(cur_stage)
+	var zone_stone_grade: String = str(dist_info.get("enhance_stone_grade", "C")).strip_edges().to_upper()
+
+	if not is_boss:
+		var stone_chance: float = 0.06 + (0.10 if was_hexed else 0.0) + float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0)) * 0.5
+		if randf() < stone_chance:
+			NetworkService.grant_enhance_stones(zone_stone_grade, 1, "wave_stone")
+			mob_stone_dropped = 1
+			_spawn_floating_text("+1 หินตีบวก %s" % zone_stone_grade, Vector2(210.0, 224.0), ConfigManager.get_rarity_color(zone_stone_grade), 12)
+		_last_wave_drop_record = {
+			"stage": cur_stage,
+			"wave": _current_wave,
+			"is_boss": false,
+			"is_rival": is_rival,
+			"cash": cash_gain,
+			"exp": exp_gain,
+			"enhance_stones": mob_stone_dropped,
+			"shards_dropped": 0,
+			"equipment_dropped": false,
+		}
 
 	NetworkService.grant_combat_reward(cash_gain, exp_gain, reward_shards, "boss" if is_boss else ("wave9" if is_rival else "wave"))
 	NetworkService.grant_stat_exp("CHA", 5)
 
 	if was_shocked:
 		_spawn_floating_text("+%d$ (วินซิ่ง!)" % cash_gain, Vector2(220.0, 232.0), Color("#FACC15"), 12)
-	if got_crew_shard:
-		_spawn_floating_text("+1 S Shard (หมอดู!)", Vector2(220.0, 210.0), Color("#c084fc"), 13)
 
 	if is_rival:
 		_wave9_defeated = true
@@ -3624,36 +3923,87 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		_spawn_wave(10)
 		return
 	elif is_boss:
+		# Wave 10 Stage Boss ONLY: Stage-Specific Signature Loot Table!
+		var boss_loot: Dictionary = ConfigManager.roll_stage_boss_loot(cur_stage)
+		var boss_stone_grade: String = str(boss_loot.get("enhance_stone_grade", zone_stone_grade))
+		var boss_stone_amt: int = maxi(int(boss_loot.get("enhance_stone_amount", 1)), 1)
+		NetworkService.grant_enhance_stones(boss_stone_grade, boss_stone_amt, "boss")
+		_spawn_floating_text("+%d หินตีบวกเกรด %s!" % [boss_stone_amt, boss_stone_grade], Vector2(180.0, 186.0), ConfigManager.get_rarity_color(boss_stone_grade), 14)
+
+		var shard_note_parts: PackedStringArray = PackedStringArray()
+		var total_item_shards_gained: int = 0
+		for sh_v in boss_loot.get("shard_drops", []):
+			if sh_v is Dictionary:
+				var sh: Dictionary = sh_v as Dictionary
+				var iid: String = str(sh.get("item_id", ""))
+				var amt: int = maxi(int(sh.get("amount", 1)), 1)
+				if not iid.is_empty():
+					SaveManager.add_item_shards(iid, amt)
+					total_item_shards_gained += amt
+					shard_note_parts.append("+%d เศษ %s" % [amt, str(sh.get("item_name", iid))])
+
 		var bonus_note: String = ""
-		if randf() < 0.35:
-			var drop: Dictionary = ConfigManager.generate_random_equipment_item()
-			if not drop.is_empty():
-				NetworkService.grant_item_to_player(drop, "boss")
-				var drop_rar: String = str(drop.get("rarity", "C")).to_upper()
-				bonus_note = " + [%s] %s" % [drop_rar, str(drop.get("name", ""))]
-				if drop_rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
-					var is_rare_am: bool = (str(drop.get("category", "")) == "amulet" and drop_rar in ["S", "LEGEND", "MYTHIC"])
-					vfx.call("open_reveal_cutscene", {
-						"source": "boss_drop",
-						"rarity": drop_rar,
-						"title": "[%s] %s" % [drop_rar, str(drop.get("name_th", drop.get("name", "")))],
-						"detail": str(drop.get("passive_desc_th", "ดรอปจากบอสประจำ Stage!")),
-						"icon_path": str(drop.get("icon_path", "")),
-						"amulet_chain_item": drop.duplicate(true) if is_rare_am else {},
-					})
-		_boss_farm_mode = false
-		NetworkService.set_boss_farm_mode(false)
-		_refresh_boss_farm_ui()
+		var full_drop: Dictionary = boss_loot.get("full_item", {}) as Dictionary
+		if not full_drop.is_empty():
+			NetworkService.grant_item_to_player(full_drop, "boss")
+			var drop_rar: String = str(full_drop.get("rarity", "C")).to_upper()
+			bonus_note = " + ของเต็ม [%s] %s!" % [drop_rar, str(full_drop.get("name_th", full_drop.get("name", "")))]
+			if drop_rar in ["A", "S", "LEGEND", "MYTHIC"] and vfx != null and vfx.has_method("open_reveal_cutscene"):
+				var is_rare_am: bool = (str(full_drop.get("category", "")) == "amulet" and drop_rar in ["S", "LEGEND", "MYTHIC"])
+				vfx.call("open_reveal_cutscene", {
+					"source": "boss_drop",
+					"rarity": drop_rar,
+					"title": "[%s] %s" % [drop_rar, str(full_drop.get("name_th", full_drop.get("name", "")))],
+					"detail": str(full_drop.get("passive_desc_th", "ดรอปจากบอสประจำ Stage!")),
+					"icon_path": str(full_drop.get("icon_path", "")),
+					"amulet_chain_item": full_drop.duplicate(true) if is_rare_am else {},
+				})
+
+		_last_boss_loot_record = boss_loot.duplicate(true)
+		_last_boss_loot_record["total_shards_gained"] = total_item_shards_gained
+		_last_boss_loot_record["had_full_item"] = not full_drop.is_empty()
+
+		# Celebratory Boss Loot Chest / Popup Burst!
+		if vfx != null and vfx.has_method("show_boss_loot_burst"):
+			vfx.call("show_boss_loot_burst", boss_loot)
+		_play_sfx("gacha_ssr")
+
+		# Progress Daily Quest ("ปราบบอสด่าน 1 ตัว")
+		SaveManager.progress_daily_quest("dq_boss", 1)
+
 		_wave9_is_boss_retry = false
 		_wave1_ko_streak = 0
 		if bool(passives.get("stage_clear_vespa", false)):
 			_spawn_vespa_stage_clear_flex()
-		var adv_res: Dictionary = NetworkService.advance_stage()
-		var new_st: int = int(adv_res.get("stage", SaveManager.get_current_stage()))
-		if _combat_log_lbl != null:
-			_combat_log_lbl.text = "ปราบบอส! ขึ้น Stage %d (+%d$ +%d EXP +1 S Shard%s)" % [new_st, cash_gain, exp_gain, bonus_note]
-		_spawn_wave(1)
-		return
+
+		var auto_boss: bool = SaveManager.is_auto_boss_farm_enabled()
+		var is_replaying_old: bool = cur_stage < SaveManager.get_highest_unlocked_stage()
+		var sh_summary: String = ", ".join(shard_note_parts) if not shard_note_parts.is_empty() else "+1 เศษไอเทม"
+
+		if auto_boss:
+			# Auto-Boss Farm ON: stay on selected Stage and immediately challenge Boss again!
+			_heal_player_wave_clear()
+			if _combat_log_lbl != null:
+				_combat_log_lbl.text = "ฟาร์มบอส Stage %d สำเร็จ! (%s • +%d หิน %s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+			_spawn_wave(10)
+			return
+		elif is_replaying_old:
+			# Replaying an older stage without Auto-Boss -> stay on selected Stage (Wave 1) without overwriting highest_stage!
+			_heal_player_wave_clear()
+			if _combat_log_lbl != null:
+				_combat_log_lbl.text = "ปราบบอส Stage %d! (%s • +%d หิน %s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+			_spawn_wave(1)
+			return
+		else:
+			_boss_farm_mode = false
+			NetworkService.set_boss_farm_mode(false)
+			_refresh_boss_farm_ui()
+			var adv_res: Dictionary = NetworkService.advance_stage()
+			var new_st: int = int(adv_res.get("stage", SaveManager.get_current_stage()))
+			if _combat_log_lbl != null:
+				_combat_log_lbl.text = "ปราบบอส! ขึ้น Stage %d (%s • +%d หิน %s%s)" % [new_st, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+			_spawn_wave(1)
+			return
 	else:
 		# Regular Wave 1–8 kill (ignore boss-summoned helpers for quota if on Wave 10)
 		if _current_wave <= 8:
@@ -3675,6 +4025,63 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 
 	_sync_primary_enemy_vars()
 	_refresh_combat_ui()
+
+
+func open_stage_selector_modal() -> Control:
+	if _stage_selector_modal == null or not is_instance_valid(_stage_selector_modal):
+		_stage_selector_layer = CanvasLayer.new()
+		_stage_selector_layer.name = "StageSelectorModalLayer"
+		_stage_selector_layer.layer = 102
+		get_tree().root.add_child(_stage_selector_layer)
+		var scr: GDScript = load("res://scenes/soi_patrol/stage_selector_modal.gd") as GDScript
+		if scr != null:
+			_stage_selector_modal = scr.new() as Control
+			_stage_selector_layer.add_child(_stage_selector_modal)
+			if _stage_selector_modal.has_signal("stage_selected"):
+				_stage_selector_modal.connect("stage_selected", Callable(self, "_on_stage_selected_from_modal"))
+	if _stage_selector_modal != null and _stage_selector_modal.has_method("open_modal"):
+		_stage_selector_modal.call("open_modal")
+	return _stage_selector_modal
+
+
+func get_stage_selector_modal() -> Control:
+	return _stage_selector_modal
+
+
+func _on_stage_selected_from_modal(stage_num: int) -> void:
+	_boss_farm_mode = false
+	NetworkService.set_boss_farm_mode(false)
+	_apply_stage_background(stage_num, true)
+	_refresh_boss_farm_ui()
+	_spawn_wave(10 if SaveManager.is_auto_boss_farm_enabled() else 1)
+	_refresh_combat_ui()
+
+
+func _on_toggle_auto_boss_farm() -> void:
+	_play_sfx("ui_click")
+	var next_on: bool = not SaveManager.is_auto_boss_farm_enabled()
+	SaveManager.set_auto_boss_farm_enabled(next_on)
+	_refresh_auto_boss_farm_btn()
+	if next_on and _current_wave != 10:
+		_boss_farm_mode = false
+		NetworkService.set_boss_farm_mode(false)
+		_spawn_wave(10)
+
+
+func _refresh_auto_boss_farm_btn() -> void:
+	if _btn_auto_boss_farm == null or not is_instance_valid(_btn_auto_boss_farm):
+		return
+	var on: bool = SaveManager.is_auto_boss_farm_enabled()
+	_btn_auto_boss_farm.text = "Auto-บอส:ON" if on else "Auto-บอส"
+	UIStyle2499.apply_button(_btn_auto_boss_farm, "green" if on else "dark_wood", 10)
+
+
+func get_last_wave_drop_record() -> Dictionary:
+	return _last_wave_drop_record.duplicate(true)
+
+
+func get_last_boss_loot_record() -> Dictionary:
+	return _last_boss_loot_record.duplicate(true)
 
 
 func _heal_player_wave_clear() -> void:
@@ -4160,6 +4567,18 @@ func _sync_gang_crew_sprites() -> void:
 		if vfx_m != null and vfx_m.has_method("spawn_ground_shadow"):
 			vfx_m.call("spawn_ground_shadow", mini, Vector2(0.0, 22.0), 16.0, 5.5)
 
+		# Golden aura ring under Bidding Mercenary so they stand out in formation
+		var m_ring := Line2D.new()
+		m_ring.name = "MercGoldAura"
+		var mr_pts: PackedVector2Array = PackedVector2Array()
+		for seg in range(19):
+			var ang: float = (TAU * float(seg)) / 18.0
+			mr_pts.append(Vector2(cos(ang) * 18.0, 22.0 + sin(ang) * 6.0))
+		m_ring.points = mr_pts
+		m_ring.width = 2.0
+		m_ring.default_color = Color("#FACC15")
+		mini.add_child(m_ring)
+
 		if KUNIO_AVATAR_SCENE != null:
 			var av: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 			av.name = "MercKunioAvatar"
@@ -4185,8 +4604,8 @@ func _sync_gang_crew_sprites() -> void:
 		var tag := Label.new()
 		tag.name = "SquadNameTag"
 		tag.text = "[รับจ้าง] %s" % short_name
-		tag.position = Vector2(-34.0, -48.0)
-		tag.size = Vector2(68.0, 14.0)
+		tag.position = Vector2(-38.0, -48.0)
+		tag.size = Vector2(76.0, 14.0)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_size_override("font_size", 8)
 		tag.add_theme_color_override("font_color", Color("#FDE047"))
@@ -4196,6 +4615,40 @@ func _sync_gang_crew_sprites() -> void:
 
 		_crew_sprites_root.add_child(mini)
 		_crew_sprite_nodes.append(mini)
+
+	_refresh_street_merc_pill(hired_mercs.size())
+
+
+var _btn_street_merc_pill: Button = null
+
+
+func _refresh_street_merc_pill(hired_count: int) -> void:
+	var overlay: Control = get_node_or_null("%StageOverlay") as Control
+	if overlay == null:
+		return
+	if _btn_street_merc_pill == null or not is_instance_valid(_btn_street_merc_pill):
+		_btn_street_merc_pill = Button.new()
+		_btn_street_merc_pill.name = "BtnStreetMercPill"
+		_btn_street_merc_pill.z_index = 24
+		_btn_street_merc_pill.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_btn_street_merc_pill.offset_left = 8.0
+		_btn_street_merc_pill.offset_top = -32.0
+		_btn_street_merc_pill.offset_right = 114.0
+		_btn_street_merc_pill.offset_bottom = -6.0
+		_btn_street_merc_pill.add_theme_stylebox_override("normal", UIStyle2499.make_arcade_box(Color(0.27, 0.11, 0.02, 0.88), Color("#FACC15"), 10, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2(1, 1), Color("#111111")))
+		_btn_street_merc_pill.add_theme_stylebox_override("hover", UIStyle2499.make_arcade_box(Color(0.47, 0.21, 0.06, 0.95), Color("#FDE047"), 10, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2(1, 1), Color("#111111")))
+		_btn_street_merc_pill.add_theme_stylebox_override("pressed", UIStyle2499.make_arcade_box(Color(0.57, 0.26, 0.06, 0.95), Color("#FEF08A"), 10, 2, 2, 2, 2, 6.0, 2.0, 6.0, 2.0, Vector2(1, 1), Color("#111111")))
+		_btn_street_merc_pill.add_theme_font_size_override("font_size", 11)
+		_btn_street_merc_pill.add_theme_color_override("font_color", Color("#FDE047"))
+		_btn_street_merc_pill.add_theme_color_override("font_outline_color", Color("#111111"))
+		_btn_street_merc_pill.add_theme_constant_override("outline_size", 2)
+		_btn_street_merc_pill.pressed.connect(func() -> void:
+			_play_sfx("ui_click")
+			EventBus.open_character_subtab_requested.emit("crew_bidding")
+		)
+		overlay.add_child(_btn_street_merc_pill)
+	_btn_street_merc_pill.text = "[มือปืน %d/2]" % hired_count
+	_btn_street_merc_pill.visible = (hired_count == 0)
 
 
 func get_visible_crew_sprite_count() -> int:

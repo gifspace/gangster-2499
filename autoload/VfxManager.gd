@@ -195,8 +195,8 @@ func _setup_layers() -> void:
 	_reveal_layer = _modal_layer
 
 	_body_part_gacha_layer = CanvasLayer.new()
-	_body_part_gacha_layer.name = "BodyPartGachaCutsceneLayer"
-	_body_part_gacha_layer.layer = 105
+	_body_part_gacha_layer.name = "BodyPartGachaModalLayer"
+	_body_part_gacha_layer.layer = 108
 	add_child(_body_part_gacha_layer)
 
 	_tier_evo_layer = CanvasLayer.new()
@@ -548,6 +548,248 @@ func spawn_hud_magnet_orbs(origin_global: Vector2, is_cash: bool = true, count: 
 		tw.parallel().tween_property(orb, "scale", Vector2(0.55, 0.55), 0.34)
 		tw.parallel().tween_property(orb, "modulate:a", 0.0, 0.36)
 		tw.tween_callback(orb.queue_free)
+
+
+var _boss_loot_burst_count: int = 0
+var _quest_fly_vfx_count: int = 0
+
+
+func get_boss_loot_burst_count() -> int:
+	return _boss_loot_burst_count
+
+
+func get_quest_fly_vfx_count() -> int:
+	return _quest_fly_vfx_count
+
+
+func show_boss_loot_burst(loot_record: Dictionary) -> Control:
+	_boss_loot_burst_count += 1
+	_vfx_spawn_count += 1
+	if _hud_vfx_root == null:
+		return null
+
+	var banner := PanelContainer.new()
+	banner.name = "BossLootBurstPopup"
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.position = Vector2(36.0, 148.0)
+	banner.custom_minimum_size = Vector2(468.0, 0.0)
+	banner.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#450A0A"), Color("#FACC15"), 10, 3, 3, 3, 4, 12.0, 8.0, 12.0, 8.0, Vector2(3, 3), Color("#111111")))
+	_hud_vfx_root.add_child(banner)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 4)
+	banner.add_child(vb)
+
+	var hdr := Label.new()
+	hdr.text = "หีบสมบัติบอส Stage %d แตกกระจาย!" % int(loot_record.get("stage", 1))
+	hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hdr.add_theme_font_size_override("font_size", 16)
+	hdr.add_theme_color_override("font_color", Color("#FDE047"))
+	hdr.add_theme_color_override("font_outline_color", Color("#111111"))
+	hdr.add_theme_constant_override("outline_size", 3)
+	vb.add_child(hdr)
+
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 10)
+	vb.add_child(row)
+
+	var stone_g: String = str(loot_record.get("enhance_stone_grade", "C")).to_upper()
+	var stone_amt: int = int(loot_record.get("enhance_stone_amount", 1))
+	if stone_amt > 0:
+		row.add_child(_make_reward_burst_chip(ConfigManager.get_enhance_stone_icon_path(stone_g), "+%d หิน %s" % [stone_amt, stone_g], ConfigManager.get_rarity_color(stone_g)))
+
+	for sh_v in loot_record.get("shard_drops", []):
+		if sh_v is Dictionary:
+			var sh: Dictionary = sh_v as Dictionary
+			row.add_child(_make_reward_burst_chip(
+				str(sh.get("icon_path", UIStyle2499.TEX_ICON_SHARD)),
+				"+%d เศษ %s" % [int(sh.get("amount", 1)), str(sh.get("item_name", ""))],
+				ConfigManager.get_rarity_color(str(sh.get("rarity", "C")))
+			))
+
+	var full_it: Dictionary = loot_record.get("full_item", {}) as Dictionary
+	if not full_it.is_empty():
+		var fr: String = str(full_it.get("rarity", "C")).to_upper()
+		row.add_child(_make_reward_burst_chip(
+			str(full_it.get("icon_path", "")),
+			"ของเต็ม! [%s]" % fr,
+			ConfigManager.get_rarity_color(fr)
+		))
+
+	if DisplayServer.get_name() != "headless":
+		banner.pivot_offset = Vector2(234.0, 42.0)
+		banner.scale = Vector2(0.55, 0.55)
+		var tw: Tween = banner.create_tween()
+		tw.tween_property(banner, "scale", Vector2(1.06, 1.06), 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.tween_property(banner, "scale", Vector2.ONE, 0.08)
+		tw.tween_interval(1.9)
+		tw.tween_property(banner, "modulate:a", 0.0, 0.35)
+		tw.parallel().tween_property(banner, "position:y", 112.0, 0.35)
+		tw.tween_callback(banner.queue_free)
+	return banner
+
+
+func _make_reward_burst_chip(icon_path: String, label_txt: String, col: Color) -> HBoxContainer:
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 4)
+	var tr := TextureRect.new()
+	tr.texture = UIStyle2499.load_tex(icon_path)
+	tr.custom_minimum_size = Vector2(24, 24)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hb.add_child(tr)
+	var l := Label.new()
+	l.text = label_txt
+	l.add_theme_font_size_override("font_size", 12)
+	l.add_theme_color_override("font_color", col.lightened(0.22))
+	l.add_theme_color_override("font_outline_color", Color("#111111"))
+	l.add_theme_constant_override("outline_size", 2)
+	hb.add_child(l)
+	return hb
+
+
+func play_quest_reward_claim_vfx(origin_global: Vector2, rewards: Dictionary, is_milestone_chest: bool = false) -> Dictionary:
+	_quest_fly_vfx_count += 1
+	_vfx_spawn_count += 1
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_sfx"):
+		am.call("play_sfx", "gacha_ssr" if is_milestone_chest else "coin")
+		if not is_milestone_chest:
+			am.call("play_sfx", "bell")
+
+	var gems_amt: int = int(rewards.get("gems", 0))
+	var cash_amt: int = int(rewards.get("cash", 0))
+	var stones_amt: int = int(rewards.get("stones", 0))
+	var stone_grade: String = str(rewards.get("stone_grade", "C")).to_upper()
+	var shards_amt: int = int(rewards.get("shards", 0))
+	var shard_type: String = str(rewards.get("shard_type", "C")).to_upper()
+
+	var spawned_fly_sprites: int = 0
+	if _hud_vfx_root == null:
+		return {"ok": true, "fly_sprites": 0}
+
+	var start_pos := Vector2(clampf(origin_global.x, 40.0, 500.0), clampf(origin_global.y, 120.0, 860.0))
+
+	# 1. Celebratory golden reward burst popup showing icons & exact amounts
+	var pop := PanelContainer.new()
+	pop.name = "QuestRewardBurstPopup"
+	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pop.position = Vector2(clampf(start_pos.x - 150.0, 24.0, 216.0), clampf(start_pos.y - 76.0, 96.0, 740.0))
+	pop.custom_minimum_size = Vector2(300.0, 0.0)
+	pop.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#451A03"), Color("#FACC15"), 10, 3, 3, 3, 3, 10.0, 7.0, 10.0, 7.0, Vector2(2, 2), Color("#111111")))
+	_hud_vfx_root.add_child(pop)
+
+	var pop_vb := VBoxContainer.new()
+	pop_vb.add_theme_constant_override("separation", 3)
+	pop.add_child(pop_vb)
+
+	var pop_hdr := Label.new()
+	pop_hdr.text = "เปิดหีบรางวัลสำเร็จ!" if is_milestone_chest else "รับรางวัลภารกิจแล้ว!"
+	pop_hdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	pop_hdr.add_theme_font_size_override("font_size", 14)
+	pop_hdr.add_theme_color_override("font_color", Color("#FDE047"))
+	pop_hdr.add_theme_color_override("font_outline_color", Color("#111111"))
+	pop_hdr.add_theme_constant_override("outline_size", 3)
+	pop_vb.add_child(pop_hdr)
+
+	var pop_row := HBoxContainer.new()
+	pop_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	pop_row.add_theme_constant_override("separation", 10)
+	pop_vb.add_child(pop_row)
+	if gems_amt > 0:
+		pop_row.add_child(_make_reward_burst_chip(UIStyle2499.TEX_ICON_GEM, "+%d Gems" % gems_amt, Color("#38BDF8")))
+	if cash_amt > 0:
+		pop_row.add_child(_make_reward_burst_chip(UIStyle2499.TEX_ICON_CASH, "+%s Cash" % UIStyle2499.format_cash_compact(cash_amt), Color("#FACC15")))
+	if stones_amt > 0:
+		pop_row.add_child(_make_reward_burst_chip(ConfigManager.get_enhance_stone_icon_path(stone_grade), "+%d หิน %s" % [stones_amt, stone_grade], ConfigManager.get_rarity_color(stone_grade)))
+	if shards_amt > 0:
+		pop_row.add_child(_make_reward_burst_chip(UIStyle2499.TEX_ICON_SHARD, "+%d เศษ %s" % [shards_amt, shard_type], Color("#C084FC")))
+
+	# 2. Physical glowing Gem & Cash sprites flying in curved arcs straight to Top HUD pills!
+	var cash_target := Vector2(102.0, 68.0)
+	var gem_target := Vector2(218.0, 68.0)
+	var gem_sprites_n: int = clampi(gems_amt, 3, 7) if gems_amt > 0 else 0
+	var cash_sprites_n: int = 5 if cash_amt > 0 else 0
+
+	for g_i in range(gem_sprites_n):
+		_spawn_flying_hud_currency_sprite(start_pos, gem_target, UIStyle2499.TEX_ICON_GEM, "gems", g_i)
+		spawned_fly_sprites += 1
+	for c_i in range(cash_sprites_n):
+		_spawn_flying_hud_currency_sprite(start_pos, cash_target, UIStyle2499.TEX_ICON_CASH, "cash", c_i)
+		spawned_fly_sprites += 1
+
+	if DisplayServer.get_name() == "headless":
+		if gems_amt > 0:
+			EventBus.hud_currency_pop_requested.emit("gems")
+		if cash_amt > 0:
+			EventBus.hud_currency_pop_requested.emit("cash")
+		return {"ok": true, "fly_sprites": spawned_fly_sprites, "popup": pop}
+
+	pop.pivot_offset = Vector2(150.0, 32.0)
+	pop.scale = Vector2(0.55, 0.55)
+	var ptw: Tween = pop.create_tween()
+	ptw.tween_property(pop, "scale", Vector2(1.08, 1.08), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	ptw.tween_property(pop, "scale", Vector2.ONE, 0.08)
+	ptw.tween_interval(1.35)
+	ptw.tween_property(pop, "modulate:a", 0.0, 0.30)
+	ptw.parallel().tween_property(pop, "position:y", pop.position.y - 26.0, 0.30)
+	ptw.tween_callback(pop.queue_free)
+	return {"ok": true, "fly_sprites": spawned_fly_sprites, "popup": pop}
+
+
+func _spawn_flying_hud_currency_sprite(origin: Vector2, target: Vector2, icon_path: String, kind: String, idx: int) -> void:
+	var holder := Control.new()
+	holder.name = "FlyingHud_%s_%d" % [kind, idx]
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.size = Vector2(28, 28)
+	holder.position = origin + Vector2(randf_range(-24.0, 24.0), randf_range(-16.0, 16.0))
+	holder.pivot_offset = Vector2(14, 14)
+
+	var glow := Panel.new()
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var gst := StyleBoxFlat.new()
+	gst.bg_color = Color(0.22, 0.74, 0.97, 0.45) if kind == "gems" else Color(0.98, 0.80, 0.08, 0.45)
+	gst.set_corner_radius_all(14)
+	glow.add_theme_stylebox_override("panel", gst)
+	holder.add_child(glow)
+
+	var tr := TextureRect.new()
+	tr.texture = UIStyle2499.load_tex(icon_path)
+	tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tr.offset_left = 3.0
+	tr.offset_top = 3.0
+	tr.offset_right = -3.0
+	tr.offset_bottom = -3.0
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(tr)
+
+	_hud_vfx_root.add_child(holder)
+
+	if DisplayServer.get_name() == "headless":
+		holder.queue_free()
+		return
+
+	var arc_mid := Vector2(
+		lerpf(holder.position.x, target.x, 0.42) + randf_range(-62.0, 62.0),
+		minf(holder.position.y, target.y) - randf_range(40.0, 96.0)
+	)
+	var tw: Tween = holder.create_tween()
+	tw.tween_interval(float(idx) * 0.055)
+	tw.tween_property(holder, "position", arc_mid, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(holder, "scale", Vector2(1.22, 1.22), 0.24)
+	tw.tween_property(holder, "position", target, 0.34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(holder, "scale", Vector2(0.68, 0.68), 0.34)
+	tw.tween_callback(func() -> void:
+		EventBus.hud_currency_pop_requested.emit(kind)
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_sfx_pitched"):
+			am.call("play_sfx_pitched", "coin", 1.15 + float(idx) * 0.06)
+		holder.queue_free()
+	)
 
 
 var _crit_cascade_index: int = 0
@@ -1558,8 +1800,8 @@ func get_or_create_body_part_gacha_cutscene() -> Control:
 		return _body_part_gacha_modal
 	if _body_part_gacha_layer == null or not is_instance_valid(_body_part_gacha_layer):
 		_body_part_gacha_layer = CanvasLayer.new()
-		_body_part_gacha_layer.name = "BodyPartGachaCutsceneLayer"
-		_body_part_gacha_layer.layer = 105
+		_body_part_gacha_layer.name = "BodyPartGachaModalLayer"
+		_body_part_gacha_layer.layer = 108
 		add_child(_body_part_gacha_layer)
 	if not ResourceLoader.exists(BODY_PART_GACHA_SCRIPT_PATH):
 		return null

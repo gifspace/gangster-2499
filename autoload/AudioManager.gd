@@ -102,6 +102,21 @@ func play_sfx(sfx_name: String, pitch_jitter: float = 0.0) -> void:
 	player.play()
 
 
+func play_sfx_pitched(sfx_name: String, pitch_scale_val: float = 1.0) -> void:
+	if _muted or sfx_name.is_empty() or _sfx_players.is_empty():
+		return
+	if DisplayServer.get_name() == "headless":
+		return
+	var stream: AudioStream = _load_sfx(sfx_name)
+	if stream == null:
+		return
+	var player: AudioStreamPlayer = _sfx_players[_sfx_cursor % _sfx_players.size()]
+	_sfx_cursor = (_sfx_cursor + 1) % _sfx_players.size()
+	player.stream = stream
+	player.pitch_scale = clampf(pitch_scale_val, 0.5, 2.2)
+	player.play()
+
+
 func play_bgm(track_name: String) -> void:
 	_desired_bgm = track_name.strip_edges()
 	if _desired_bgm.is_empty():

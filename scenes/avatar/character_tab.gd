@@ -268,8 +268,10 @@ func get_active_sub_tab() -> String:
 
 
 func select_sub_tab(sub_id: String) -> void:
+	var open_bidding_direct: bool = (sub_id == "crew_bidding")
+	var normalized: String = "crew" if open_bidding_direct else ("status" if sub_id == "stats" else sub_id)
 	var valid: Array[String] = ["status", "skills", "bag", "crew", "altar_market"]
-	_active_sub_tab = sub_id if valid.has(sub_id) else "status"
+	_active_sub_tab = normalized if valid.has(normalized) else "status"
 
 	var show_status: bool = (_active_sub_tab == "status")
 	var show_skills: bool = (_active_sub_tab == "skills")
@@ -313,6 +315,8 @@ func select_sub_tab(sub_id: String) -> void:
 		EventBus.badges_refresh_requested.emit()
 	if show_altar:
 		_refresh_altar_market_card()
+	if open_bidding_direct:
+		select_crew_sub_mode("mercenary")
 	if _main_scroll != null:
 		_main_scroll.scroll_vertical = 0
 	_refresh_sub_tab_badges()
@@ -868,8 +872,29 @@ func _refresh_inspection_roll() -> void:
 		insp_title_label.add_theme_font_size_override("font_size", 16)
 		insp_title_label.clip_text = true
 		insp_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var cur_tier: int = maxi(int(SaveManager.state.get("tier", 1)), 1)
+	var cap_info: Dictionary = ConfigManager.get_body_part_tier_cap_info(cur_tier)
+	var cap_grade: String = str(cap_info.get("max_grade", "B"))
+	var cap_col: Color = ConfigManager.get_rarity_color(cap_grade)
 	pity_label.text = "Pity: %d/%d(A+) | %d/%d(S+)" % [to_a, pity_a, pity_cur, pity_s]
 	pity_label.add_theme_font_size_override("font_size", 12)
+
+	# Patch M.1: Live Tier Cap & Next Unlock Teaser Banner right on Inspection Roll header!
+	var cap_banner := PanelContainer.new()
+	cap_banner.name = "BodyPartTierCapBanner"
+	cap_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cap_banner.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1C1917"), cap_col, 6, 2, 2, 2, 2, 8.0, 5.0, 8.0, 5.0, Vector2(1, 1), Color("#111111")))
+	var cap_lbl := Label.new()
+	cap_lbl.name = "BodyPartTierCapLabel"
+	cap_lbl.text = str(cap_info.get("summary_th", "เพดานเกรดปัจจุบัน: [%s]" % cap_grade))
+	cap_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	cap_lbl.add_theme_font_size_override("font_size", 12)
+	cap_lbl.add_theme_color_override("font_color", cap_col.lightened(0.25))
+	cap_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+	cap_lbl.add_theme_constant_override("outline_size", 2)
+	cap_banner.add_child(cap_lbl)
+	body_parts_list.add_child(cap_banner)
 
 	var all_slots: Array = ConfigManager.get_body_part_slots()
 	var unlocked_ids: Array[String] = SaveManager.get_unlocked_body_slot_ids()
@@ -906,16 +931,17 @@ func _refresh_inspection_roll() -> void:
 		var hbox := HBoxContainer.new()
 		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		hbox.clip_contents = true
-		hbox.add_theme_constant_override("separation", 7)
+		hbox.add_theme_constant_override("separation", 8)
 		row_panel.add_child(hbox)
 
-		# 48x48 Framed Kunio WebP Icon Thumbnail colored by grade C/B/A/S/LEGEND/MYTHIC
+		# Patch M.1: Crisp 60x60px Kunio 1956 Framed Body Part Card with bright grade-colored glow border!
 		var icon_frame := PanelContainer.new()
 		icon_frame.name = "PartIconFrame_%s" % slot_id
-		icon_frame.custom_minimum_size = Vector2(48, 48)
+		icon_frame.custom_minimum_size = Vector2(60, 60)
 		icon_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var frame_bg: Color = Color("#1F2937") if (is_unlocked and has_part) else Color("#374151")
-		icon_frame.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(frame_bg, rar_col, 6, 3, 3, 3, 3, 2.0, 2.0, 2.0, 2.0, Vector2(1, 1), Color("#111111")))
+		var frame_bg: Color = rar_col.darkened(0.68) if (is_unlocked and has_part) else Color("#374151")
+		var border_glow: Color = rar_col.lightened(0.18) if (is_unlocked and has_part) else Color("#4B5563")
+		icon_frame.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(frame_bg, border_glow, 7, 3, 3, 3, 3, 3.0, 3.0, 3.0, 3.0, Vector2(2, 2), Color("#111111")))
 		hbox.add_child(icon_frame)
 
 		var icon_path: String = str(part_data.get("icon_path", vis_info.get("icon_path", ""))).strip_edges()
@@ -923,7 +949,7 @@ func _refresh_inspection_roll() -> void:
 		var icon_tr := TextureRect.new()
 		icon_tr.name = "PartIconTex_%s" % slot_id
 		icon_tr.texture = part_tex
-		icon_tr.custom_minimum_size = Vector2(40, 40)
+		icon_tr.custom_minimum_size = Vector2(52, 52)
 		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon_tr.modulate = Color.WHITE if (is_unlocked and has_part) else Color(0.45, 0.45, 0.48, 0.65)
@@ -2764,6 +2790,7 @@ const CREW_KUNIO_AVATAR_SCENE: PackedScene = preload("res://scenes/avatar/kunio_
 
 var _crew_drawer_card: PanelContainer = null
 var _crew_hdr_lbl: Label = null
+var _squad_formation_strip: HBoxContainer = null
 var _crew_sub_mode: String = "npc" # "npc" | "mercenary"
 var _btn_crew_sub_npc: Button = null
 var _btn_crew_sub_merc: Button = null
@@ -2817,6 +2844,20 @@ func _setup_patch_f_gang_crew_drawer() -> void:
 		_btn_toggle_crew.text = "ย่อ" if _crew_drawer_expanded else "เปิด"
 	)
 	hdr_row.add_child(_btn_toggle_crew)
+
+	# Patch M.1: Compact 5-Slot Active Formation Strip:
+	# [NPC 1] [NPC 2] [NPC 3] | [มือปืนบิด 1 (+เช่า)] [มือปืนบิด 2 (+เช่า)]
+	var strip_panel := PanelContainer.new()
+	strip_panel.name = "SquadFormationStripPanel"
+	strip_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	strip_panel.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1C1917"), Color("#F59E0B"), 6, 2, 2, 2, 2, 5.0, 5.0, 5.0, 5.0, Vector2(1, 1), Color("#111111")))
+	vbox.add_child(strip_panel)
+
+	_squad_formation_strip = HBoxContainer.new()
+	_squad_formation_strip.name = "SquadFormationStrip"
+	_squad_formation_strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_squad_formation_strip.add_theme_constant_override("separation", 4)
+	strip_panel.add_child(_squad_formation_strip)
 
 	# Patch J: Sub-tab bar switching between 3/5 NPC Crew and 2-Slot Bidding Soi Mercenaries
 	var sub_row := HBoxContainer.new()
@@ -2884,6 +2925,74 @@ func _sync_crew_subtab_visibility() -> void:
 		UIStyle2499.apply_button(_btn_crew_sub_merc, "gold" if _crew_sub_mode == "mercenary" else "dark_wood", 12)
 
 
+func _refresh_squad_formation_strip(deployed_npcs: Array[Dictionary], hired_mercs: Array[Dictionary]) -> void:
+	if _squad_formation_strip == null:
+		return
+	for ch in _squad_formation_strip.get_children():
+		_squad_formation_strip.remove_child(ch)
+		ch.queue_free()
+
+	# 3 NPC Crew Slots
+	for i in range(3):
+		var slot_btn := Button.new()
+		slot_btn.name = "FormationNpcSlot_%d" % (i + 1)
+		slot_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_btn.custom_minimum_size = Vector2(0, 48)
+		slot_btn.clip_text = true
+		if i < deployed_npcs.size():
+			var info: Dictionary = deployed_npcs[i]
+			var short_t: String = str(info.get("short_tag", "NPC %d" % (i + 1)))
+			var lv: int = int(info.get("level", 1))
+			slot_btn.text = "%s\nLv.%d" % [short_t, lv]
+			UIStyle2499.apply_button(slot_btn, "green", 10)
+		else:
+			slot_btn.text = "NPC %d\n(+ใส่)" % (i + 1)
+			UIStyle2499.apply_button(slot_btn, "dark_wood", 10)
+		slot_btn.pressed.connect(func() -> void:
+			select_crew_sub_mode("npc")
+		)
+		_squad_formation_strip.add_child(slot_btn)
+
+	# Visual vertical divider between 3 NPC slots & 2 Bidding Mercenary slots
+	var div := Panel.new()
+	div.name = "SquadFormationDivider"
+	div.custom_minimum_size = Vector2(3, 44)
+	div.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var div_st := StyleBoxFlat.new()
+	div_st.bg_color = Color("#FACC15")
+	div_st.set_corner_radius_all(2)
+	div.add_theme_stylebox_override("panel", div_st)
+	_squad_formation_strip.add_child(div)
+
+	# 2 Golden Bidding Mercenary Slots (tapping jumps straight to เช่าคนเก่งในซอย!)
+	for j in range(2):
+		var merc_btn := Button.new()
+		merc_btn.name = "FormationMercSlot_%d" % (j + 1)
+		merc_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		merc_btn.size_flags_stretch_ratio = 1.18
+		merc_btn.custom_minimum_size = Vector2(0, 48)
+		merc_btn.clip_text = true
+		if j < hired_mercs.size():
+			var m: Dictionary = hired_mercs[j]
+			var mname: String = str(m.get("name", "มือปืน"))
+			var short_m: String = mname.split(" ")[0] if mname.contains(" ") else mname
+			merc_btn.text = "[รับจ้าง]\n%s" % short_m
+			UIStyle2499.apply_button(merc_btn, "gold", 10)
+		else:
+			merc_btn.text = "มือปืนบิด %d\n(+เช่า)" % (j + 1)
+			merc_btn.add_theme_stylebox_override("normal", UIStyle2499.make_arcade_box(Color("#451A03"), Color("#FACC15"), 6, 2, 2, 2, 3, 4.0, 4.0, 4.0, 4.0, Vector2(1, 2), Color("#111111")))
+			merc_btn.add_theme_stylebox_override("hover", UIStyle2499.make_arcade_box(Color("#78350F"), Color("#FDE047"), 6, 2, 2, 2, 3, 4.0, 4.0, 4.0, 4.0, Vector2(1, 2), Color("#111111")))
+			merc_btn.add_theme_stylebox_override("pressed", UIStyle2499.make_arcade_box(Color("#92400E"), Color("#FEF08A"), 6, 2, 2, 2, 2, 4.0, 4.0, 4.0, 4.0, Vector2(1, 1), Color("#111111")))
+			merc_btn.add_theme_font_size_override("font_size", 10)
+			merc_btn.add_theme_color_override("font_color", Color("#FDE047"))
+			merc_btn.add_theme_color_override("font_outline_color", Color("#111111"))
+			merc_btn.add_theme_constant_override("outline_size", 2)
+		merc_btn.pressed.connect(func() -> void:
+			select_crew_sub_mode("mercenary")
+		)
+		_squad_formation_strip.add_child(merc_btn)
+
+
 func _refresh_gang_crew_drawer() -> void:
 	if _crew_list_box == null:
 		return
@@ -2892,7 +3001,9 @@ func _refresh_gang_crew_drawer() -> void:
 		ch.queue_free()
 
 	var dep_ids: Array[String] = SaveManager.get_deployed_crew_ids()
+	var dep_members: Array[Dictionary] = SaveManager.get_deployed_crew_members()
 	var hired_mercs: Array[Dictionary] = NetworkService.get_hired_mercenaries()
+	_refresh_squad_formation_strip(dep_members, hired_mercs)
 	if _crew_hdr_lbl != null:
 		_crew_hdr_lbl.text = "จัดทัพซอย 3+2 (ช่องลงสนาม %d/3 • เช่ามือปืน %d/2)" % [dep_ids.size(), hired_mercs.size()]
 	if _btn_crew_sub_npc != null:
@@ -3455,8 +3566,11 @@ func _refresh_single_part_reroll_modal() -> void:
 	var cur_gems: int = int(SaveManager.state.get("gems", 0))
 	var pity_cur: int = int(SaveManager.state.get("pity_counter", 0))
 
+	var cur_tier: int = maxi(int(SaveManager.state.get("tier", 1)), 1)
+	var cap_info: Dictionary = ConfigManager.get_body_part_tier_cap_info(cur_tier)
 	_single_reroll_title.text = "รีโรลเฉพาะจุด: %s (%s)" % [slot_name, stat_key]
-	_single_reroll_info.text = "• สุ่มด้วย Cash (ครั้งที่ %d วันนี้ • รีเซ็ตเที่ยงคืน): เกรด C/B/A + โอกาส 1.5%% เกรด S\n• สุ่มด้วย Gems: เรต S/LEGEND สูง + นับ Pity (%d/50)" % [
+	_single_reroll_info.text = "%s\n• สุ่มด้วย Cash (ครั้งที่ %d วันนี้) หรือ Gems (นับ Pity %d/50)" % [
+		str(cap_info.get("summary_th", "")),
 		rolls_today + 1,
 		pity_cur,
 	]
