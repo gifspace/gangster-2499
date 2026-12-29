@@ -58,7 +58,11 @@ var _base_face_id: String = "face_base_01"
 var _base_hair_id: String = "hair_base_01"
 var _equipped_weapon_data: Dictionary = {}
 var _equipped_amulet_data: Dictionary = {}
+var _equipped_drip_data: Dictionary = {}
 var _equipped_flex_data: Dictionary = {}
+var _drip_body_overlay: Sprite2D = null
+var _drip_foot_overlay: Sprite2D = null
+var _glasses_overlay: Sprite2D = null
 var _flex_prop_sprite: Sprite2D = null
 var _body_part_overlays: Dictionary = {}
 var _body_part_visuals_state: Dictionary = {}
@@ -143,6 +147,36 @@ func _ensure_procedural_soft_textures() -> void:
 
 
 func _setup_sprite_defaults() -> void:
+	# Patch J: Strict 0..6 layer z_index hierarchy (stays strictly under StageOverlay z_index=20)
+	# Layer 0: aura_back
+	if layer_flex_aura_bodyguard != null:
+		layer_flex_aura_bodyguard.z_index = 0
+	# Layer 1: body_base + leg_overlay (+ drip_foot_overlay)
+	if layer_body_base != null:
+		layer_body_base.z_index = 1
+	if layer_leg != null:
+		layer_leg.z_index = 1
+	# Layer 2: tattoo_overlay + drip_body_overlay
+	if layer_tattoo != null:
+		layer_tattoo.z_index = 2
+	# Layer 3: head_base + face_base + custom_face_mask + face_overlay
+	if layer_head_face != null:
+		layer_head_face.z_index = 3
+	if layer_custom_face_mask != null:
+		layer_custom_face_mask.z_index = 3
+	# Layer 4: hair_overlay
+	if layer_hair != null:
+		layer_hair.z_index = 4
+	# Layer 6: arm_overlay + hand_overlay + amulet_held + weapon_held + flex_overlay
+	if layer_arm != null:
+		layer_arm.z_index = 6
+	if layer_hand != null:
+		layer_hand.z_index = 6
+	if layer_charm != null:
+		layer_charm.z_index = 6
+	if layer_weapon != null:
+		layer_weapon.z_index = 6
+
 	if shadow_sprite != null:
 		shadow_sprite.texture = _shadow_tex
 		shadow_sprite.position = Vector2(0, 56)
@@ -182,13 +216,51 @@ func _setup_sprite_defaults() -> void:
 		weapon_sprite.scale = WEAPON_SPRITE_SCALE
 		weapon_sprite.rotation = WEAPON_SPRITE_ROT
 		weapon_sprite.centered = true
-	if _flex_prop_sprite == null and layer_flex_aura_bodyguard != null:
+
+	# Layer 2: drip_body_overlay (jackets/shirts/suits over torso)
+	if _drip_body_overlay == null and rig != null:
+		_drip_body_overlay = Sprite2D.new()
+		_drip_body_overlay.name = "drip_body_overlay"
+		_drip_body_overlay.position = Vector2(0, 10)
+		_drip_body_overlay.scale = Vector2(0.48, 0.46)
+		_drip_body_overlay.z_index = 2
+		_drip_body_overlay.centered = true
+		_drip_body_overlay.visible = false
+		rig.add_child(_drip_body_overlay)
+
+	# Layer 1: drip_foot_overlay (sandals/sneakers/loafers over feet)
+	if _drip_foot_overlay == null and layer_leg != null:
+		_drip_foot_overlay = Sprite2D.new()
+		_drip_foot_overlay.name = "drip_foot_overlay"
+		_drip_foot_overlay.position = Vector2(0, 48)
+		_drip_foot_overlay.scale = Vector2(0.42, 0.36)
+		_drip_foot_overlay.z_index = 0
+		_drip_foot_overlay.centered = true
+		_drip_foot_overlay.visible = false
+		layer_leg.add_child(_drip_foot_overlay)
+
+	# Layer 5: glasses_overlay (sunglasses/eyewear right over eyes, strictly above hair/face)
+	if _glasses_overlay == null and rig != null:
+		_glasses_overlay = Sprite2D.new()
+		_glasses_overlay.name = "glasses_overlay"
+		_glasses_overlay.position = Vector2(0, -45)
+		_glasses_overlay.scale = Vector2(0.50, 0.50)
+		_glasses_overlay.z_index = 5
+		_glasses_overlay.centered = true
+		_glasses_overlay.visible = false
+		rig.add_child(_glasses_overlay)
+
+	# Layer 6: flex_overlay (pet/vehicle/prop beside player)
+	if _flex_prop_sprite == null and rig != null:
 		_flex_prop_sprite = Sprite2D.new()
-		_flex_prop_sprite.name = "FlexPropSprite"
-		_flex_prop_sprite.position = Vector2(-42, 24)
-		_flex_prop_sprite.scale = Vector2(0.36, 0.36)
+		_flex_prop_sprite.name = "flex_overlay"
+		_flex_prop_sprite.position = Vector2(-46, 22)
+		_flex_prop_sprite.scale = Vector2(0.40, 0.40)
+		_flex_prop_sprite.z_index = 6
+		_flex_prop_sprite.centered = true
 		_flex_prop_sprite.visible = false
-		layer_flex_aura_bodyguard.add_child(_flex_prop_sprite)
+		rig.add_child(_flex_prop_sprite)
+
 	if _star_spark_particles == null and layer_flex_aura_bodyguard != null:
 		_star_spark_particles = CPUParticles2D.new()
 		_star_spark_particles.name = "StarAuraSparks"
@@ -221,12 +293,12 @@ func _ensure_body_part_overlays() -> void:
 		layer_flex_aura_bodyguard.add_child(_body_part_aura_glow)
 
 	var slot_parents: Dictionary = {
-		"arm": {"parent": layer_arm, "name": "arm_overlay", "pos": Vector2(-28, 6), "scale": Vector2(0.32, 0.32), "z": 2},
-		"hand": {"parent": layer_hand, "name": "hand_overlay", "pos": Vector2(18, 6), "scale": Vector2(0.26, 0.26), "z": 3},
-		"leg": {"parent": layer_leg, "name": "leg_overlay", "pos": Vector2(0, 46), "scale": Vector2(0.42, 0.42), "z": 2},
-		"face": {"parent": layer_head_face, "name": "face_overlay", "pos": Vector2(0, -45), "scale": Vector2(0.44, 0.44), "z": 3},
-		"hair": {"parent": layer_hair, "name": "hair_overlay", "pos": Vector2(0, -72), "scale": Vector2(0.56, 0.56), "z": 3},
-		"tattoo": {"parent": layer_tattoo, "name": "tattoo_overlay", "pos": Vector2(0, 6), "scale": Vector2(0.28, 0.28), "z": 2},
+		"arm": {"parent": layer_arm, "name": "arm_overlay", "pos": Vector2(-28, 6), "scale": Vector2(0.32, 0.32), "z": 0},
+		"hand": {"parent": layer_hand, "name": "hand_overlay", "pos": Vector2(18, 6), "scale": Vector2(0.26, 0.26), "z": 0},
+		"leg": {"parent": layer_leg, "name": "leg_overlay", "pos": Vector2(0, 46), "scale": Vector2(0.42, 0.42), "z": 0},
+		"face": {"parent": layer_head_face, "name": "face_overlay", "pos": Vector2(0, -45), "scale": Vector2(0.44, 0.44), "z": 0},
+		"hair": {"parent": layer_hair, "name": "hair_overlay", "pos": Vector2(0, -72), "scale": Vector2(0.56, 0.56), "z": 0},
+		"tattoo": {"parent": layer_tattoo, "name": "tattoo_overlay", "pos": Vector2(0, 6), "scale": Vector2(0.28, 0.28), "z": 0},
 	}
 	for slot_id in slot_parents.keys():
 		if _body_part_overlays.has(slot_id) and is_instance_valid(_body_part_overlays[slot_id]):
@@ -248,6 +320,31 @@ func _ensure_body_part_overlays() -> void:
 
 func get_body_part_overlay(slot_id: String) -> Sprite2D:
 	return _body_part_overlays.get(slot_id.strip_edges().to_lower(), null) as Sprite2D
+
+
+func get_glasses_overlay() -> Sprite2D:
+	return _glasses_overlay
+
+
+func get_drip_body_overlay() -> Sprite2D:
+	return _drip_body_overlay
+
+
+func get_drip_foot_overlay() -> Sprite2D:
+	return _drip_foot_overlay
+
+
+func get_flex_overlay() -> Sprite2D:
+	return _flex_prop_sprite
+
+
+func refresh_avatar_visuals(player_state: Dictionary = {}) -> void:
+	if not player_state.is_empty():
+		apply_from_state(player_state)
+	else:
+		var sm: Node = get_node_or_null("/root/SaveManager")
+		if sm != null and sm.get("state") is Dictionary:
+			apply_from_state(sm.get("state") as Dictionary)
 
 
 func get_equipped_body_part_visuals() -> Dictionary:
@@ -624,23 +721,79 @@ func set_equipment(slot_id: String, item_data: Dictionary) -> void:
 				if amulet_glow != null:
 					amulet_glow.visible = false
 		"drip":
-			# Subtle clean accent only; preserves crisp cel-shaded body sprite & never covers hair
+			_equipped_drip_data = item_data.duplicate(true) if has_item else {}
+			# Always clear previous drip overlays cleanly before applying new item
+			if _glasses_overlay != null:
+				_glasses_overlay.texture = null
+				_glasses_overlay.visible = false
+			if _drip_body_overlay != null:
+				_drip_body_overlay.texture = null
+				_drip_body_overlay.visible = false
+			if _drip_foot_overlay != null:
+				_drip_foot_overlay.texture = null
+				_drip_foot_overlay.visible = false
 			if body_sprite != null:
-				if has_item and str(item_data.get("id", "")) == "dr_white_silk_suit":
-					body_sprite.modulate = Color(1.08, 1.08, 1.06, 1.0)
-				elif has_item and _rarity_rank(rarity) >= 3:
-					body_sprite.modulate = Color.WHITE.lerp(ConfigManager.get_rarity_color(rarity), 0.10)
-				else:
-					body_sprite.modulate = Color.WHITE
+				body_sprite.modulate = Color.WHITE
+
+			if has_item:
+				var drip_tex: Texture2D = _resolve_equipment_texture("drip", item_data)
+				var drip_slot: String = _resolve_drip_sub_slot(item_data)
+				match drip_slot:
+					"glasses":
+						if _glasses_overlay != null and drip_tex != null:
+							_glasses_overlay.texture = drip_tex
+							_glasses_overlay.position = Vector2(0, -45)
+							_glasses_overlay.scale = Vector2(0.50, 0.50)
+							_glasses_overlay.z_index = 5
+							_glasses_overlay.visible = true
+					"footwear":
+						if _drip_foot_overlay != null and drip_tex != null:
+							_drip_foot_overlay.texture = drip_tex
+							_drip_foot_overlay.position = Vector2(0, 48)
+							_drip_foot_overlay.scale = Vector2(0.42, 0.36)
+							_drip_foot_overlay.visible = true
+					_:
+						if _drip_body_overlay != null and drip_tex != null:
+							_drip_body_overlay.texture = drip_tex
+							_drip_body_overlay.position = Vector2(0, 10)
+							_drip_body_overlay.scale = Vector2(0.48, 0.46)
+							_drip_body_overlay.z_index = 2
+							_drip_body_overlay.visible = true
+				if body_sprite != null:
+					if str(item_data.get("id", "")) == "dr_white_silk_suit":
+						body_sprite.modulate = Color(1.06, 1.06, 1.04, 1.0)
+					elif _rarity_rank(rarity) >= 3:
+						body_sprite.modulate = Color.WHITE.lerp(ConfigManager.get_rarity_color(rarity), 0.08)
 		"flex":
 			_equipped_flex_data = item_data.duplicate(true) if has_item else {}
 			if _flex_prop_sprite != null:
 				if has_item:
 					_flex_prop_sprite.texture = _resolve_equipment_texture("flex", item_data)
+					_flex_prop_sprite.position = Vector2(-46, 22)
+					_flex_prop_sprite.scale = Vector2(0.40, 0.40)
+					_flex_prop_sprite.z_index = 6
 					_flex_prop_sprite.visible = _flex_prop_sprite.texture != null
 				else:
 					_flex_prop_sprite.texture = null
 					_flex_prop_sprite.visible = false
+
+
+func _resolve_drip_sub_slot(item_data: Dictionary) -> String:
+	var explicit_slot: String = str(item_data.get("drip_slot", "")).strip_edges().to_lower()
+	if explicit_slot in ["glasses", "body", "footwear"]:
+		return explicit_slot
+	var iid: String = str(item_data.get("id", item_data.get("catalog_id", ""))).strip_edges().to_lower()
+	if not iid.is_empty():
+		var def: Dictionary = ConfigManager.get_equipment_catalog_item(iid)
+		var def_slot: String = str(def.get("drip_slot", "")).strip_edges().to_lower()
+		if def_slot in ["glasses", "body", "footwear"]:
+			return def_slot
+	var name_th: String = str(item_data.get("name_th", item_data.get("name", ""))).strip_edges()
+	if iid.contains("shade") or iid.contains("rayban") or iid.contains("glass") or name_th.contains("แว่น"):
+		return "glasses"
+	if iid.contains("flipflop") or iid.contains("kick") or iid.contains("sneaker") or iid.contains("loafer") or iid.contains("sandal") or name_th.contains("รองเท้า"):
+		return "footwear"
+	return "body"
 
 
 func get_weapon_sprite() -> Sprite2D:
@@ -918,6 +1071,12 @@ func _apply_tattoo_texture(rarity: String) -> void:
 
 
 func _resolve_equipment_texture(category: String, item_data: Dictionary) -> Texture2D:
+	var direct_overlay: String = str(item_data.get("overlay_path", "")).strip_edges()
+	if not direct_overlay.is_empty():
+		var ov_tex: Texture2D = _load_cached_texture(direct_overlay)
+		if ov_tex != null:
+			return ov_tex
+
 	var direct_path: String = str(item_data.get("icon_path", "")).strip_edges()
 	if not direct_path.is_empty():
 		var direct_tex: Texture2D = _load_cached_texture(direct_path)
@@ -927,6 +1086,11 @@ func _resolve_equipment_texture(category: String, item_data: Dictionary) -> Text
 	var item_id: String = str(item_data.get("id", item_data.get("catalog_id", ""))).strip_edges()
 	if not item_id.is_empty():
 		var def: Dictionary = ConfigManager.get_equipment_catalog_item(item_id)
+		var def_ov: String = str(def.get("overlay_path", "")).strip_edges()
+		if not def_ov.is_empty():
+			var def_ov_tex: Texture2D = _load_cached_texture(def_ov)
+			if def_ov_tex != null:
+				return def_ov_tex
 		var def_path: String = str(def.get("icon_path", "")).strip_edges()
 		if not def_path.is_empty():
 			var id_tex: Texture2D = _load_cached_texture(def_path)

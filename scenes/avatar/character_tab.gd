@@ -210,7 +210,7 @@ func _setup_sub_tab_navigation() -> void:
 	var defs: Array[Dictionary] = [
 		{"id": "status", "label": "สถานะ\n& เลื่อนขั้น"},
 		{"id": "bag", "label": "กระเป๋า\n& ตีบวก"},
-		{"id": "crew", "label": "ลูกน้อง\n5 สาย"},
+		{"id": "crew", "label": "ลูกน้อง\n3+2"},
 		{"id": "altar_market", "label": "หิ้งพระ\n& ตลาดมืด"},
 	]
 	for d in defs:
@@ -1641,9 +1641,18 @@ func _open_swap_picker(item_uid: String, item_data: Dictionary) -> void:
 	_swap_picker_overlay.visible = true
 
 
+func refresh_avatar_visuals() -> void:
+	if kunio_avatar != null:
+		if kunio_avatar.has_method("refresh_avatar_visuals"):
+			kunio_avatar.call("refresh_avatar_visuals", SaveManager.state)
+		elif kunio_avatar.has_method("apply_from_state"):
+			kunio_avatar.call("apply_from_state", SaveManager.state)
+
+
 func _on_equip_item_pressed(item_uid: String) -> void:
 	var res: Dictionary = NetworkService.equip_item(item_uid)
 	if bool(res.get("ok", false)):
+		refresh_avatar_visuals()
 		if kunio_avatar != null and kunio_avatar.has_method("play_raise_weapon"):
 			kunio_avatar.call("play_raise_weapon")
 		refresh_all()
@@ -1653,6 +1662,7 @@ func _on_equip_item_pressed(item_uid: String) -> void:
 
 func _on_unequip_slot_pressed(slot_id: String) -> void:
 	NetworkService.unequip_category(slot_id)
+	refresh_avatar_visuals()
 	refresh_all()
 
 
@@ -1688,11 +1698,13 @@ func _on_tier_upgraded(_new_tier: int) -> void:
 
 
 func _on_body_parts_changed(_body_parts: Dictionary) -> void:
+	refresh_avatar_visuals()
 	_refresh_avatar_and_stats()
 	_refresh_inspection_roll()
 
 
 func _on_equipment_changed(_equipment: Dictionary) -> void:
+	refresh_avatar_visuals()
 	_refresh_avatar_and_stats()
 	_refresh_equipment_and_inventory()
 
@@ -2697,10 +2709,17 @@ func _refresh_patch_b_cash_sinks() -> void:
 		row.add_child(btn_up)
 
 
-# --- Patch F: 5-Member Gang Crew Drawer ("มินิแก๊งลูกน้อง 5 สาย") & Lv.10/25/50 x2 Milestones ---
+# --- Patch F / Patch J: 3+2 Squad Drawer (3 Active NPC Crew from 5 + 2 Bidding Hired Soi Mercenaries) ---
+
+const CREW_KUNIO_AVATAR_SCENE: PackedScene = preload("res://scenes/avatar/kunio_avatar.tscn")
 
 var _crew_drawer_card: PanelContainer = null
+var _crew_hdr_lbl: Label = null
+var _crew_sub_mode: String = "npc" # "npc" | "mercenary"
+var _btn_crew_sub_npc: Button = null
+var _btn_crew_sub_merc: Button = null
 var _crew_list_box: VBoxContainer = null
+var _mercenary_list_box: VBoxContainer = null
 var _crew_feedback_lbl: Label = null
 var _crew_drawer_expanded: bool = true
 var _btn_toggle_crew: Button = null
@@ -2730,12 +2749,13 @@ func _setup_patch_f_gang_crew_drawer() -> void:
 	hdr_row.add_theme_constant_override("separation", 6)
 	vbox.add_child(hdr_row)
 
-	var hdr := Label.new()
-	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hdr.text = "มินิแก๊งลูกน้อง 5 สาย (Lv.10/25/50 = x2 ถาวร!)"
-	hdr.add_theme_font_size_override("font_size", 17)
-	hdr.add_theme_color_override("font_color", COLOR_CRIMSON)
-	hdr_row.add_child(hdr)
+	_crew_hdr_lbl = Label.new()
+	_crew_hdr_lbl.name = "CrewSquadHeader"
+	_crew_hdr_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_crew_hdr_lbl.text = "จัดทัพซอย 3+2 (NPC 0/3 • เช่ามือปืน 0/2)"
+	_crew_hdr_lbl.add_theme_font_size_override("font_size", 16)
+	_crew_hdr_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	hdr_row.add_child(_crew_hdr_lbl)
 
 	_btn_toggle_crew = Button.new()
 	_btn_toggle_crew.text = "ย่อ"
@@ -2744,14 +2764,47 @@ func _setup_patch_f_gang_crew_drawer() -> void:
 	_style_button(_btn_toggle_crew, COLOR_DARK, COLOR_GOLD, COLOR_CREAM)
 	_btn_toggle_crew.pressed.connect(func() -> void:
 		_crew_drawer_expanded = not _crew_drawer_expanded
-		_crew_list_box.visible = _crew_drawer_expanded
+		_sync_crew_subtab_visibility()
 		_btn_toggle_crew.text = "ย่อ" if _crew_drawer_expanded else "เปิด"
 	)
 	hdr_row.add_child(_btn_toggle_crew)
 
+	# Patch J: Sub-tab bar switching between 3/5 NPC Crew and 2-Slot Bidding Soi Mercenaries
+	var sub_row := HBoxContainer.new()
+	sub_row.name = "CrewSubTabRow"
+	sub_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(sub_row)
+
+	_btn_crew_sub_npc = Button.new()
+	_btn_crew_sub_npc.name = "BtnCrewSubNpc"
+	_btn_crew_sub_npc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_crew_sub_npc.custom_minimum_size = Vector2(0, 36)
+	_btn_crew_sub_npc.text = "ลูกน้องแก๊ง (ลงสนาม 0/3)"
+	_btn_crew_sub_npc.pressed.connect(func() -> void:
+		select_crew_sub_mode("npc")
+	)
+	sub_row.add_child(_btn_crew_sub_npc)
+
+	_btn_crew_sub_merc = Button.new()
+	_btn_crew_sub_merc.name = "BtnCrewSubMerc"
+	_btn_crew_sub_merc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_btn_crew_sub_merc.custom_minimum_size = Vector2(0, 36)
+	_btn_crew_sub_merc.text = "เช่าคนเก่งในซอย (Bidding 0/2)"
+	_btn_crew_sub_merc.pressed.connect(func() -> void:
+		select_crew_sub_mode("mercenary")
+	)
+	sub_row.add_child(_btn_crew_sub_merc)
+
 	_crew_list_box = VBoxContainer.new()
+	_crew_list_box.name = "NpcCrewListBox"
 	_crew_list_box.add_theme_constant_override("separation", 5)
 	vbox.add_child(_crew_list_box)
+
+	_mercenary_list_box = VBoxContainer.new()
+	_mercenary_list_box.name = "MercenaryBiddingListBox"
+	_mercenary_list_box.add_theme_constant_override("separation", 6)
+	_mercenary_list_box.visible = false
+	vbox.add_child(_mercenary_list_box)
 
 	_crew_feedback_lbl = Label.new()
 	_crew_feedback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -2760,8 +2813,26 @@ func _setup_patch_f_gang_crew_drawer() -> void:
 	vbox.add_child(_crew_feedback_lbl)
 
 	EventBus.gang_crew_changed.connect(func(_c: Dictionary) -> void: _refresh_gang_crew_drawer())
+	EventBus.mercenaries_changed.connect(func(_m: Array) -> void: _refresh_gang_crew_drawer())
 	EventBus.currency_changed.connect(func(_c: int, _g: int) -> void: _refresh_gang_crew_drawer())
 	_refresh_gang_crew_drawer()
+
+
+func select_crew_sub_mode(mode: String) -> void:
+	_crew_sub_mode = "mercenary" if mode == "mercenary" else "npc"
+	_sync_crew_subtab_visibility()
+	_refresh_gang_crew_drawer()
+
+
+func _sync_crew_subtab_visibility() -> void:
+	if _crew_list_box != null:
+		_crew_list_box.visible = _crew_drawer_expanded and (_crew_sub_mode == "npc")
+	if _mercenary_list_box != null:
+		_mercenary_list_box.visible = _crew_drawer_expanded and (_crew_sub_mode == "mercenary")
+	if _btn_crew_sub_npc != null:
+		UIStyle2499.apply_button(_btn_crew_sub_npc, "crimson" if _crew_sub_mode == "npc" else "dark_wood", 12)
+	if _btn_crew_sub_merc != null:
+		UIStyle2499.apply_button(_btn_crew_sub_merc, "gold" if _crew_sub_mode == "mercenary" else "dark_wood", 12)
 
 
 func _refresh_gang_crew_drawer() -> void:
@@ -2770,6 +2841,16 @@ func _refresh_gang_crew_drawer() -> void:
 	for ch in _crew_list_box.get_children():
 		_crew_list_box.remove_child(ch)
 		ch.queue_free()
+
+	var dep_ids: Array[String] = SaveManager.get_deployed_crew_ids()
+	var hired_mercs: Array[Dictionary] = NetworkService.get_hired_mercenaries()
+	if _crew_hdr_lbl != null:
+		_crew_hdr_lbl.text = "จัดทัพซอย 3+2 (ช่องลงสนาม %d/3 • เช่ามือปืน %d/2)" % [dep_ids.size(), hired_mercs.size()]
+	if _btn_crew_sub_npc != null:
+		_btn_crew_sub_npc.text = "ลูกน้องแก๊ง (%d/3)" % dep_ids.size()
+	if _btn_crew_sub_merc != null:
+		_btn_crew_sub_merc.text = "เช่าคนเก่งในซอย (%d/2)" % hired_mercs.size()
+	_sync_crew_subtab_visibility()
 
 	var crew_unlocked: bool = SaveManager.is_feature_unlocked("gang_crew")
 	var crew_parent: Node = _crew_list_box.get_parent()
@@ -2791,7 +2872,7 @@ func _refresh_gang_crew_drawer() -> void:
 		lock_card.visible = not crew_unlocked
 		var ll: Label = lock_card.get_node_or_null("CrewLockLabel") as Label
 		if ll != null:
-			ll.text = "[ล็อก] มินิแก๊งลูกน้อง 5 สาย — %s\n(เก็บ EXP ในซอยให้ถึง Lv.3 เพื่อปลดล็อกลูกน้องช่วยสู้!)" % SaveManager.get_feature_unlock_requirement_text("gang_crew")
+			ll.text = "[ล็อก] มินิแก๊งลูกน้อง 3+2 — %s\n(เก็บ EXP ในซอยให้ถึง Lv.3 เพื่อปลดล็อกลูกน้องและเช่ามือปืนช่วยสู้!)" % SaveManager.get_feature_unlock_requirement_text("gang_crew")
 
 	var cur_cash: int = int(SaveManager.state.get("cash", 0))
 	for info in SaveManager.get_all_crew_summary():
@@ -2801,6 +2882,7 @@ func _refresh_gang_crew_drawer() -> void:
 		var el_id: String = str(info.get("element", ""))
 		var el_tag: String = str(info.get("element_tag", ""))
 		var lv: int = int(info.get("level", 0))
+		var is_deployed: bool = bool(info.get("deployed", false))
 		var mult: int = int(info.get("milestone_mult", 1))
 		var next_m: int = int(info.get("next_milestone", 10))
 		var is_bt: bool = bool(info.get("is_next_breakthrough", false))
@@ -2812,8 +2894,9 @@ func _refresh_gang_crew_drawer() -> void:
 		row_card.name = "CrewCard_%s" % cid
 		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row_card.clip_contents = true
-		var border_col: Color = Color("#F59E0B") if is_bt else (tint_col if lv > 0 else Color("#374151"))
-		row_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#FFFBEB") if is_bt else Color("#FFFDF5"), border_col, 6, 3, 2, 3, 3, 6.0, 6.0, 6.0, 6.0, Vector2(2, 2), Color("#111111")))
+		var card_bg: Color = Color("#F0FDF4") if is_deployed else (Color("#FFFBEB") if is_bt else Color("#FFFDF5"))
+		var border_col: Color = Color("#16A34A") if is_deployed else (Color("#F59E0B") if is_bt else (tint_col if lv > 0 else Color("#374151")))
+		row_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(card_bg, border_col, 6, 3, 2, 3, 3, 6.0, 6.0, 6.0, 6.0, Vector2(2, 2), Color("#111111")))
 		_crew_list_box.add_child(row_card)
 
 		var hbox := HBoxContainer.new()
@@ -2852,7 +2935,7 @@ func _refresh_gang_crew_drawer() -> void:
 		tag_vb.add_child(tag_lbl)
 		hbox.add_child(tag_box)
 
-		# Center: Name + Element Tag + Status Numbers & Next Delta + Skill
+		# Center: Name + Element Tag + Deploy Status + Stats + Skill
 		var info_vb := VBoxContainer.new()
 		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_vb.clip_contents = true
@@ -2874,6 +2957,17 @@ func _refresh_gang_crew_drawer() -> void:
 		el_lbl.add_theme_constant_override("outline_size", 2)
 		el_pill.add_child(el_lbl)
 		hdr_line.add_child(el_pill)
+
+		if lv > 0:
+			var dep_pill := PanelContainer.new()
+			dep_pill.name = "CrewDeployBadge_%s" % cid
+			dep_pill.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#15803D") if is_deployed else Color("#64748B"), Color("#111111"), 4, 1, 1, 1, 2, 4.0, 1.0, 4.0, 1.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+			var dep_lbl := Label.new()
+			dep_lbl.text = "ลงซอย" if is_deployed else "พักตัว"
+			dep_lbl.add_theme_font_size_override("font_size", 9)
+			dep_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+			dep_pill.add_child(dep_lbl)
+			hdr_line.add_child(dep_pill)
 
 		var mult_tag: String = " x%d!" % mult if mult > 1 else ""
 		var name_lbl := Label.new()
@@ -2902,11 +2996,30 @@ func _refresh_gang_crew_drawer() -> void:
 		sub_lbl.text = "\"%s\"%s" % [skill_name if not skill_name.is_empty() else str(info.get("desc", "")), next_tag]
 		info_vb.add_child(sub_lbl)
 
-		# Right: Upgrade Button + Golden [ปลดขีดจำกัด x2!] Breakthrough Gate Badge
+		# Right: Deploy Toggle ([ส่งลงซอย]/[พักตัว]) + Breakthrough Badge + Upgrade Button
 		var btn_col := VBoxContainer.new()
 		btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		btn_col.add_theme_constant_override("separation", 3)
 		hbox.add_child(btn_col)
+
+		if lv > 0 and crew_unlocked:
+			var btn_dep := Button.new()
+			btn_dep.name = "BtnDeployCrew_%s" % cid
+			btn_dep.custom_minimum_size = Vector2(96, 26)
+			btn_dep.text = "[พักตัว]" if is_deployed else "[ส่งลงซอย]"
+			UIStyle2499.apply_button(btn_dep, "dark_wood" if is_deployed else "gold", 11)
+			btn_dep.pressed.connect(func() -> void:
+				var dres: Dictionary = NetworkService.toggle_crew_deploy(cid)
+				if bool(dres.get("ok", false)):
+					var now_on: bool = bool(dres.get("deployed", false))
+					_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
+					_crew_feedback_lbl.text = "ส่ง %s ลงซอยเรียบร้อย! (%d/3)" % [cname, int(dres.get("deployed_count", 0))] if now_on else "ให้ %s พักตัวชั่วคราว (%d/3)" % [cname, int(dres.get("deployed_count", 0))]
+				else:
+					_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_WARN)
+					_crew_feedback_lbl.text = str(dres.get("message_th", "ช่องลงสนามเต็ม 3/3 แล้ว! กด [พักตัว] คนอื่นก่อน"))
+				_refresh_gang_crew_drawer()
+			)
+			btn_col.add_child(btn_dep)
 
 		if is_bt and crew_unlocked:
 			var bt_pill := PanelContainer.new()
@@ -2922,7 +3035,7 @@ func _refresh_gang_crew_drawer() -> void:
 
 		var btn_up := Button.new()
 		btn_up.name = "BtnUpgradeCrew_%s" % cid
-		btn_up.custom_minimum_size = Vector2(96, 44)
+		btn_up.custom_minimum_size = Vector2(96, 40)
 		btn_up.clip_text = true
 		if not crew_unlocked:
 			btn_up.text = "ปลด Lv.3"
@@ -2937,16 +3050,170 @@ func _refresh_gang_crew_drawer() -> void:
 		btn_up.pressed.connect(func() -> void:
 			var res: Dictionary = NetworkService.upgrade_crew_member(cid)
 			if bool(res.get("ok", false)):
+				_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
 				var m_hit: int = int(res.get("milestone_hit", 0))
 				if m_hit > 0:
 					_crew_feedback_lbl.text = "ปลดขีดจำกัด x2! %s แตะ Lv.%d พลังธาตุ x%d + สกิลใหญ่ขึ้น!" % [cname, m_hit, int(res.get("milestone_mult", 2))]
 				else:
 					_crew_feedback_lbl.text = "อัป %s เป็น Lv.%d สำเร็จ! (-%s Cash)" % [cname, int(res.get("new_level", 1)), UIStyle2499.format_cash_compact(int(res.get("cost_paid", 0)))]
 			else:
+				_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_WARN)
 				_crew_feedback_lbl.text = "Cash ไม่พออัป %s (ต้องใช้ %s$)" % [cname, UIStyle2499.format_cash_compact(int(res.get("cost", cost)))]
 			_refresh_gang_crew_drawer()
 		)
 		btn_col.add_child(btn_up)
+
+	_refresh_mercenary_bidding_list(crew_unlocked, cur_cash)
+
+
+func _refresh_mercenary_bidding_list(crew_unlocked: bool, cur_cash: int) -> void:
+	if _mercenary_list_box == null:
+		return
+	for ch in _mercenary_list_box.get_children():
+		_mercenary_list_box.remove_child(ch)
+		ch.queue_free()
+
+	var hired_list: Array[Dictionary] = NetworkService.get_hired_mercenaries()
+	var banner := PanelContainer.new()
+	banner.name = "MercenaryBiddingBanner"
+	banner.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#FEF3C7"), Color("#B45309"), 6, 2, 2, 2, 3, 8.0, 6.0, 8.0, 6.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+	var b_lbl := Label.new()
+	b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b_lbl.add_theme_font_size_override("font_size", 12)
+	b_lbl.add_theme_color_override("font_color", Color("#78350F"))
+	b_lbl.text = "ประมูลเช่ามือปืนในซอย (ช่อง %d/2 • สัญญา 2 ชม.)\nบิด +20%% แย่งตัวลงซอยทันที! ถ้าโดนคู่แข่งเกทับ คืนเงิน Cash ครบ!" % hired_list.size()
+	banner.add_child(b_lbl)
+	_mercenary_list_box.add_child(banner)
+
+	for m in NetworkService.get_soi_mercenary_pool():
+		var mid: String = str(m.get("id", ""))
+		var mname: String = str(m.get("name", mid))
+		var tier_n: int = int(m.get("tier", 3))
+		var pwr_n: int = int(m.get("power", 1200))
+		var dps_n: int = int(m.get("dps", 50))
+		var style_s: String = str(m.get("combat_style", "melee"))
+		var cur_bid: int = int(m.get("current_bid", 1500))
+		var next_bid: int = int(m.get("next_bid_cost", 1800))
+		var boss_name: String = str(m.get("employer_name", "ว่างงานหน้าซอย"))
+		var is_mine: bool = bool(m.get("is_hired_by_player", false))
+		var rem_sec: int = int(m.get("remaining_sec", 0))
+
+		var card := PanelContainer.new()
+		card.name = "MercCard_%s" % mid
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bg_c: Color = Color("#FFFBEB") if is_mine else Color("#FFFDF5")
+		var bd_c: Color = Color("#D97706") if is_mine else Color("#111111")
+		card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(bg_c, bd_c, 6, 3, 2, 3, 3, 6.0, 6.0, 6.0, 6.0, Vector2(2, 2), Color("#111111")))
+		_mercenary_list_box.add_child(card)
+
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", 8)
+		card.add_child(row)
+
+		# Mini KunioAvatar preview frame
+		var av_frame := Panel.new()
+		av_frame.custom_minimum_size = Vector2(56, 62)
+		av_frame.clip_contents = true
+		av_frame.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1F2937"), Color("#F59E0B") if is_mine else Color("#4B5563"), 6, 2, 2, 2, 2, 0.0, 0.0, 0.0, 0.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+		row.add_child(av_frame)
+
+		if CREW_KUNIO_AVATAR_SCENE != null:
+			var av: Node2D = CREW_KUNIO_AVATAR_SCENE.instantiate() as Node2D
+			av.position = Vector2(28.0, 44.0)
+			av.scale = Vector2(0.36, 0.36)
+			av_frame.add_child(av)
+			var w_def: Dictionary = ConfigManager.get_equipment_catalog_item(str(m.get("weapon_id", "")))
+			var d_def: Dictionary = ConfigManager.get_equipment_catalog_item(str(m.get("drip_id", "")))
+			var m_state: Dictionary = {
+				"gender": str(m.get("gender", "male")),
+				"tier": tier_n,
+				"base_face_id": str(m.get("base_face_id", "face_base_01")),
+				"base_hair_id": str(m.get("base_hair_id", "hair_base_01")),
+				"body_parts": {"tattoo": null},
+				"equipment": {"weapon": w_def, "drip": d_def},
+				"custom_face_enabled": false,
+			}
+			if av.has_method("apply_from_state"):
+				av.call("apply_from_state", m_state)
+
+		var mid_vb := VBoxContainer.new()
+		mid_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mid_vb.add_theme_constant_override("separation", 2)
+		row.add_child(mid_vb)
+
+		var top_line := HBoxContainer.new()
+		top_line.add_theme_constant_override("separation", 4)
+		mid_vb.add_child(top_line)
+
+		var name_l := Label.new()
+		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_l.clip_text = true
+		name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_l.text = "%s (ขั้น %d)" % [mname, tier_n]
+		name_l.add_theme_font_size_override("font_size", 13)
+		name_l.add_theme_color_override("font_color", Color("#991B1B") if is_mine else Color("#111111"))
+		top_line.add_child(name_l)
+
+		var style_l := Label.new()
+		style_l.text = "[บู๊ประชิด]" if style_s == "melee" else "[ยิงไกล]"
+		style_l.add_theme_font_size_override("font_size", 10)
+		style_l.add_theme_color_override("font_color", Color("#1D4ED8"))
+		top_line.add_child(style_l)
+
+		var pwr_l := Label.new()
+		pwr_l.text = "พลัง %d • DPS %d" % [pwr_n, dps_n]
+		pwr_l.add_theme_font_size_override("font_size", 12)
+		pwr_l.add_theme_color_override("font_color", Color("#15803D"))
+		mid_vb.add_child(pwr_l)
+
+		var bid_l := Label.new()
+		bid_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bid_l.add_theme_font_size_override("font_size", 11)
+		bid_l.add_theme_color_override("font_color", Color("#57534E"))
+		if is_mine:
+			var rem_m: int = maxi(int(ceil(float(rem_sec) / 60.0)), 1)
+			bid_l.text = "[รับจ้างอยู่] ค่าตัว %s$ • เหลือ %d นาที" % [UIStyle2499.format_cash_compact(cur_bid), rem_m]
+		else:
+			bid_l.text = "ค่าตัว %s$ • นายจ้าง: %s" % [UIStyle2499.format_cash_compact(cur_bid), boss_name]
+		mid_vb.add_child(bid_l)
+
+		var act_col := VBoxContainer.new()
+		act_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		act_col.add_theme_constant_override("separation", 3)
+		row.add_child(act_col)
+
+		if is_mine:
+			var btn_rel := Button.new()
+			btn_rel.name = "BtnReleaseMerc_%s" % mid
+			btn_rel.custom_minimum_size = Vector2(98, 36)
+			btn_rel.text = "[รับจ้าง]\nปลดสัญญา"
+			UIStyle2499.apply_button(btn_rel, "dark_wood", 11)
+			btn_rel.pressed.connect(func() -> void:
+				NetworkService.release_mercenary(mid)
+				_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
+				_crew_feedback_lbl.text = "ปลดสัญญา [%s] เรียบร้อย พร้อมประมูลคนใหม่!" % mname
+				_refresh_gang_crew_drawer()
+			)
+			act_col.add_child(btn_rel)
+		else:
+			var btn_bid := Button.new()
+			btn_bid.name = "BtnBidMerc_%s" % mid
+			btn_bid.custom_minimum_size = Vector2(102, 46)
+			btn_bid.text = "บิดแย่ง +20%%\n%s$" % UIStyle2499.format_cash_compact(next_bid)
+			btn_bid.disabled = (not crew_unlocked) or (cur_cash < next_bid)
+			UIStyle2499.apply_button(btn_bid, "gold", 11)
+			btn_bid.pressed.connect(func() -> void:
+				var bres: Dictionary = NetworkService.bid_hire_mercenary(mid)
+				if bool(bres.get("ok", false)):
+					_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
+					_crew_feedback_lbl.text = str(bres.get("drama_message", "ประมูลเช่าสำเร็จ!"))
+				else:
+					_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_WARN)
+					_crew_feedback_lbl.text = str(bres.get("message_th", "ไม่สามารถประมูลได้"))
+				_refresh_gang_crew_drawer()
+			)
+			act_col.add_child(btn_bid)
 
 
 func _format_crew_effect_text(info: Dictionary) -> String:

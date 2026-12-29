@@ -15,6 +15,7 @@ const COLOR_WARN := Color("#b91c1c")
 const COLOR_SECRET := Color("#7e22ce")
 
 const ACTIVITY_CARD_SCENE: PackedScene = preload("res://scenes/activities/activity_card.tscn")
+const ACTIVITY_ACTION_MODAL_SCRIPT: GDScript = preload("res://scenes/activities/activity_action_modal.gd")
 
 @export_range(1, 3) var active_wave: int = 1
 
@@ -53,6 +54,7 @@ const ACTIVITY_CARD_SCENE: PackedScene = preload("res://scenes/activities/activi
 var _card_by_id: Dictionary = {}
 var _tick_acc: float = 0.0
 var _mounted_modals: Array[Control] = []
+var _activity_action_modal: CanvasLayer = null
 
 
 func _ready() -> void:
@@ -63,9 +65,21 @@ func _ready() -> void:
 	_connect_signals()
 	_setup_patch_b_daily_quests()
 	_setup_patch_f_bonus_modal()
+	_setup_activity_action_modal()
 	_mount_activities_modals_on_top_layer()
 	_setup_help_button()
 	refresh_all()
+
+
+func _setup_activity_action_modal() -> void:
+	if _activity_action_modal == null and ACTIVITY_ACTION_MODAL_SCRIPT != null:
+		_activity_action_modal = ACTIVITY_ACTION_MODAL_SCRIPT.new() as CanvasLayer
+		_activity_action_modal.name = "ActivityActionModal"
+		add_child(_activity_action_modal)
+
+
+func get_activity_action_modal() -> CanvasLayer:
+	return _activity_action_modal
 
 
 func _exit_tree() -> void:
@@ -73,6 +87,9 @@ func _exit_tree() -> void:
 		if m != null and is_instance_valid(m):
 			m.queue_free()
 	_mounted_modals.clear()
+	if _activity_action_modal != null and is_instance_valid(_activity_action_modal):
+		_activity_action_modal.queue_free()
+		_activity_action_modal = null
 
 
 func _mount_activities_modals_on_top_layer() -> void:
@@ -228,14 +245,20 @@ func execute_activity(activity_id: String, bonus_won: bool = false) -> Dictionar
 		var vfx: Node = get_node_or_null("/root/VfxManager")
 		if vfx != null and vfx.has_method("play_screen_flash"):
 			vfx.call("play_screen_flash", Color("#fde047"), 0.45, 0.30)
-	_show_result_banner(summary, bool(result.get("success", true)))
 
-	if _card_by_id.has(activity_id):
-		var card_node: Node = _card_by_id[activity_id]
-		if card_node != null and card_node.has_method("refresh_state"):
-			card_node.call("refresh_state", true)
+	var is_pos: bool = bool(result.get("success", true))
+	var finalize_ui := func(_aid: String, _res: Dictionary) -> void:
+		_show_result_banner(summary, is_pos)
+		if _card_by_id.has(activity_id):
+			var card_node: Node = _card_by_id[activity_id]
+			if card_node != null and is_instance_valid(card_node) and card_node.has_method("refresh_state"):
+				card_node.call("refresh_state", true)
+		_refresh_occupation_card()
 
-	_refresh_occupation_card()
+	if _activity_action_modal != null and _activity_action_modal.has_method("play_activity_action"):
+		_activity_action_modal.call("play_activity_action", activity_id, result, bonus_won, finalize_ui)
+	else:
+		finalize_ui.call(activity_id, result)
 	return result
 
 
