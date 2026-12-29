@@ -281,33 +281,10 @@ func _play_gold_celebration(res: Dictionary) -> void:
 	var am: Node = get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_sfx"):
 		am.call("play_sfx", "gacha_ssr")
-	var new_tier: int = int(res.get("new_tier", int(SaveManager.state.get("tier", 1))))
-	var t_name: String = str(res.get("tier_name", str(ConfigManager.get_tier_data(new_tier).get("name", "ขั้น %d" % new_tier))))
-	var promo: Dictionary = res.get("promo_guarantee", {}) as Dictionary
-	var s_parts: Array = promo.get("guaranteed_slots", []) as Array
-	var g_items: Array = res.get("guaranteed_items", []) as Array
-
-	var detail_lines: PackedStringArray = PackedStringArray()
-	detail_lines.append("เลื่อนขั้นเป็น ขั้น %d: %s เรียบร้อยแล้ว!" % [new_tier, t_name])
-	if not s_parts.is_empty():
-		detail_lines.append("การันตีอวัยวะเกรด S: %s" % ", ".join(s_parts))
-	if not g_items.is_empty():
-		detail_lines.append("รับอุปกรณ์เกรด S เข้ากระเป๋า x%d ชิ้น!" % g_items.size())
-	if new_tier == 2:
-		detail_lines.append("ปลดล็อกช่องรอยสัก (Tattoo) + ตลาดมืด 2499!")
-	detail_lines.append("บันทึกเซฟเรียบร้อยแล้ว!")
-
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null:
-		if vfx.has_method("play_screen_flash"):
+		if vfx.has_method("play_tier_evolution_cutscene"):
+			vfx.call("play_tier_evolution_cutscene", res)
+		elif vfx.has_method("play_screen_flash"):
 			vfx.call("play_screen_flash", Color("#fde047"), 0.55, 0.40)
-		if vfx.has_method("play_milestone_flash"):
-			vfx.call("play_milestone_flash", "เลื่อนขั้น %d สำเร็จ!" % new_tier, t_name)
-		if vfx.has_method("open_reveal_cutscene"):
-			vfx.call("open_reveal_cutscene", {
-				"source": "tier_evolution",
-				"rarity": "LEGEND" if new_tier >= 4 else "S",
-				"title": "เลื่อนขั้น %d: %s!" % [new_tier, t_name],
-				"detail": "\n".join(detail_lines),
-			})
 	EventBus.badges_refresh_requested.emit()

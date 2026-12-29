@@ -377,6 +377,10 @@
       "LEGEND": [
         35,
         45
+      ],
+      "MYTHIC": [
+        50,
+        65
       ]
     },
     "slots": [
@@ -416,7 +420,273 @@
         "stat": "AURA",
         "role": "บัฟพลังทีมยกพวกตี 5v5, บอสซอย & โอกาสช็อตซูมขิง"
       }
-    ]
+    ],
+    "visuals": {
+      "arm": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "แขนพับเสื้อเชิ้ต 2499"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "แขนยกกระสอบท่าเรือ"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/arm_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "แขนพันผ้ามวยวัดโพธิ์"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/arm_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "แขนเส้นเลือดปูดเดือดจัด"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "ปลอกแขนทองคำไฟลุก 2499"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/arm_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "แขนเทวะเจ้าพ่อไฟบรรลัยกัลป์"
+        }
+      },
+      "hand": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/hand_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "หมัดเปล่าเด็กซอย"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/hand_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "หมัดหนักซ้อมกระสอบทราย"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/hand_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "มือพันผ้าคาดเชือกโบราณ"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/hand_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "สนับมือทองเหลืองตลาดเก่า"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/hand_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "แหวนทองเจ้าพ่อสี่นิ้ววิบวับ"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/hand_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hand_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "หมัดจักรพรรดิทองคำสะท้านซอย"
+        }
+      },
+      "leg": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/leg_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "แตะช้างดาว-ผ้าใบเก๋า"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/leg_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "สเต็ปวิ่งหนีเทศกิจ 2499"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/leg_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "รองเท้าหนังโลฟเฟอร์โก๋หลังวัง"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/leg_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "บูทคอมแบทตีนผีฝุ่นตลบ"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/leg_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "บูททองคำเหินฟ้าเจ้าพ่อ"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/leg_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/leg_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "ย่างก้าวอัสนีเจ้าพ่อสี่ภาค"
+        }
+      },
+      "face": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/face_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "คิ้วขมวดตาขวางท้ายซอย"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/face_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "หน้าบากเก๋าประสบการณ์"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/face_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "พลาสเตอร์กากบาทแก้มนักเลง"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/face_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "แว่นดำเรย์แบน 1956 สุดเท่"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/face_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "แว่นทองตาไฟบารมีเจ้าพ่อ"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/face_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/face_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "เนตรทองคำสะกดทั้งพระนคร"
+        }
+      },
+      "hair": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/hair_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "ทรงเอลวิสปาดเจลเงาวิ้ง"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/hair_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "ผมปอมปาดัวร์หวีสับ 2499"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/hair_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "ทรงผมหนามแหลมสไตล์คุนิโอะ"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/hair_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "ผ้าคาดหัวแดงนักเลงหัวไม้"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/hair_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "มงกุฎเพลิงทองหัวโจก 2499"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/hair_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/hair_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "เศียรทองคำเจ้าพ่อระดับตำนาน"
+        }
+      },
+      "tattoo": {
+        "C": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_basic.webp",
+          "aura_color": "#94A3B8",
+          "flavor_name": "รอยสักสมอเรือรุ่นเก๋า"
+        },
+        "B": {
+          "visual_tier": "basic",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_basic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_basic.webp",
+          "aura_color": "#22C55E",
+          "flavor_name": "รอยสักหมึกจีนหลังซอย"
+        },
+        "A": {
+          "visual_tier": "cool",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_cool.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_cool.webp",
+          "aura_color": "#3B82F6",
+          "flavor_name": "สักยันต์เก้ายอดอาจารย์ดัง"
+        },
+        "S": {
+          "visual_tier": "epic",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_epic.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_epic.webp",
+          "aura_color": "#F59E0B",
+          "flavor_name": "สักยันต์เสือเผ่นคำราม"
+        },
+        "LEGEND": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_legend.webp",
+          "aura_color": "#EF4444",
+          "flavor_name": "ยันต์มังกรทองคำเรืองแสง"
+        },
+        "MYTHIC": {
+          "visual_tier": "legend",
+          "icon_path": "res://assets/sprites/body_parts/tattoo_legend.webp",
+          "overlay_path": "res://assets/sprites/body_parts/tattoo_legend.webp",
+          "aura_color": "#A855F7",
+          "flavor_name": "มหาอักขระมังกรฟ้าเจ้าพ่อ 2499"
+        }
+      }
+    }
   },
   "equipment": {
     "total_assets": 52,
@@ -2963,71 +3233,112 @@
     ],
     "milestone_mult": 2,
     "upgrade_formula": {
-      "cost_multiplier": 1.38
+      "cost_multiplier": 1.42,
+      "breakthrough_cost_mult": 3.0
     },
     "members": [
       {
         "id": "crew_oliang_kid",
-        "name": "เด็กชงโอเลี้ยง",
-        "role": "heal_splash",
-        "desc": "สาดโอเลี้ยงเย็นฟื้นเลือด HP ระหว่างสู้ฝูงศัตรู",
-        "hire_cost": 250,
-        "interval_sec": 5.0,
-        "base_value": 12.0,
-        "per_level": 4.0,
+        "name": "น้องโอเลี้ยง",
+        "skill_name": "โอเลี้ยงน้ำแข็งโม่จี๊ดขึ้นสมอง",
+        "element": "ice",
+        "element_tag": "[น้ำแข็ง+ฮีล]",
+        "role": "ice_chill_heal",
+        "desc": "ปาถุงโอเลี้ยงโม่ ลดความเร็วศัตรู -40% (4วิ) + โอกาส 20% แช่แข็ง 1.5วิ + ฮีล HP",
+        "hire_cost": 1500,
+        "interval_sec": 4.2,
+        "base_value": 16.0,
+        "per_level": 5.0,
+        "slow_pct": 0.4,
+        "slow_duration": 4.0,
+        "freeze_chance": 0.2,
+        "freeze_duration": 1.5,
         "tint": "#38bdf8",
-        "short_tag": "โอเลี้ยง"
+        "short_tag": "โอเลี้ยง",
+        "status_icon": "res://assets/sprites/status/status_ice.webp"
       },
       {
         "id": "crew_somtum_auntie",
-        "name": "เจ๊ส้มตำปากซอย",
-        "role": "aoe_mortar",
-        "desc": "ขว้างครกสาก AoE กระแทกศัตรูหลายตัวพร้อมกัน",
-        "hire_cost": 450,
-        "interval_sec": 4.5,
-        "base_value": 16.0,
-        "per_level": 5.0,
-        "tint": "#f97316",
-        "short_tag": "ส้มตำ"
+        "name": "ป้าส้มตำ",
+        "skill_name": "ปลาร้าต้มเดือด 2499",
+        "element": "poison",
+        "element_tag": "[พิษ %HP]",
+        "role": "toxic_poison",
+        "desc": "สาดน้ำปลาร้าต้มเดือด ติดพิษท้องเสีย %MaxHP/วิ (5วิ, ซ้อน 5 ชั้น) เจาะบอสเลือดหนา!",
+        "hire_cost": 3500,
+        "interval_sec": 3.8,
+        "base_value": 18.0,
+        "per_level": 6.0,
+        "poison_pct_base": 0.02,
+        "poison_pct_per_level": 0.002,
+        "poison_pct_cap": 0.05,
+        "poison_duration": 5.0,
+        "poison_max_stacks": 5,
+        "tint": "#22c55e",
+        "short_tag": "ป้าส้มตำ",
+        "status_icon": "res://assets/sprites/status/status_poison.webp"
       },
       {
         "id": "crew_tech_student",
-        "name": "ช่างกลท้ายซอย",
-        "role": "armor_break",
-        "desc": "ฟาดท่อแป๊บเจาะเกราะหนักใส่บอส / คู่ปรับเวฟ 9 (+20% ดาเมจ)",
-        "hire_cost": 750,
-        "interval_sec": 5.5,
-        "base_value": 26.0,
-        "per_level": 8.0,
-        "armor_break_pct": 0.2,
-        "tint": "#ef4444",
-        "short_tag": "ช่างกล"
+        "name": "ไอ้ช้าง ช่างกล",
+        "skill_name": "หัวแร้งไฟลุก",
+        "element": "fire",
+        "element_tag": "[ไฟ+เจาะเกราะ]",
+        "role": "burn_armor_melt",
+        "desc": "พ่นไฟหัวแร้งเผาตูด Fire DoT หนัก + เจาะเกราะโดนดาเมจแรงขึ้น +35% นาน 5วิ!",
+        "hire_cost": 7500,
+        "interval_sec": 4.5,
+        "base_value": 28.0,
+        "per_level": 10.0,
+        "burn_dps_base": 14.0,
+        "burn_dps_per_level": 5.5,
+        "armor_break_pct": 0.35,
+        "burn_duration": 5.0,
+        "tint": "#f97316",
+        "short_tag": "ไอ้ช้าง",
+        "status_icon": "res://assets/sprites/status/status_fire.webp"
       },
       {
         "id": "crew_win_moto",
-        "name": "วินมอไซค์ 2499",
-        "role": "cash_collector",
-        "desc": "ซิ่งเก็บเงิน Cash ที่หล่นพร้อมตัวคูณโบนัส",
-        "hire_cost": 600,
-        "interval_sec": 6.0,
-        "base_value": 0.08,
-        "per_level": 0.02,
-        "tint": "#f59e0b",
-        "short_tag": "วิน"
+        "name": "พี่วินซอย 1",
+        "skill_name": "เบิ้ลท่อควันโขมง",
+        "element": "shock",
+        "element_tag": "[สายฟ้า+เงิน]",
+        "role": "shock_stun_cash",
+        "desc": "ซิ่งเบิ้ลท่อชนแหลก AoE + โอกาส 25% มึนควันสตั๊น 1.2วิ + บูสต์เงิน Cash ดรอป!",
+        "hire_cost": 15000,
+        "interval_sec": 5.0,
+        "base_value": 24.0,
+        "per_level": 8.0,
+        "cash_bonus_base": 0.12,
+        "cash_bonus_per_level": 0.025,
+        "stun_chance": 0.25,
+        "stun_duration": 1.2,
+        "shock_duration": 4.5,
+        "tint": "#facc15",
+        "short_tag": "พี่วิน",
+        "status_icon": "res://assets/sprites/status/status_shock.webp"
       },
       {
         "id": "crew_fortune_teller",
-        "name": "หมอดูท้ายตลาด",
-        "role": "crit_shard_boost",
-        "desc": "เสริมดวงเพิ่มโอกาสคริติคอล (Crit %) และโอกาสดรอป Shard",
-        "hire_cost": 900,
-        "interval_sec": 0.0,
-        "base_value": 0.02,
-        "per_level": 0.005,
-        "shard_base": 0.02,
-        "shard_per_level": 0.005,
+        "name": "หมอดูท้ายซอย",
+        "skill_name": "ดวงตกปีชง 2499",
+        "element": "hex",
+        "element_tag": "[คำสาป+คริ]",
+        "role": "hex_crit_luck",
+        "desc": "ปาไพ่ปีชง ศัตรูวืด 30% + โดนดาเมจคริแรงขึ้น +50% + เพิ่มดวงดรอปเศษ & หินตีบวก!",
+        "hire_cost": 30000,
+        "interval_sec": 4.8,
+        "base_value": 0.04,
+        "per_level": 0.008,
+        "shard_base": 0.04,
+        "shard_per_level": 0.008,
+        "hex_miss_chance": 0.3,
+        "hex_crit_dmg_bonus": 0.5,
+        "hex_duration": 5.0,
         "tint": "#a855f7",
-        "short_tag": "หมอดู"
+        "short_tag": "หมอดู",
+        "status_icon": "res://assets/sprites/status/status_hex.webp"
       }
     ]
   },
@@ -3174,5 +3485,42 @@
       "target_subtab": "",
       "icon_path": "res://assets/ui/icon_star.webp"
     }
-  ]
+  ],
+  "status_effects": {
+    "poison": {
+      "id": "poison",
+      "name_th": "ท้องเสียเรื้อรัง",
+      "popup_th": "ท้องเสีย!",
+      "color": "#22C55E",
+      "icon_path": "res://assets/sprites/status/status_poison.webp"
+    },
+    "fire": {
+      "id": "fire",
+      "name_th": "ตูดไฟลุก",
+      "popup_th": "ไฟลุก!",
+      "color": "#F97316",
+      "icon_path": "res://assets/sprites/status/status_fire.webp"
+    },
+    "ice": {
+      "id": "ice",
+      "name_th": "จี๊ดขึ้นสมอง",
+      "popup_th": "จี๊ดขึ้นสมอง!",
+      "color": "#38BDF8",
+      "icon_path": "res://assets/sprites/status/status_ice.webp"
+    },
+    "shock": {
+      "id": "shock",
+      "name_th": "มึนควันท่อ",
+      "popup_th": "มึนควัน!",
+      "color": "#FACC15",
+      "icon_path": "res://assets/sprites/status/status_shock.webp"
+    },
+    "hex": {
+      "id": "hex",
+      "name_th": "ดวงตกปีชง",
+      "popup_th": "ติดปีชง!",
+      "color": "#A855F7",
+      "icon_path": "res://assets/sprites/status/status_hex.webp"
+    }
+  }
 }

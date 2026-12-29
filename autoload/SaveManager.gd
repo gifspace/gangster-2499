@@ -426,12 +426,19 @@ func complete_onboarding(gender: String, player_name: String, province: String, 
 		var rolled_rarity: String = str(part_cfg.get("rarity", "C")).strip_edges().to_upper()
 		if rolled_rarity.is_empty():
 			rolled_rarity = "C"
+		var vis_init: Dictionary = ConfigManager.get_body_part_visual_info(slot_id, rolled_rarity)
+		var part_name_init: String = str(part_cfg.get("name", "")).strip_edges()
+		if part_name_init.is_empty():
+			part_name_init = str(vis_init.get("flavor_name", ""))
 		body_parts_dict[slot_id] = {
 			"id": str(part_cfg.get("id", "%s_c_01" % slot_id)),
-			"name": str(part_cfg.get("name", "")),
+			"name": part_name_init,
 			"style": str(part_cfg.get("style", "")),
 			"rarity": rolled_rarity,
 			"bonus_pct": float(part_cfg.get("bonus_pct", 3.0)),
+			"icon_path": str(vis_init.get("icon_path", "")),
+			"overlay_path": str(vis_init.get("overlay_path", "")),
+			"aura_color": str(vis_init.get("aura_color", "#94A3B8")),
 			"locked": false,
 		}
 
@@ -860,7 +867,7 @@ func recalculate_stats() -> Dictionary:
 	# 5f-2. Patch F: Gang Crew passive contributions (Win Moto Cash mult, Fortune Teller Crit & Shard boost)
 	var win_power: Dictionary = get_crew_power("crew_win_moto")
 	var fortune_power: Dictionary = get_crew_power("crew_fortune_teller")
-	stats["crew_cash_mult"] = float(win_power.get("effective_value", 0.0))
+	stats["crew_cash_mult"] = float(win_power.get("cash_bonus_pct", win_power.get("secondary_value", 0.0)))
 	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0))
 	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0))
 
@@ -1131,12 +1138,16 @@ func evolve_next_tier(paid_card_confirmed: bool = false) -> Dictionary:
 				var prev_locked: bool = false
 				if bp_dict.get(target_slot, null) is Dictionary:
 					prev_locked = bool((bp_dict[target_slot] as Dictionary).get("locked", false))
+				var vis_promo: Dictionary = ConfigManager.get_body_part_visual_info(target_slot, g_rarity)
 				bp_dict[target_slot] = {
 					"id": "%s_promo_s_t%d" % [target_slot, new_tier],
-					"name": "%sเกรด %s ตำนาน 2499" % [slot_label, g_rarity],
+					"name": str(vis_promo.get("flavor_name", "%sเกรด %s ตำนาน 2499" % [slot_label, g_rarity])),
 					"style": "promo_s",
 					"rarity": g_rarity,
 					"bonus_pct": s_bonus,
+					"icon_path": str(vis_promo.get("icon_path", "")),
+					"overlay_path": str(vis_promo.get("overlay_path", "")),
+					"aura_color": str(vis_promo.get("aura_color", "#F59E0B")),
 					"locked": prev_locked,
 				}
 				state["body_parts"] = bp_dict
@@ -1235,10 +1246,15 @@ func roll_body_parts() -> Dictionary:
 	var unlocked_ids: Array[String] = get_unlocked_body_slot_ids()
 	var body_parts_dict: Dictionary = state.get("body_parts", {})
 	var rollable_ids: Array[String] = []
+	var before_parts: Dictionary = {}
 	for slot_id in unlocked_ids:
 		var entry: Variant = body_parts_dict.get(slot_id, null)
 		if entry == null or (entry is Dictionary and not bool((entry as Dictionary).get("locked", false))):
 			rollable_ids.append(slot_id)
+			if entry is Dictionary:
+				before_parts[slot_id] = (entry as Dictionary).duplicate(true)
+			else:
+				before_parts[slot_id] = {}
 
 	if rollable_ids.is_empty():
 		return {"ok": false, "reason": "all_locked"}
@@ -1271,9 +1287,9 @@ func roll_body_parts() -> Dictionary:
 		if rarity.is_empty():
 			rarity = "C"
 		rolled_rarities[slot_id] = rarity
-		if rarity in ["A", "S", "LEGEND"]:
+		if rarity in ["A", "S", "LEGEND", "MYTHIC"]:
 			has_a_plus = true
-		if rarity in ["S", "LEGEND"]:
+		if rarity in ["S", "LEGEND", "MYTHIC"]:
 			has_s_plus = true
 
 	var allow_legend_pity: bool = bool(pity_cfg.get("guarantee_legend_or_mythic", false))
@@ -1305,17 +1321,22 @@ func roll_body_parts() -> Dictionary:
 		var min_b: int = int(bonus_range[0])
 		var max_b: int = int(bonus_range[1])
 		var rolled_bonus: float = float(randi_range(min_b, max_b))
+		var vis: Dictionary = ConfigManager.get_body_part_visual_info(slot_id, rarity)
 		var new_part: Dictionary = {
 			"id": "%s_%s_%d" % [slot_id, rarity.to_lower(), randi_range(1, 3)],
+			"name": str(vis.get("flavor_name", "")),
 			"rarity": rarity,
 			"bonus_pct": rolled_bonus,
+			"icon_path": str(vis.get("icon_path", "")),
+			"overlay_path": str(vis.get("overlay_path", "")),
+			"aura_color": str(vis.get("aura_color", "#94A3B8")),
 			"locked": false,
 		}
 		body_parts_dict[slot_id] = new_part
-		rolled_summary[slot_id] = new_part
-		if rarity == "LEGEND":
-			highest_tier_hit = "LEGEND"
-		elif rarity == "S" and highest_tier_hit != "LEGEND":
+		rolled_summary[slot_id] = new_part.duplicate(true)
+		if rarity == "LEGEND" or rarity == "MYTHIC":
+			highest_tier_hit = rarity
+		elif rarity == "S" and highest_tier_hit != "LEGEND" and highest_tier_hit != "MYTHIC":
 			highest_tier_hit = "S"
 
 	state["body_parts"] = body_parts_dict
@@ -1331,6 +1352,7 @@ func roll_body_parts() -> Dictionary:
 	return {
 		"ok": true,
 		"rolled": rolled_summary,
+		"before_parts": before_parts,
 		"pity_triggered": pity_triggered,
 		"pity_counter": pity_cur,
 		"cost": cost,
@@ -6069,16 +6091,103 @@ func get_crew_level(crew_id: String) -> int:
 	return 0
 
 
-func get_crew_upgrade_cost(crew_id: String) -> int:
+func is_crew_level_breakthrough(target_level: int) -> bool:
+	return ConfigManager.get_milestone_levels().has(target_level)
+
+
+func is_crew_next_level_breakthrough(crew_id: String) -> bool:
+	var next_lv: int = get_crew_level(crew_id) + 1
+	return is_crew_level_breakthrough(next_lv)
+
+
+func get_crew_upgrade_cost_for_level(crew_id: String, target_level: int) -> int:
 	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
 	if def.is_empty():
 		return 0
-	var base_cost: float = float(def.get("hire_cost", 300))
+	var base_cost: float = float(def.get("hire_cost", 1500))
 	var cfg: Dictionary = ConfigManager.get_gang_crew_config()
 	var up_cfg: Dictionary = cfg.get("upgrade_formula", {}) as Dictionary
-	var cost_mult: float = float(up_cfg.get("cost_multiplier", 1.38))
+	var cost_mult: float = float(up_cfg.get("cost_multiplier", 1.42))
+	var bt_mult: float = float(up_cfg.get("breakthrough_cost_mult", 3.0))
+	var lv_idx: int = maxi(target_level, 1)
+	var normal_cost: float = round(base_cost * pow(cost_mult, float(lv_idx - 1)))
+	if is_crew_level_breakthrough(lv_idx):
+		normal_cost = round(normal_cost * bt_mult)
+	return maxi(int(normal_cost), 1)
+
+
+func get_crew_upgrade_cost(crew_id: String) -> int:
 	var lv: int = get_crew_level(crew_id)
-	return maxi(int(round(base_cost * pow(cost_mult, float(lv)))), 1)
+	return get_crew_upgrade_cost_for_level(crew_id, lv + 1)
+
+
+func _compute_crew_metrics_at_level(def: Dictionary, lv: int) -> Dictionary:
+	var m_mult: int = ConfigManager.compute_milestone_multiplier(lv)
+	var bt_count: int = 0
+	for threshold in ConfigManager.get_milestone_levels():
+		if lv >= threshold:
+			bt_count += 1
+	var base_val: float = float(def.get("base_value", 0.0))
+	var per_lv: float = float(def.get("per_level", 0.0))
+	var eff_val: float = 0.0
+	var sec_val: float = 0.0
+	var poison_pct: float = 0.0
+	var burn_dps: float = 0.0
+	var armor_break_pct: float = 0.0
+	var slow_pct: float = 0.0
+	var freeze_chance: float = 0.0
+	var stun_chance: float = 0.0
+	var cash_bonus_pct: float = 0.0
+	var hex_miss_chance: float = 0.0
+	var hex_crit_dmg_bonus: float = 0.0
+	var cid: String = str(def.get("id", ""))
+
+	if lv > 0:
+		eff_val = (base_val + per_lv * float(lv - 1)) * float(m_mult)
+		match cid:
+			"crew_somtum_auntie":
+				var p_base: float = float(def.get("poison_pct_base", 0.020))
+				var p_per: float = float(def.get("poison_pct_per_level", 0.002))
+				var p_cap: float = float(def.get("poison_pct_cap", 0.050))
+				poison_pct = minf((p_base + p_per * float(lv - 1)) * (1.0 + float(bt_count) * 0.5), p_cap)
+				sec_val = poison_pct
+			"crew_tech_student":
+				var b_base: float = float(def.get("burn_dps_base", 14.0))
+				var b_per: float = float(def.get("burn_dps_per_level", 5.5))
+				burn_dps = (b_base + b_per * float(lv - 1)) * float(m_mult)
+				armor_break_pct = minf(float(def.get("armor_break_pct", 0.35)) * float(m_mult), 1.40)
+				sec_val = armor_break_pct
+			"crew_oliang_kid":
+				slow_pct = minf(float(def.get("slow_pct", 0.40)) * (1.0 + float(bt_count) * 0.20), 0.72)
+				freeze_chance = minf(float(def.get("freeze_chance", 0.20)) * float(m_mult), 0.75)
+				sec_val = freeze_chance
+			"crew_win_moto":
+				var c_base: float = float(def.get("cash_bonus_base", 0.12))
+				var c_per: float = float(def.get("cash_bonus_per_level", 0.025))
+				cash_bonus_pct = (c_base + c_per * float(lv - 1)) * float(m_mult)
+				stun_chance = minf(float(def.get("stun_chance", 0.25)) * float(m_mult), 0.75)
+				sec_val = cash_bonus_pct
+			"crew_fortune_teller":
+				sec_val = (float(def.get("shard_base", 0.04)) + float(def.get("shard_per_level", 0.008)) * float(lv - 1)) * float(m_mult)
+				hex_miss_chance = minf(float(def.get("hex_miss_chance", 0.30)) * (1.0 + float(bt_count) * 0.25), 0.65)
+				hex_crit_dmg_bonus = float(def.get("hex_crit_dmg_bonus", 0.50)) * float(m_mult)
+
+	return {
+		"milestone_mult": m_mult,
+		"breakthrough_count": bt_count,
+		"vfx_scale": 1.0 + 0.25 * float(bt_count),
+		"effective_value": eff_val,
+		"secondary_value": sec_val,
+		"poison_pct": poison_pct,
+		"burn_dps": burn_dps,
+		"armor_break_pct": armor_break_pct,
+		"slow_pct": slow_pct,
+		"freeze_chance": freeze_chance,
+		"stun_chance": stun_chance,
+		"cash_bonus_pct": cash_bonus_pct,
+		"hex_miss_chance": hex_miss_chance,
+		"hex_crit_dmg_bonus": hex_crit_dmg_bonus,
+	}
 
 
 func get_crew_power(crew_id: String) -> Dictionary:
@@ -6086,32 +6195,49 @@ func get_crew_power(crew_id: String) -> Dictionary:
 	if def.is_empty():
 		return {"ok": false, "hired": false, "level": 0, "milestone_mult": 1, "effective_value": 0.0, "secondary_value": 0.0}
 	var lv: int = get_crew_level(crew_id)
-	var m_mult: int = ConfigManager.compute_milestone_multiplier(lv)
-	var base_val: float = float(def.get("base_value", 0.0))
-	var per_lv: float = float(def.get("per_level", 0.0))
-	var eff_val: float = 0.0
-	var sec_val: float = 0.0
-	if lv > 0:
-		eff_val = (base_val + per_lv * float(lv - 1)) * float(m_mult)
-		if def.has("shard_base"):
-			sec_val = (float(def.get("shard_base", 0.0)) + float(def.get("shard_per_level", 0.0)) * float(lv - 1)) * float(m_mult)
-		elif def.has("armor_break_pct"):
-			sec_val = minf(float(def.get("armor_break_pct", 0.2)) * (1.0 + float(m_mult - 1) * 0.25), 0.65)
+	var cur_m: Dictionary = _compute_crew_metrics_at_level(def, lv)
+	var next_m: Dictionary = _compute_crew_metrics_at_level(def, lv + 1)
+	var next_lv: int = lv + 1
 	return {
 		"ok": true,
 		"id": crew_id,
 		"name": str(def.get("name", crew_id)),
+		"skill_name": str(def.get("skill_name", "")),
+		"element": str(def.get("element", "")),
+		"element_tag": str(def.get("element_tag", "")),
+		"status_icon": str(def.get("status_icon", "")),
 		"role": str(def.get("role", "")),
 		"desc": str(def.get("desc", "")),
 		"tint": str(def.get("tint", "#f59e0b")),
 		"short_tag": str(def.get("short_tag", "ลูกน้อง")),
-		"interval_sec": float(def.get("interval_sec", 5.0)),
+		"interval_sec": float(def.get("interval_sec", 4.5)),
 		"hired": lv > 0,
 		"level": lv,
-		"milestone_mult": m_mult,
+		"milestone_mult": int(cur_m["milestone_mult"]),
+		"breakthrough_count": int(cur_m["breakthrough_count"]),
+		"vfx_scale": float(cur_m["vfx_scale"]),
 		"next_milestone": ConfigManager.get_next_milestone_level(lv),
-		"effective_value": eff_val,
-		"secondary_value": sec_val,
+		"is_next_breakthrough": is_crew_level_breakthrough(next_lv),
+		"effective_value": float(cur_m["effective_value"]),
+		"secondary_value": float(cur_m["secondary_value"]),
+		"poison_pct": float(cur_m["poison_pct"]),
+		"poison_duration": float(def.get("poison_duration", 5.0)),
+		"poison_max_stacks": int(def.get("poison_max_stacks", 5)),
+		"burn_dps": float(cur_m["burn_dps"]),
+		"burn_duration": float(def.get("burn_duration", 5.0)),
+		"armor_break_pct": float(cur_m["armor_break_pct"]),
+		"slow_pct": float(cur_m["slow_pct"]),
+		"slow_duration": float(def.get("slow_duration", 4.0)),
+		"freeze_chance": float(cur_m["freeze_chance"]),
+		"freeze_duration": float(def.get("freeze_duration", 1.5)),
+		"stun_chance": float(cur_m["stun_chance"]),
+		"stun_duration": float(def.get("stun_duration", 1.2)),
+		"shock_duration": float(def.get("shock_duration", 4.5)),
+		"cash_bonus_pct": float(cur_m["cash_bonus_pct"]),
+		"hex_miss_chance": float(cur_m["hex_miss_chance"]),
+		"hex_crit_dmg_bonus": float(cur_m["hex_crit_dmg_bonus"]),
+		"hex_duration": float(def.get("hex_duration", 5.0)),
+		"next_metrics": next_m,
 		"upgrade_cost": get_crew_upgrade_cost(crew_id),
 	}
 
@@ -6982,11 +7108,17 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 	var rolled_bonus: float = float(randi_range(int(bonus_range[0]), int(bonus_range[1])))
 	var body_parts_dict: Dictionary = state.get("body_parts", {})
 	var prev_entry: Variant = body_parts_dict.get(clean_slot, null)
+	var prev_part_copy: Dictionary = (prev_entry as Dictionary).duplicate(true) if (prev_entry is Dictionary) else {}
 	var was_locked: bool = (prev_entry is Dictionary and bool((prev_entry as Dictionary).get("locked", false)))
+	var vis_single: Dictionary = ConfigManager.get_body_part_visual_info(clean_slot, rolled_rarity)
 	var new_part: Dictionary = {
 		"id": "%s_%s_%d" % [clean_slot, rolled_rarity.to_lower(), randi_range(1, 3)],
+		"name": str(vis_single.get("flavor_name", "")),
 		"rarity": rolled_rarity,
 		"bonus_pct": rolled_bonus,
+		"icon_path": str(vis_single.get("icon_path", "")),
+		"overlay_path": str(vis_single.get("overlay_path", "")),
+		"aura_color": str(vis_single.get("aura_color", "#94A3B8")),
 		"locked": was_locked,
 	}
 	body_parts_dict[clean_slot] = new_part
@@ -7017,6 +7149,7 @@ func reroll_single_body_part(slot_id: String, currency: String = "cash") -> Dict
 		"slot_name": slot_name,
 		"currency": clean_curr,
 		"cost": cost,
+		"prev_part": prev_part_copy,
 		"part": new_part.duplicate(true),
 		"rarity": rolled_rarity,
 		"pity_triggered": pity_triggered,

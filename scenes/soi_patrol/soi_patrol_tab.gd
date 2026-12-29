@@ -1883,7 +1883,49 @@ func _build_enemy_visual_node(data: Dictionary, is_boss: bool, is_rival: bool) -
 	hp_bar.position = Vector2(-bar_w * 0.5, top_y)
 	root_n.add_child(hp_bar)
 
-	return {"root": root_n, "visual": visual_node, "hp_bar": hp_bar, "name_lbl": name_lbl}
+	# Patch I: Elemental Status Icons right next to enemy's slim overhead HP bar
+	var status_row := HBoxContainer.new()
+	status_row.name = "StatusIconsRow"
+	status_row.position = Vector2(bar_w * 0.5 + 3.0, top_y - 4.0)
+	status_row.add_theme_constant_override("separation", 2)
+	status_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root_n.add_child(status_row)
+
+	var status_icon_nodes: Dictionary = {}
+	for el_id in ["poison", "fire", "ice", "shock", "hex"]:
+		var holder := Control.new()
+		holder.name = "StatusIcon_%s" % el_id
+		holder.custom_minimum_size = Vector2(16, 16)
+		holder.visible = false
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var tr := TextureRect.new()
+		tr.texture = UIStyle2499.get_status_icon_tex(el_id)
+		tr.custom_minimum_size = Vector2(16, 16)
+		tr.size = Vector2(16, 16)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(tr)
+		var stack_lbl := Label.new()
+		stack_lbl.name = "StackLabel"
+		stack_lbl.position = Vector2(5.0, 5.0)
+		stack_lbl.add_theme_font_size_override("font_size", 9)
+		stack_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+		stack_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+		stack_lbl.add_theme_constant_override("outline_size", 2)
+		stack_lbl.visible = false
+		holder.add_child(stack_lbl)
+		status_row.add_child(holder)
+		status_icon_nodes[el_id] = {"holder": holder, "stack_lbl": stack_lbl}
+
+	return {
+		"root": root_n,
+		"visual": visual_node,
+		"hp_bar": hp_bar,
+		"name_lbl": name_lbl,
+		"status_row": status_row,
+		"status_icon_nodes": status_icon_nodes,
+	}
 
 
 func _get_animal_short_tag(animal_id: String) -> String:
@@ -1975,6 +2017,9 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		"visual": built["visual"] as Node2D,
 		"hp_bar": hp_bar,
 		"name_lbl": name_lbl,
+		"status_row": built["status_row"] as HBoxContainer,
+		"status_icon_nodes": built["status_icon_nodes"] as Dictionary,
+		"statuses": {},
 		"name": display_name,
 		"data": enemy_data,
 		"is_boss": is_boss,
@@ -2539,7 +2584,7 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 				_wave_spawned_count += 1
 				_refresh_combat_ui()
 
-	# Move enemies toward melee range & process independent enemy attacks (snapshot-safe iteration)
+	# Move enemies toward melee range & process independent enemy attacks + elemental statuses (snapshot-safe iteration)
 	var enemy_snapshot: Array = _active_enemies.duplicate()
 	for ent_var in enemy_snapshot:
 		if not (ent_var is Dictionary):
@@ -2547,16 +2592,29 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 		var ent: Dictionary = ent_var as Dictionary
 		if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 			continue
+
+		# Patch I: Tick per-enemy elemental statuses (Poison, Fire/Burn, Ice/Freeze, Shock/Stun, Hex)
+		_tick_enemy_elemental_statuses(ent, delta)
+		if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+			continue
+
+		var st_map: Dictionary = ent.get("statuses", {}) as Dictionary
+		var is_frozen: bool = float((st_map.get("ice", {}) as Dictionary).get("freeze_sec", 0.0)) > 0.0
+		var is_stunned: bool = float((st_map.get("shock", {}) as Dictionary).get("stun_sec", 0.0)) > 0.0
+		var chill_slow: float = float((st_map.get("ice", {}) as Dictionary).get("slow_pct", 0.0)) if float((st_map.get("ice", {}) as Dictionary).get("sec", 0.0)) > 0.0 else 0.0
+		var spd_mult: float = 0.0 if (is_frozen or is_stunned) else clampf(1.0 - chill_slow, 0.25, 1.0)
+
 		var ex: float = float(ent.get("x", SWARM_SPAWN_X))
 		var stop_x: float = float(ent.get("stop_x", SWARM_STOP_BASE_X))
 		var node: Node2D = ent.get("node", null) as Node2D
-		if ex > stop_x:
-			ex = maxf(ex - float(ent.get("speed", 160.0)) * delta, stop_x)
+		if ex > stop_x and spd_mult > 0.0:
+			ex = maxf(ex - float(ent.get("speed", 160.0)) * spd_mult * delta, stop_x)
 			ent["x"] = ex
-		var bob_phase: float = float(ent.get("bob_phase", 0.0)) + delta * 9.0
+		var bob_phase: float = float(ent.get("bob_phase", 0.0)) + delta * (0.0 if is_frozen else (16.0 if is_stunned else 9.0 * spd_mult))
 		ent["bob_phase"] = bob_phase
 		if node != null and is_instance_valid(node):
-			node.position = Vector2(ex, float(ent.get("y", FRONT_LANE_Y)) + absf(sin(bob_phase)) * -6.0)
+			var stun_wobble: float = sin(bob_phase * 2.5) * 3.0 if is_stunned else 0.0
+			node.position = Vector2(ex + stun_wobble, float(ent.get("y", FRONT_LANE_Y)) + (0.0 if is_frozen else absf(sin(bob_phase)) * -6.0))
 
 		# Bleed DoT tick
 		var b_sec: float = float(ent.get("bleed_sec", 0.0))
@@ -2566,9 +2624,9 @@ func _tick_patch_c_idle_combat(delta: float) -> void:
 			if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 				continue
 
-		# Melee attack when stopped in range
-		if ex <= stop_x + 4.0 and _enemy_stun_sec <= 0.0:
-			var acc: float = float(ent.get("atk_accum", 0.0)) + delta
+		# Melee attack when stopped in range (slowed by Ice Chill, halted by Freeze or Shock Stun)
+		if ex <= stop_x + 4.0 and _enemy_stun_sec <= 0.0 and not is_frozen and not is_stunned:
+			var acc: float = float(ent.get("atk_accum", 0.0)) + delta * spd_mult
 			var intv: float = maxf(float(ent.get("atk_interval", 2.2)), 0.75)
 			if acc >= intv:
 				ent["atk_accum"] = 0.0
@@ -2627,6 +2685,18 @@ func _enemy_perform_attack(ent: Dictionary, bypass_qte: bool = false) -> void:
 	var edata: Dictionary = ent.get("data", {}) as Dictionary
 	var is_boss_or_rival: bool = bool(ent.get("is_boss", false)) or bool(ent.get("is_rival", false))
 	var raw_dmg: float = float(ent.get("atk_dmg", 10.0))
+
+	# Patch I: Hex ("ดวงตกปีชง") gives enemy 30%+ Miss chance -> pops up "วืด!"
+	var st_map: Dictionary = ent.get("statuses", {}) as Dictionary
+	var hex_st: Dictionary = st_map.get("hex", {}) as Dictionary
+	if float(hex_st.get("sec", 0.0)) > 0.0:
+		var miss_ch: float = float(hex_st.get("miss_chance", 0.30))
+		if randf() < miss_ch:
+			_play_enemy_attack_animation(ent)
+			var ex_m: float = float(ent.get("x", 240.0))
+			var ey_m: float = float(ent.get("y", FRONT_LANE_Y))
+			_spawn_floating_text("วืด! (ปีชง)", Vector2(ex_m - 32.0, ey_m - 82.0), Color("#C084FC"), 16, 1.1)
+			return
 
 	# Patch F: Wave 9 Rival & Wave 10 Boss heavy windup triggers 1.0s Perfect Counter QTE ([!] สวนเลย!)
 	if is_boss_or_rival and not bypass_qte and not _qte_active:
@@ -3034,6 +3104,10 @@ func _perform_idle_attack() -> void:
 	var crit_stat: float = float(SaveManager.computed_stats.get("crit_chance_stat", float(SaveManager.computed_stats.get("LCK", 0.0)) * 0.005))
 	var crit_chance: float = clampf(0.08 + crit_stat + float(passives.get("crit_chance_bonus", 0.0)), 0.08, 0.70)
 	var crit_mult: float = maxf(float(passives.get("crit_dmg_mult", 1.75)), 1.75)
+	var target_st: Dictionary = target.get("statuses", {}) as Dictionary
+	var hex_info: Dictionary = target_st.get("hex", {}) as Dictionary
+	if float(hex_info.get("sec", 0.0)) > 0.0:
+		crit_mult += float(hex_info.get("crit_dmg_bonus", 0.50))
 	var is_crit: bool = randf() < crit_chance
 	var base_dmg: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 3))
 	var dmg: float = base_dmg * (crit_mult if is_crit else 1.0)
@@ -3077,7 +3151,7 @@ func _perform_idle_attack() -> void:
 	if _fire_fist_sec > 0.0:
 		dmg *= 1.60
 		extra_tag += " [หมัดไฟ!]"
-	if _armor_break_sec > 0.0:
+	if _armor_break_sec > 0.0 and float((target_st.get("fire", {}) as Dictionary).get("sec", 0.0)) <= 0.0:
 		dmg *= (1.0 + _armor_break_pct)
 
 	if is_crit:
@@ -3103,7 +3177,9 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	var total_dmg: float = (18.0 + float(pwr) * 3.0 + (float(aura) * 2.5 if str(move_data.get("scale_stat", "")) == "AURA" else 0.0)) * pm * float(hits)
 	if _fire_fist_sec > 0.0:
 		total_dmg *= 1.60
-	if _armor_break_sec > 0.0:
+	var front_check: Dictionary = _get_front_enemy()
+	var front_burn_on: bool = float(((front_check.get("statuses", {}) as Dictionary).get("fire", {}) as Dictionary).get("sec", 0.0)) > 0.0
+	if _armor_break_sec > 0.0 and not front_burn_on:
 		total_dmg *= (1.0 + _armor_break_pct)
 	if bool(move_data.get("true_hit", false)):
 		_true_hit_sec = 4.0
@@ -3186,37 +3262,45 @@ func _apply_aoe_damage(dmg: float, label_text: String, is_heavy: bool = false) -
 		_apply_damage_to_entity(ent, dmg, label_text, is_heavy, true)
 
 
-func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool, air_pop: bool = false) -> void:
+func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool, air_pop: bool = false, is_dot: bool = false, custom_num_color: Color = Color(0, 0, 0, 0)) -> void:
 	if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 		return
-	var new_hp: float = maxf(float(ent.get("hp", 0.0)) - dmg, 0.0)
+	# Patch I: Burn + Armor Melt ("ตูดไฟลุก") amplifies ALL Player & Crew hits by +35%+!
+	var final_dmg: float = dmg
+	if not is_dot:
+		var st_m: Dictionary = ent.get("statuses", {}) as Dictionary
+		var fire_st: Dictionary = st_m.get("fire", {}) as Dictionary
+		if float(fire_st.get("sec", 0.0)) > 0.0:
+			final_dmg *= (1.0 + float(fire_st.get("armor_melt_pct", 0.35)))
+	var new_hp: float = maxf(float(ent.get("hp", 0.0)) - final_dmg, 0.0)
 	ent["hp"] = new_hp
 	var hp_bar: ProgressBar = ent.get("hp_bar", null) as ProgressBar
 	if hp_bar != null and is_instance_valid(hp_bar):
 		hp_bar.value = new_hp
 		_sync_arcade_hp_highlight(hp_bar)
 
-	if show_dmg_num and dmg >= 1.0:
-		var ftue_glow: bool = _ftue_glow_hits_remaining > 0
+	if show_dmg_num and final_dmg >= 1.0:
+		var ftue_glow: bool = _ftue_glow_hits_remaining > 0 and not is_dot
 		if ftue_glow:
 			_ftue_glow_hits_remaining -= 1
 		var ex_pos: float = float(ent.get("x", 228.0))
 		var ey_pos: float = float(ent.get("y", FRONT_LANE_Y))
-		var tx: float = ex_pos + randf_range(-10.0, 10.0) - 18.0
-		var ty: float = ey_pos - 76.0
-		var is_big: bool = is_crit_or_heavy or ftue_glow
-		var col: Color = Color("#fde047") if is_big else Color("#ffffff")
-		var fsz: int = 24 if ftue_glow else (22 if is_crit_or_heavy else 15)
+		var tx: float = ex_pos + randf_range(-12.0, 12.0) - 18.0
+		var ty: float = ey_pos - (86.0 if is_dot else 76.0)
+		var is_big: bool = (is_crit_or_heavy or ftue_glow) and not is_dot
+		var col: Color = custom_num_color if custom_num_color.a > 0.01 else (Color("#fde047") if is_big else Color("#ffffff"))
+		var fsz: int = 14 if is_dot else (24 if ftue_glow else (22 if is_crit_or_heavy else 15))
 		var vfx: Node = get_node_or_null("/root/VfxManager")
 		if vfx != null and vfx.has_method("spawn_punchy_damage_text"):
-			vfx.call("spawn_punchy_damage_text", floating_text_layer, "%.0f" % dmg, Vector2(tx, ty), col, fsz, is_big, 1.05 if ftue_glow else 0.92)
+			vfx.call("spawn_punchy_damage_text", floating_text_layer, "%.0f" % final_dmg, Vector2(tx, ty), col, fsz, is_big, 1.05 if ftue_glow else 0.88)
 		else:
-			_spawn_floating_text("%.0f" % dmg, Vector2(tx, ty), col, fsz, 1.05 if ftue_glow else 0.9)
-		if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
-			vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_big)
-		_play_enemy_entity_hit_feedback(ent, is_big, air_pop)
+			_spawn_floating_text("%.0f" % final_dmg, Vector2(tx, ty), col, fsz, 1.05 if ftue_glow else 0.88)
+		if not is_dot:
+			if vfx != null and vfx.has_method("spawn_impact_starburst") and _enemies_root != null:
+				vfx.call("spawn_impact_starburst", _enemies_root, Vector2(ex_pos - 10.0, ey_pos - 22.0), col, is_big)
+			_play_enemy_entity_hit_feedback(ent, is_big, air_pop)
 
-	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0:
+	if _combat_log_lbl != null and _combat_log_lock_timer <= 0.0 and not is_dot:
 		_combat_log_lbl.text = label_text
 		_combat_log_lbl.add_theme_color_override("font_color", COLOR_GOLD)
 
@@ -3280,15 +3364,24 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	var cha_bonus: float = float(SaveManager.computed_stats.get("cash_bonus_pct", float(SaveManager.computed_stats.get("CHA", 0.0)) * 0.02))
 	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
 	var cash_passive_mult: float = 1.0 + float(passives.get("cash_mult", 0.0))
-	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cha_bonus) * cash_passive_mult))
+	var ent_statuses: Dictionary = ent.get("statuses", {}) as Dictionary
+	var was_shocked: bool = float((ent_statuses.get("shock", {}) as Dictionary).get("sec", 0.0)) > 0.0
+	var was_hexed: bool = float((ent_statuses.get("hex", {}) as Dictionary).get("sec", 0.0)) > 0.0
+	var shock_cash_mult: float = 1.25 if was_shocked else 1.0
+	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cha_bonus) * cash_passive_mult * shock_cash_mult))
 	var exp_gain: int = int(round(float(ent.get("exp_reward", 18)) * (1.0 + lck * 0.008)))
 
 	var reward_shards: Dictionary = {}
-	# Fortune Teller Crew passive: chance for bonus S Shard on kills/clears
-	var crew_shard_ch: float = float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0))
+	# Fortune Teller Crew passive + Hex debuff: boosted Shard & Enhance Stone drop luck!
+	var crew_shard_ch: float = float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0)) + (0.12 if was_hexed else 0.0)
 	var got_crew_shard: bool = crew_shard_ch > 0.0 and randf() < crew_shard_ch
 	if got_crew_shard:
 		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
+	if was_hexed and randf() < (0.10 + float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0))):
+		var hex_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(SaveManager.get_current_stage())
+		var hex_grade: String = str(hex_bracket.get("primary_shard", "C")).strip_edges().to_upper()
+		NetworkService.grant_enhance_stones(hex_grade, 1, "crew_hex")
+		_spawn_floating_text("+1 หินตีบวก %s (ปีชง!)" % hex_grade, Vector2(210.0, 224.0), Color("#C084FC"), 12)
 	if is_boss:
 		reward_shards["S"] = int(reward_shards.get("S", 0)) + 1
 		var boss_bracket: Dictionary = ConfigManager.get_steal_stage_bracket(SaveManager.get_current_stage())
@@ -3300,6 +3393,8 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	NetworkService.grant_combat_reward(cash_gain, exp_gain, reward_shards, "boss" if is_boss else ("wave9" if is_rival else "wave"))
 	NetworkService.grant_stat_exp("CHA", 5)
 
+	if was_shocked:
+		_spawn_floating_text("+%d$ (วินซิ่ง!)" % cash_gain, Vector2(220.0, 232.0), Color("#FACC15"), 12)
 	if got_crew_shard:
 		_spawn_floating_text("+1 S Shard (หมอดู!)", Vector2(220.0, 210.0), Color("#c084fc"), 13)
 
@@ -3482,6 +3577,7 @@ var _crew_timers: Dictionary = {
 	"crew_somtum_auntie": 0.0,
 	"crew_tech_student": 0.0,
 	"crew_win_moto": 0.0,
+	"crew_fortune_teller": 0.0,
 }
 var _crew_bob_phase: float = 0.0
 var _armor_break_sec: float = 0.0
@@ -3749,8 +3845,8 @@ func _sync_gang_crew_sprites() -> void:
 		"crew_oliang_kid": {"gender": "male", "face": "face_base_03", "hair": "hair_base_04"},
 		"crew_somtum_auntie": {"gender": "female", "face": "face_base_07", "hair": "hair_base_12"},
 		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_09"},
-		"crew_lookout": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06"},
-		"crew_accountant": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15"},
+		"crew_win_moto": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06"},
+		"crew_fortune_teller": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15"},
 	}
 	for i in range(hired.size()):
 		var info: Dictionary = hired[i]
@@ -3811,6 +3907,308 @@ func get_visible_crew_sprite_count() -> int:
 	return _crew_sprite_nodes.size()
 
 
+func _find_crew_sprite_node(crew_id: String) -> Node2D:
+	for n in _crew_sprite_nodes:
+		if is_instance_valid(n) and str(n.get_meta("crew_id", "")) == crew_id:
+			return n
+	return null
+
+
+func _animate_crew_attack_pose(crew_id: String, dash_across: bool = false) -> Vector2:
+	var node: Node2D = _find_crew_sprite_node(crew_id)
+	if node == null:
+		return _player_base_pos + Vector2(-24.0, -24.0)
+	var bp: Vector2 = node.get_meta("base_pos", _player_base_pos) as Vector2
+	if DisplayServer.get_name() != "headless":
+		var tw: Tween = create_tween()
+		if dash_across:
+			tw.tween_property(node, "position:x", bp.x + 185.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.tween_property(node, "position:x", bp.x, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		else:
+			tw.tween_property(node, "position:x", bp.x + 28.0, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			tw.parallel().tween_property(node, "position:y", bp.y - 12.0, 0.09)
+			tw.tween_property(node, "position", bp, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	return bp + Vector2(18.0, -22.0)
+
+
+func _refresh_enemy_status_icons(ent: Dictionary) -> void:
+	var icon_nodes: Dictionary = ent.get("status_icon_nodes", {}) as Dictionary
+	var st_map: Dictionary = ent.get("statuses", {}) as Dictionary
+	if icon_nodes.is_empty():
+		return
+	for el_id in ["poison", "fire", "ice", "shock", "hex"]:
+		var entry: Dictionary = icon_nodes.get(el_id, {}) as Dictionary
+		var holder: Control = entry.get("holder", null) as Control
+		var stack_lbl: Label = entry.get("stack_lbl", null) as Label
+		if holder == null or not is_instance_valid(holder):
+			continue
+		var st_d: Dictionary = st_map.get(el_id, {}) as Dictionary
+		var active: bool = float(st_d.get("sec", 0.0)) > 0.0
+		if el_id == "ice" and float(st_d.get("freeze_sec", 0.0)) > 0.0:
+			active = true
+		if el_id == "shock" and float(st_d.get("stun_sec", 0.0)) > 0.0:
+			active = true
+		holder.visible = active
+		if stack_lbl != null and is_instance_valid(stack_lbl):
+			if el_id == "poison" and active:
+				var stk: int = int(st_d.get("stacks", 1))
+				stack_lbl.visible = stk > 1
+				stack_lbl.text = "x%d" % stk
+			else:
+				stack_lbl.visible = false
+
+	# Visual tint feedback on enemy sprite (Ice Freeze cyan tint / Poison green tint / Fire warm tint / Hex purple tint)
+	var visual: Node2D = ent.get("visual", null) as Node2D
+	if visual != null and is_instance_valid(visual) and not _qte_active:
+		var ice_d: Dictionary = st_map.get("ice", {}) as Dictionary
+		var fire_d: Dictionary = st_map.get("fire", {}) as Dictionary
+		var poison_d: Dictionary = st_map.get("poison", {}) as Dictionary
+		var hex_d: Dictionary = st_map.get("hex", {}) as Dictionary
+		if float(ice_d.get("freeze_sec", 0.0)) > 0.0:
+			visual.modulate = Color(0.58, 0.90, 1.38, 1.0)
+		elif float(fire_d.get("sec", 0.0)) > 0.0:
+			visual.modulate = Color(1.18, 0.86, 0.72, 1.0)
+		elif float(poison_d.get("sec", 0.0)) > 0.0:
+			visual.modulate = Color(0.78, 1.15, 0.78, 1.0)
+		elif float(hex_d.get("sec", 0.0)) > 0.0:
+			visual.modulate = Color(0.96, 0.78, 1.20, 1.0)
+		elif float(ice_d.get("sec", 0.0)) > 0.0:
+			visual.modulate = Color(0.80, 0.95, 1.15, 1.0)
+		else:
+			visual.modulate = Color.WHITE
+
+
+func _tick_enemy_elemental_statuses(ent: Dictionary, delta: float) -> void:
+	var st_map: Dictionary = ent.get("statuses", {}) as Dictionary
+	if st_map.is_empty():
+		return
+	var changed: bool = false
+	var ex: float = float(ent.get("x", 260.0))
+	var ey: float = float(ent.get("y", FRONT_LANE_Y))
+
+	# 1. Toxic Poison ("ท้องเสียเรื้อรัง"): deals % of Enemy Max HP per second (stacks up to 5x)
+	if st_map.has("poison"):
+		var pd: Dictionary = st_map["poison"] as Dictionary
+		var p_sec: float = float(pd.get("sec", 0.0))
+		if p_sec > 0.0:
+			p_sec = maxf(p_sec - delta, 0.0)
+			pd["sec"] = p_sec
+			var p_acc: float = float(pd.get("tick_accum", 0.0)) + delta
+			while p_acc >= 1.0:
+				p_acc -= 1.0
+				var max_hp_e: float = maxf(float(ent.get("max_hp", 100.0)), 1.0)
+				var stacks: int = clampi(int(pd.get("stacks", 1)), 1, 5)
+				var pct_per_stk: float = float(pd.get("pct_per_stack", 0.020))
+				var p_dmg: float = maxf(round(max_hp_e * pct_per_stk * float(stacks)), 1.0)
+				_apply_damage_to_entity(ent, p_dmg, "พิษปลาร้า x%d! -%.0f" % [stacks, p_dmg], false, true, false, true, Color("#4ADE80"))
+				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+					return
+			pd["tick_accum"] = p_acc
+			if p_sec <= 0.0:
+				st_map.erase("poison")
+				changed = true
+
+	# 2. Burn + Armor Melt ("ตูดไฟลุก"): heavy Fire DoT per second + +35% damage taken
+	if st_map.has("fire"):
+		var fd: Dictionary = st_map["fire"] as Dictionary
+		var f_sec: float = float(fd.get("sec", 0.0))
+		if f_sec > 0.0:
+			f_sec = maxf(f_sec - delta, 0.0)
+			fd["sec"] = f_sec
+			var f_acc: float = float(fd.get("tick_accum", 0.0)) + delta
+			while f_acc >= 1.0:
+				f_acc -= 1.0
+				var b_dmg: float = maxf(round(float(fd.get("burn_dps", 14.0))), 1.0)
+				_apply_damage_to_entity(ent, b_dmg, "ตูดไฟลุก! -%.0f" % b_dmg, false, true, false, true, Color("#FB923C"))
+				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+					return
+			fd["tick_accum"] = f_acc
+			if f_sec <= 0.0:
+				st_map.erase("fire")
+				changed = true
+
+	# 3. Chill / Freeze ("จี๊ดขึ้นสมอง"): -40% attack speed + Freeze duration
+	if st_map.has("ice"):
+		var id_st: Dictionary = st_map["ice"] as Dictionary
+		var i_sec: float = maxf(float(id_st.get("sec", 0.0)) - delta, 0.0)
+		var fr_sec: float = maxf(float(id_st.get("freeze_sec", 0.0)) - delta, 0.0)
+		id_st["sec"] = i_sec
+		id_st["freeze_sec"] = fr_sec
+		if i_sec <= 0.0 and fr_sec <= 0.0:
+			st_map.erase("ice")
+			changed = true
+
+	# 4. Shock / Stun ("มึนควันท่อ")
+	if st_map.has("shock"):
+		var sd: Dictionary = st_map["shock"] as Dictionary
+		var s_sec: float = maxf(float(sd.get("sec", 0.0)) - delta, 0.0)
+		var st_sec: float = maxf(float(sd.get("stun_sec", 0.0)) - delta, 0.0)
+		sd["sec"] = s_sec
+		sd["stun_sec"] = st_sec
+		if s_sec <= 0.0 and st_sec <= 0.0:
+			st_map.erase("shock")
+			changed = true
+
+	# 5. Hex / Bad Luck ("ดวงตกปีชง")
+	if st_map.has("hex"):
+		var hd: Dictionary = st_map["hex"] as Dictionary
+		var h_sec: float = maxf(float(hd.get("sec", 0.0)) - delta, 0.0)
+		hd["sec"] = h_sec
+		if h_sec <= 0.0:
+			st_map.erase("hex")
+			changed = true
+
+	if changed or not st_map.is_empty():
+		_refresh_enemy_status_icons(ent)
+	var _unused_pos := Vector2(ex, ey)
+
+
+func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -> Dictionary:
+	var power: Dictionary = SaveManager.get_crew_power(crew_id)
+	if not bool(power.get("hired", false)):
+		return {"ok": false, "reason": "not_hired"}
+	var target: Dictionary = _get_front_enemy()
+	if target.is_empty():
+		return {"ok": false, "reason": "no_enemy"}
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	var vfx_scale: float = float(power.get("vfx_scale", 1.0))
+	var tx: float = float(target.get("x", 280.0))
+	var ty: float = float(target.get("y", FRONT_LANE_Y))
+	var to_pos := Vector2(tx, ty - 22.0)
+
+	match crew_id:
+		"crew_somtum_auntie":
+			# ป้าส้มตำ — สายพิษ "ปลาร้าต้มเดือด 2499" -> Toxic Poison (% Enemy Max HP/sec, stacks up to 5x)
+			var from_p: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
+				vfx.call("spawn_crew_elemental_attack", _enemies_root, "poison", from_p, to_pos, vfx_scale)
+			var st_map: Dictionary = target.get("statuses", {}) as Dictionary
+			var cur_p: Dictionary = st_map.get("poison", {}) as Dictionary
+			var max_stk: int = int(power.get("poison_max_stacks", 5))
+			var new_stk: int = mini(int(cur_p.get("stacks", 0)) + 1, max_stk)
+			st_map["poison"] = {
+				"sec": float(power.get("poison_duration", 5.0)),
+				"stacks": new_stk,
+				"pct_per_stack": float(power.get("poison_pct", 0.020)),
+				"tick_accum": float(cur_p.get("tick_accum", 0.0)),
+			}
+			target["statuses"] = st_map
+			_refresh_enemy_status_icons(target)
+			_spawn_floating_text("ท้องเสีย! x%d" % new_stk, Vector2(tx - 32.0, ty - 92.0), Color("#4ADE80"), 14, 1.05)
+			var hit_dmg: float = float(power.get("effective_value", 18.0))
+			_apply_damage_to_entity(target, hit_dmg, "ป้าส้มตำสาดปลาร้าเดือด! ท้องเสีย x%d" % new_stk, false, true, false, false, Color("#4ADE80"))
+			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": float(power.get("poison_pct", 0.020))}
+
+		"crew_tech_student":
+			# ไอ้ช้าง ช่างกล — สายไฟ + เจาะเกราะ "หัวแร้งไฟลุก" -> Burn DoT + Armor Melt (+35%+)
+			var from_f: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
+				vfx.call("spawn_crew_elemental_attack", _enemies_root, "fire", from_f, to_pos, vfx_scale)
+			var st_f: Dictionary = target.get("statuses", {}) as Dictionary
+			var ab_pct: float = float(power.get("armor_break_pct", 0.35))
+			var b_dps: float = float(power.get("burn_dps", 14.0))
+			var b_dur: float = float(power.get("burn_duration", 5.0))
+			st_f["fire"] = {
+				"sec": b_dur,
+				"burn_dps": b_dps,
+				"armor_melt_pct": ab_pct,
+				"tick_accum": 0.0,
+			}
+			target["statuses"] = st_f
+			_armor_break_sec = b_dur
+			_armor_break_pct = ab_pct
+			_refresh_enemy_status_icons(target)
+			_spawn_floating_text("ไฟลุก! (+%.0f%%)" % (ab_pct * 100.0), Vector2(tx - 38.0, ty - 96.0), Color("#FB923C"), 15, 1.1)
+			var t_dmg: float = float(power.get("effective_value", 28.0))
+			if _current_wave >= 9:
+				t_dmg *= 1.4
+			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), true, true, false, false, Color("#FB923C"))
+			return {"ok": true, "element": "fire", "burn_dps": b_dps, "armor_melt_pct": ab_pct}
+
+		"crew_oliang_kid":
+			# น้องโอเลี้ยง — สายน้ำแข็ง "โอเลี้ยงน้ำแข็งโม่จี๊ดขึ้นสมอง" -> Chill (-40% atk spd) + 20% Freeze (1.5s) + Heal HP
+			var from_i: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
+				vfx.call("spawn_crew_elemental_attack", _enemies_root, "ice", from_i, to_pos, vfx_scale)
+			var heal_v: float = float(power.get("effective_value", 16.0))
+			if _player_hp < _player_max_hp:
+				_player_hp = minf(_player_hp + heal_v, _player_max_hp)
+				_update_player_hp_ui()
+				_spawn_floating_text("โอเลี้ยง +%.0f HP" % heal_v, _player_base_pos + Vector2(-34.0, -76.0), Color("#38BDF8"), 12)
+			var st_i: Dictionary = target.get("statuses", {}) as Dictionary
+			var fr_ch: float = float(power.get("freeze_chance", 0.20))
+			var did_freeze: bool = force_proc or (randf() < fr_ch)
+			var cur_fr: float = float((st_i.get("ice", {}) as Dictionary).get("freeze_sec", 0.0))
+			st_i["ice"] = {
+				"sec": float(power.get("slow_duration", 4.0)),
+				"slow_pct": float(power.get("slow_pct", 0.40)),
+				"freeze_sec": float(power.get("freeze_duration", 1.5)) if did_freeze else cur_fr,
+			}
+			target["statuses"] = st_i
+			_refresh_enemy_status_icons(target)
+			_spawn_floating_text("แข็งโป๊ก!" if did_freeze else "จี๊ดขึ้นสมอง!", Vector2(tx - 38.0, ty - 92.0), Color("#38BDF8"), 15 if did_freeze else 13, 1.1)
+			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "slow_pct": float(power.get("slow_pct", 0.40))}
+
+		"crew_win_moto":
+			# พี่วินซอย 1 — สายสายฟ้า/ชนแหลก "เบิ้ลท่อควันโขมง" -> AoE Dash + 25% Stun (1.2s) + Cash Boost
+			var from_w: Vector2 = _animate_crew_attack_pose(crew_id, true)
+			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
+				vfx.call("spawn_crew_elemental_attack", _enemies_root, "shock", from_w, to_pos, vfx_scale)
+			var aoe_dmg: float = float(power.get("effective_value", 24.0))
+			var stun_ch: float = float(power.get("stun_chance", 0.25))
+			var stun_dur: float = float(power.get("stun_duration", 1.2))
+			var shock_dur: float = float(power.get("shock_duration", 4.5))
+			var stunned_cnt: int = 0
+			var snapshot: Array[Dictionary] = []
+			for ent in _active_enemies:
+				if not bool(ent.get("dying", false)):
+					snapshot.append(ent)
+			for ent in snapshot:
+				if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
+					continue
+				var did_stun: bool = force_proc or (randf() < stun_ch)
+				if did_stun:
+					stunned_cnt += 1
+				var st_s: Dictionary = ent.get("statuses", {}) as Dictionary
+				var prev_stun: float = float((st_s.get("shock", {}) as Dictionary).get("stun_sec", 0.0))
+				st_s["shock"] = {
+					"sec": shock_dur,
+					"stun_sec": stun_dur if did_stun else prev_stun,
+				}
+				ent["statuses"] = st_s
+				_refresh_enemy_status_icons(ent)
+				var ex_s: float = float(ent.get("x", tx))
+				var ey_s: float = float(ent.get("y", ty))
+				_spawn_floating_text("มึนควัน!" if not did_stun else "มึนควัน! สตั๊น!", Vector2(ex_s - 36.0, ey_s - 94.0), Color("#FACC15"), 14, 1.05)
+				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินเบิ้ลท่อชนแหลก AoE! -%.0f" % aoe_dmg, did_stun, true, false, false, Color("#FACC15"))
+			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt}
+
+		"crew_fortune_teller":
+			# หมอดูท้ายซอย — สายคำสาป "ดวงตกปีชง 2499" -> Hex (30% Miss + +50% Crit Damage + Shard/Stone Luck)
+			var from_h: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
+				vfx.call("spawn_crew_elemental_attack", _enemies_root, "hex", from_h, to_pos, vfx_scale)
+			var st_h: Dictionary = target.get("statuses", {}) as Dictionary
+			var miss_ch: float = float(power.get("hex_miss_chance", 0.30))
+			var crit_bonus: float = float(power.get("hex_crit_dmg_bonus", 0.50))
+			st_h["hex"] = {
+				"sec": float(power.get("hex_duration", 5.0)),
+				"miss_chance": miss_ch,
+				"crit_dmg_bonus": crit_bonus,
+			}
+			target["statuses"] = st_h
+			_refresh_enemy_status_icons(target)
+			_spawn_floating_text("ติดปีชง!", Vector2(tx - 28.0, ty - 96.0), Color("#C084FC"), 15, 1.1)
+			return {"ok": true, "element": "hex", "miss_chance": miss_ch, "crit_dmg_bonus": crit_bonus}
+
+	return {"ok": false, "reason": "unknown_crew"}
+
+
+func trigger_crew_attack_for_test(crew_id: String, force_proc: bool = true) -> Dictionary:
+	return _execute_crew_elemental_attack(crew_id, force_proc)
+
+
 func _tick_gang_crew_combat(delta: float) -> void:
 	if _is_knocked_out:
 		return
@@ -3824,40 +4222,17 @@ func _tick_gang_crew_combat(delta: float) -> void:
 	if _get_front_enemy().is_empty():
 		return
 
-	# 1. crew_oliang_kid: periodic HP heal splashes during swarm
-	var oliang_p: Dictionary = SaveManager.get_crew_power("crew_oliang_kid")
-	if bool(oliang_p.get("hired", false)):
-		_crew_timers["crew_oliang_kid"] = float(_crew_timers.get("crew_oliang_kid", 0.0)) + delta
-		if float(_crew_timers["crew_oliang_kid"]) >= float(oliang_p.get("interval_sec", 5.0)):
-			_crew_timers["crew_oliang_kid"] = 0.0
-			var heal_v: float = float(oliang_p.get("effective_value", 12.0))
-			if _player_hp < _player_max_hp:
-				_player_hp = minf(_player_hp + heal_v, _player_max_hp)
-				_update_player_hp_ui()
-				_spawn_floating_text("โอเลี้ยง +%.0f HP" % heal_v, _player_base_pos + Vector2(-34.0, -76.0), Color("#38bdf8"), 12)
-
-	# 2. crew_somtum_auntie: AoE mortar-pestle throw against multiple enemies
-	var somtum_p: Dictionary = SaveManager.get_crew_power("crew_somtum_auntie")
-	if bool(somtum_p.get("hired", false)):
-		_crew_timers["crew_somtum_auntie"] = float(_crew_timers.get("crew_somtum_auntie", 0.0)) + delta
-		if float(_crew_timers["crew_somtum_auntie"]) >= float(somtum_p.get("interval_sec", 4.5)):
-			_crew_timers["crew_somtum_auntie"] = 0.0
-			var aoe_dmg: float = float(somtum_p.get("effective_value", 16.0))
-			_apply_aoe_damage(aoe_dmg, "เจ๊ส้มตำปาสาก AoE! -%.0f" % aoe_dmg, false)
-
-	# 3. crew_tech_student: heavy armor-break strike on Boss / Wave 9 Rival (or front target)
-	var tech_p: Dictionary = SaveManager.get_crew_power("crew_tech_student")
-	if bool(tech_p.get("hired", false)):
-		_crew_timers["crew_tech_student"] = float(_crew_timers.get("crew_tech_student", 0.0)) + delta
-		if float(_crew_timers["crew_tech_student"]) >= float(tech_p.get("interval_sec", 5.5)):
-			_crew_timers["crew_tech_student"] = 0.0
-			var t_dmg: float = float(tech_p.get("effective_value", 26.0))
-			var ab_pct: float = float(tech_p.get("secondary_value", 0.20))
-			if _current_wave >= 9:
-				t_dmg *= 1.5
-			_armor_break_sec = 4.0
-			_armor_break_pct = ab_pct
-			_apply_enemy_damage(t_dmg, "ช่างกลฟาดเจาะเกราะ (+%.0f%% DMG)! -%.0f" % [ab_pct * 100.0, t_dmg], true)
+	for cid in ["crew_oliang_kid", "crew_somtum_auntie", "crew_tech_student", "crew_win_moto", "crew_fortune_teller"]:
+		var cp: Dictionary = SaveManager.get_crew_power(cid)
+		if not bool(cp.get("hired", false)):
+			continue
+		var intv: float = maxf(float(cp.get("interval_sec", 4.5)), 1.5)
+		_crew_timers[cid] = float(_crew_timers.get(cid, 0.0)) + delta
+		if float(_crew_timers[cid]) >= intv:
+			_crew_timers[cid] = 0.0
+			_execute_crew_elemental_attack(cid, false)
+			if _get_front_enemy().is_empty():
+				return
 
 
 # --- Passing Bonus Cart ("รถซาเล้งของหลุด / นกพิราบ") ---

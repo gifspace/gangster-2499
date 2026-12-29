@@ -442,3 +442,41 @@ static func get_enhance_stone_tex(grade: String) -> Texture2D:
 			return load_tex(TEX_STONE_MYTHIC)
 		_:
 			return load_tex(TEX_STONE_C)
+
+
+static func get_status_icon_tex(element: String) -> Texture2D:
+	var el: String = element.strip_edges().to_lower()
+	var path: String = ""
+	match el:
+		"poison":
+			path = "res://assets/sprites/status/status_poison.webp"
+		"fire", "burn":
+			path = "res://assets/sprites/status/status_fire.webp"
+		"ice", "chill", "freeze":
+			path = "res://assets/sprites/status/status_ice.webp"
+		"shock", "stun", "lightning":
+			path = "res://assets/sprites/status/status_shock.webp"
+		"hex", "curse":
+			path = "res://assets/sprites/status/status_hex.webp"
+	return load_tex(path)
+
+
+static func format_cash_compact(amount: int) -> String:
+	var abs_v: float = absf(float(amount))
+	var sign_s: String = "-" if amount < 0 else ""
+	if abs_v >= 1_000_000_000.0:
+		var v_b: float = abs_v / 1_000_000_000.0
+		return "%s%.2fB" % [sign_s, v_b] if v_b < 10.0 else ("%s%.1fB" % [sign_s, v_b] if v_b < 100.0 else "%s%.0fB" % [sign_s, v_b])
+	if abs_v >= 1_000_000.0:
+		var v_m: float = abs_v / 1_000_000.0
+		return "%s%.2fM" % [sign_s, v_m] if v_m < 10.0 else ("%s%.1fM" % [sign_s, v_m] if v_m < 100.0 else "%s%.0fM" % [sign_s, v_m])
+	if abs_v >= 1_000.0:
+		var v_k: float = abs_v / 1_000.0
+		if v_k < 10.0:
+			var s1: String = "%.1f" % v_k
+			if s1.ends_with(".0"):
+				s1 = s1.substr(0, s1.length() - 2)
+			return "%s%sK" % [sign_s, s1]
+		return "%s%.0fK" % [sign_s, v_k]
+	return "%s%d" % [sign_s, int(abs_v)]
+

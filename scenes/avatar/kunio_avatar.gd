@@ -60,6 +60,11 @@ var _equipped_weapon_data: Dictionary = {}
 var _equipped_amulet_data: Dictionary = {}
 var _equipped_flex_data: Dictionary = {}
 var _flex_prop_sprite: Sprite2D = null
+var _body_part_overlays: Dictionary = {}
+var _body_part_visuals_state: Dictionary = {}
+var _body_part_aura_glow: Sprite2D = null
+var _body_part_aura_tween: Tween = null
+var _highest_body_part_rarity: String = "C"
 var _pending_state: Dictionary = {}
 var _pending_anim: String = ""
 
@@ -202,6 +207,51 @@ func _setup_sprite_defaults() -> void:
 		_star_spark_particles.scale_amount_max = 4.5
 		_star_spark_particles.color = Color("#38BDF8")
 		layer_flex_aura_bodyguard.add_child(_star_spark_particles)
+	_ensure_body_part_overlays()
+
+
+func _ensure_body_part_overlays() -> void:
+	if _body_part_aura_glow == null and layer_flex_aura_bodyguard != null:
+		_body_part_aura_glow = Sprite2D.new()
+		_body_part_aura_glow.name = "BodyPartAuraGlow"
+		_body_part_aura_glow.texture = _glow_tex
+		_body_part_aura_glow.position = Vector2(0, -10)
+		_body_part_aura_glow.scale = Vector2(1.55, 1.65)
+		_body_part_aura_glow.visible = false
+		layer_flex_aura_bodyguard.add_child(_body_part_aura_glow)
+
+	var slot_parents: Dictionary = {
+		"arm": {"parent": layer_arm, "name": "arm_overlay", "pos": Vector2(-28, 6), "scale": Vector2(0.32, 0.32), "z": 2},
+		"hand": {"parent": layer_hand, "name": "hand_overlay", "pos": Vector2(18, 6), "scale": Vector2(0.26, 0.26), "z": 3},
+		"leg": {"parent": layer_leg, "name": "leg_overlay", "pos": Vector2(0, 46), "scale": Vector2(0.42, 0.42), "z": 2},
+		"face": {"parent": layer_head_face, "name": "face_overlay", "pos": Vector2(0, -45), "scale": Vector2(0.44, 0.44), "z": 3},
+		"hair": {"parent": layer_hair, "name": "hair_overlay", "pos": Vector2(0, -72), "scale": Vector2(0.56, 0.56), "z": 3},
+		"tattoo": {"parent": layer_tattoo, "name": "tattoo_overlay", "pos": Vector2(0, 6), "scale": Vector2(0.28, 0.28), "z": 2},
+	}
+	for slot_id in slot_parents.keys():
+		if _body_part_overlays.has(slot_id) and is_instance_valid(_body_part_overlays[slot_id]):
+			continue
+		var spec: Dictionary = slot_parents[slot_id] as Dictionary
+		var pnode: Node2D = spec["parent"] as Node2D
+		if pnode == null:
+			continue
+		var spr := Sprite2D.new()
+		spr.name = str(spec["name"])
+		spr.position = spec["pos"] as Vector2
+		spr.scale = spec["scale"] as Vector2
+		spr.z_index = int(spec["z"])
+		spr.centered = true
+		spr.visible = false
+		pnode.add_child(spr)
+		_body_part_overlays[slot_id] = spr
+
+
+func get_body_part_overlay(slot_id: String) -> Sprite2D:
+	return _body_part_overlays.get(slot_id.strip_edges().to_lower(), null) as Sprite2D
+
+
+func get_equipped_body_part_visuals() -> Dictionary:
+	return _body_part_visuals_state.duplicate(true)
 
 
 func get_gender() -> String:
@@ -269,20 +319,33 @@ func apply_from_state(player_state: Dictionary) -> void:
 	var body_parts: Dictionary = body_parts_var as Dictionary if body_parts_var is Dictionary else {}
 	var max_rank: int = 0
 	var max_rarity: String = "C"
+	var max_bp_rank: int = 0
+	var max_bp_rarity: String = "C"
+
+	_ensure_body_part_overlays()
+	_body_part_visuals_state.clear()
 
 	for slot_id in ["arm", "hand", "leg", "face", "hair"]:
 		var part_entry: Variant = body_parts.get(slot_id, {})
 		var part_dict: Dictionary = part_entry as Dictionary if part_entry is Dictionary else {}
-		var r: String = str(part_dict.get("rarity", "C"))
-		var rank: int = _rarity_rank(r)
-		if rank > max_rank:
-			max_rank = rank
-			max_rarity = r
+		if not part_dict.is_empty():
+			var r: String = str(part_dict.get("rarity", "C")).strip_edges().to_upper()
+			_apply_body_part_overlay(slot_id, part_dict)
+			var rank: int = _rarity_rank(r)
+			if rank > max_rank:
+				max_rank = rank
+				max_rarity = r
+			if rank > max_bp_rank:
+				max_bp_rank = rank
+				max_bp_rarity = r
+		else:
+			_apply_body_part_overlay(slot_id, {})
 
 	# Null-safe tattoo handling: hide tattoo layer cleanly if null or empty
 	var tattoo_entry: Variant = body_parts.get("tattoo", null)
 	if tattoo_entry == null or not (tattoo_entry is Dictionary) or (tattoo_entry as Dictionary).is_empty():
 		layer_tattoo.visible = false
+		_apply_body_part_overlay("tattoo", {})
 	else:
 		var tattoo_dict: Dictionary = tattoo_entry as Dictionary
 		var has_tattoo_data: bool = not str(tattoo_dict.get("id", "")).is_empty() \
@@ -292,10 +355,16 @@ func apply_from_state(player_state: Dictionary) -> void:
 		if has_tattoo_data:
 			var t_rarity: String = str(tattoo_dict.get("rarity", "C")).strip_edges().to_upper()
 			_apply_tattoo_texture(t_rarity)
+			_apply_body_part_overlay("tattoo", tattoo_dict)
 			var t_rank: int = _rarity_rank(t_rarity)
 			if t_rank > max_rank:
 				max_rank = t_rank
 				max_rarity = t_rarity
+			if t_rank > max_bp_rank:
+				max_bp_rank = t_rank
+				max_bp_rarity = t_rarity
+		else:
+			_apply_body_part_overlay("tattoo", {})
 
 	var equip_var: Variant = player_state.get("equipment", {})
 	var equip_dict: Dictionary = equip_var as Dictionary if equip_var is Dictionary else {}
@@ -329,8 +398,10 @@ func apply_from_state(player_state: Dictionary) -> void:
 	_apply_body_texture()
 	_apply_appearance_textures()
 	_highest_rarity = max_rarity
+	_highest_body_part_rarity = max_bp_rarity
 	_highest_equipped_star = max_star
 	_update_global_aura()
+	_update_body_part_aura()
 
 
 func apply_custom_face(show_face: bool, face_path: String = "") -> void:
@@ -363,13 +434,137 @@ func set_tier(tier: int) -> void:
 
 
 func set_body_part(slot_id: String, part_data: Variant) -> void:
-	if slot_id == "tattoo":
+	_ensure_body_part_overlays()
+	var clean_slot: String = slot_id.strip_edges().to_lower()
+	if clean_slot == "tattoo":
 		if part_data == null or not (part_data is Dictionary) or (part_data as Dictionary).is_empty():
 			layer_tattoo.visible = false
+			_apply_body_part_overlay("tattoo", {})
 			return
 		layer_tattoo.visible = true
 		var t_rar: String = str((part_data as Dictionary).get("rarity", "C")).strip_edges().to_upper()
 		_apply_tattoo_texture(t_rar)
+		_apply_body_part_overlay("tattoo", part_data as Dictionary)
+	else:
+		var pd: Dictionary = part_data as Dictionary if (part_data is Dictionary) else {}
+		_apply_body_part_overlay(clean_slot, pd)
+	_recompute_highest_body_part_rarity()
+	_update_body_part_aura()
+
+
+func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
+	var spr: Sprite2D = _body_part_overlays.get(slot_id, null) as Sprite2D
+	if spr == null or not is_instance_valid(spr):
+		return
+	if part_data.is_empty():
+		spr.texture = null
+		spr.visible = false
+		_body_part_visuals_state.erase(slot_id)
+		return
+	var rar: String = str(part_data.get("rarity", "C")).strip_edges().to_upper()
+	var vis: Dictionary = ConfigManager.get_body_part_visual_info(slot_id, rar)
+	var ov_path: String = str(part_data.get("overlay_path", vis.get("overlay_path", ""))).strip_edges()
+	var vtier: String = str(vis.get("visual_tier", "basic"))
+	var aura_col_hex: String = str(part_data.get("aura_color", vis.get("aura_color", "#94A3B8")))
+	var tex: Texture2D = _load_cached_texture(ov_path)
+	spr.texture = tex
+	spr.visible = (tex != null)
+	if slot_id == "tattoo" and tattoo_sprite != null:
+		# Avoid double-drawing tattoo_sprite underneath tattoo_overlay
+		tattoo_sprite.visible = (tex == null)
+
+	# Tune per-slot & per-tier alignment on the 128x128 Kunio paper-doll proportions
+	match slot_id:
+		"arm":
+			spr.position = Vector2(-28, 6)
+			spr.scale = Vector2(0.36, 0.36) if vtier == "legend" else (Vector2(0.33, 0.33) if vtier == "epic" else Vector2(0.30, 0.30))
+			spr.modulate = Color(1.08, 1.05, 0.96, 1.0) if vtier == "legend" else Color.WHITE
+		"hand":
+			spr.position = Vector2(18, 6)
+			spr.scale = Vector2(0.28, 0.28) if vtier == "legend" else Vector2(0.25, 0.25)
+			spr.modulate = Color(1.08, 1.04, 0.94, 1.0) if vtier == "legend" else Color.WHITE
+		"leg":
+			spr.position = Vector2(0, 47)
+			spr.scale = Vector2(0.46, 0.44) if vtier == "legend" else Vector2(0.42, 0.40)
+			spr.modulate = Color.WHITE
+		"face":
+			if vtier == "cool":
+				spr.position = Vector2(14, -36)
+				spr.scale = Vector2(0.20, 0.20)
+			elif vtier == "epic":
+				spr.position = Vector2(0, -45)
+				spr.scale = Vector2(0.48, 0.46)
+			elif vtier == "legend":
+				spr.position = Vector2(0, -45)
+				spr.scale = Vector2(0.52, 0.50)
+			else:
+				spr.position = Vector2(0, -52)
+				spr.scale = Vector2(0.34, 0.32)
+			spr.modulate = Color.WHITE
+		"hair":
+			if vtier == "legend":
+				spr.position = Vector2(0, -84)
+				spr.scale = Vector2(0.56, 0.56)
+			elif vtier == "epic":
+				spr.position = Vector2(3, -67)
+				spr.scale = Vector2(0.62, 0.62)
+			elif vtier == "cool":
+				spr.position = Vector2(0, -76)
+				spr.scale = Vector2(0.54, 0.54)
+			else:
+				spr.position = Vector2(0, -78)
+				spr.scale = Vector2(0.46, 0.44)
+			spr.modulate = Color.WHITE
+		"tattoo":
+			spr.position = Vector2(0, 6)
+			spr.scale = Vector2(0.34, 0.34) if vtier == "legend" else Vector2(0.28, 0.28)
+			spr.modulate = Color(1.0, 1.0, 1.0, 0.92 if vtier == "legend" else 0.86)
+
+	_body_part_visuals_state[slot_id] = {
+		"rarity": rar,
+		"visual_tier": vtier,
+		"overlay_path": ov_path,
+		"aura_color": aura_col_hex,
+	}
+
+
+func _recompute_highest_body_part_rarity() -> void:
+	var best_rank: int = 0
+	var best_r: String = "C"
+	for sid in _body_part_visuals_state.keys():
+		var st: Dictionary = _body_part_visuals_state[sid] as Dictionary
+		var r: String = str(st.get("rarity", "C"))
+		var rk: int = _rarity_rank(r)
+		if rk > best_rank:
+			best_rank = rk
+			best_r = r
+	_highest_body_part_rarity = best_r
+
+
+func _update_body_part_aura() -> void:
+	if _body_part_aura_tween != null and _body_part_aura_tween.is_valid():
+		_body_part_aura_tween.kill()
+	_body_part_aura_tween = null
+	if _body_part_aura_glow == null:
+		return
+	var bp_rank: int = _rarity_rank(_highest_body_part_rarity)
+	if bp_rank < 2:
+		_body_part_aura_glow.visible = false
+		return
+	var base_col: Color = ConfigManager.get_rarity_color(_highest_body_part_rarity)
+	var peak_col: Color = base_col.lightened(0.28)
+	base_col.a = 0.28 if bp_rank == 2 else (0.42 if bp_rank == 3 else 0.54)
+	peak_col.a = 0.48 if bp_rank == 2 else (0.68 if bp_rank == 3 else 0.82)
+	_body_part_aura_glow.visible = true
+	_body_part_aura_glow.modulate = base_col
+	_body_part_aura_glow.scale = Vector2(1.50, 1.62)
+	if DisplayServer.get_name() != "headless":
+		var period: float = 0.65 if bp_rank == 2 else (0.48 if bp_rank == 3 else 0.34)
+		_body_part_aura_tween = create_tween().set_loops()
+		_body_part_aura_tween.tween_property(_body_part_aura_glow, "modulate", peak_col, period).set_trans(Tween.TRANS_SINE)
+		_body_part_aura_tween.parallel().tween_property(_body_part_aura_glow, "scale", Vector2(1.74, 1.86), period).set_trans(Tween.TRANS_SINE)
+		_body_part_aura_tween.tween_property(_body_part_aura_glow, "modulate", base_col, period).set_trans(Tween.TRANS_SINE)
+		_body_part_aura_tween.parallel().tween_property(_body_part_aura_glow, "scale", Vector2(1.48, 1.60), period).set_trans(Tween.TRANS_SINE)
 
 
 func set_equipment(slot_id: String, item_data: Dictionary) -> void:

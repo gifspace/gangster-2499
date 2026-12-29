@@ -523,10 +523,13 @@ func _apply_theme() -> void:
 	for g_btn in [btn_pick_male, btn_pick_female, btn_pick_queen, btn_pick_tomdee]:
 		UIStyle2499.apply_button(g_btn, "dark_wood", 15)
 
-	# Thumb-friendly mobile sizing for main CTAs
+	# Thumb-friendly mobile sizing for main CTAs (strictly clip-safe on 540px width)
 	for big_btn in [btn_evolve, btn_open_skill_draft, btn_roll_parts]:
-		big_btn.custom_minimum_size = Vector2(0, 50)
-		big_btn.add_theme_font_size_override("font_size", 17)
+		big_btn.custom_minimum_size = Vector2(0, 48)
+		big_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		big_btn.clip_text = true
+		big_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		big_btn.add_theme_font_size_override("font_size", 15)
 	btn_salvage_all_dupes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_salvage_all_dupes.size_flags_stretch_ratio = 0.52
 	btn_salvage_all_dupes.custom_minimum_size = Vector2(0, 38)
@@ -800,29 +803,32 @@ func _refresh_evolution() -> void:
 
 	if ready_now:
 		UIStyle2499.apply_panel(evolution_card, "parchment", Color(1.06, 1.02, 0.90, 1.0))
-		UIStyle2499.apply_button(btn_evolve, "gold", 18)
+		UIStyle2499.apply_button(btn_evolve, "gold", 15)
 	else:
 		UIStyle2499.apply_panel(evolution_card, "parchment")
-		UIStyle2499.apply_button(btn_evolve, "crimson", 18)
+		UIStyle2499.apply_button(btn_evolve, "crimson", 15)
+	btn_evolve.clip_text = true
+	btn_evolve.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 	var star_ic: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_STAR)
 	if ready_now and star_ic != null:
 		btn_evolve.icon = star_ic
 		btn_evolve.expand_icon = true
-		btn_evolve.add_theme_constant_override("icon_max_width", 24)
+		btn_evolve.add_theme_constant_override("icon_max_width", 22)
 	else:
 		btn_evolve.icon = null
 
 	if unlock_type == "paid_only":
-		btn_evolve.text = ("พร้อมเลื่อนขั้น %d! กดใช้บัตรเจ้าพ่อ!" % next_tier) if ready_now else ("เลื่อนขั้นเป็น ขั้น %d (ต้องซื้อบัตรเจ้าพ่อ)" % next_tier)
+		btn_evolve.text = ("พร้อมเลื่อนขั้น %d! ใช้บัตรเจ้าพ่อ!" % next_tier) if ready_now else ("เลื่อนขั้น %d (ต้องใช้บัตรเจ้าพ่อ)" % next_tier)
 		btn_evolve.disabled = not ready_now
 	else:
-		btn_evolve.text = ("พร้อมเลื่อนขั้นแล้ว! กดเป็น ขั้น %d (%s)" % [next_tier, next_name]) if ready_now else ("เลื่อนขั้นเป็น ขั้น %d (%s)" % [next_tier, next_name])
+		btn_evolve.text = ("พร้อมเลื่อนขั้น %d! กดเลย!" % next_tier) if ready_now else ("เลื่อนขั้น %d (%s)" % [next_tier, next_name])
 		btn_evolve.disabled = not ready_now
 
 
 func _refresh_inspection_roll() -> void:
 	for child in body_parts_list.get_children():
+		body_parts_list.remove_child(child)
 		child.queue_free()
 
 	var pity_cfg: Dictionary = ConfigManager.get_pity_config()
@@ -830,7 +836,12 @@ func _refresh_inspection_roll() -> void:
 	var pity_s: int = int(pity_cfg.get("guarantee_S_plus", 50))
 	var pity_cur: int = int(SaveManager.state.get("pity_counter", 0))
 	var to_a: int = pity_cur % pity_a if pity_a > 0 else 0
-	pity_label.text = "Pity: %d/%d (A+) | %d/%d (S+)" % [to_a, pity_a, pity_cur, pity_s]
+	if insp_title_label != null:
+		insp_title_label.add_theme_font_size_override("font_size", 16)
+		insp_title_label.clip_text = true
+		insp_title_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	pity_label.text = "Pity: %d/%d(A+) | %d/%d(S+)" % [to_a, pity_a, pity_cur, pity_s]
+	pity_label.add_theme_font_size_override("font_size", 12)
 
 	var all_slots: Array = ConfigManager.get_body_part_slots()
 	var unlocked_ids: Array[String] = SaveManager.get_unlocked_body_slot_ids()
@@ -845,81 +856,139 @@ func _refresh_inspection_roll() -> void:
 		var stat_key: String = str(slot_cfg.get("stat", ""))
 		var is_unlocked: bool = unlocked_ids.has(slot_id)
 
-		var row_panel := PanelContainer.new()
-		var bg_col: Color = COLOR_CREAM if is_unlocked else Color("#e5e7eb")
-		row_panel.add_theme_stylebox_override("panel", _make_box(bg_col, COLOR_GOLD if is_unlocked else COLOR_MUTED, 8, 1))
-		body_parts_list.add_child(row_panel)
-
-		var row_margin := MarginContainer.new()
-		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			row_margin.add_theme_constant_override(side, 6)
-		row_panel.add_child(row_margin)
-
-		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 8)
-		row_margin.add_child(hbox)
-
 		var raw_part: Variant = body_parts_dict.get(slot_id, null)
 		var has_part: bool = raw_part != null and raw_part is Dictionary and not (raw_part as Dictionary).is_empty()
 		var part_data: Dictionary = raw_part as Dictionary if has_part else {}
-		var rarity: String = str(part_data.get("rarity", "C"))
+		var rarity: String = str(part_data.get("rarity", "C")).strip_edges().to_upper()
+		if rarity.is_empty():
+			rarity = "C"
 		var bonus_pct: float = float(part_data.get("bonus_pct", 0.0))
 		var is_locked: bool = bool(part_data.get("locked", false))
+		var vis_info: Dictionary = ConfigManager.get_body_part_visual_info(slot_id, rarity)
+		var rar_col: Color = ConfigManager.get_rarity_color(rarity) if (is_unlocked and has_part) else COLOR_MUTED
+
+		var row_panel := PanelContainer.new()
+		row_panel.name = "BodyPartRow_%s" % slot_id
+		row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_panel.clip_contents = true
+		var bg_col: Color = Color("#FFFDF5") if is_unlocked else Color("#E5E7EB")
+		row_panel.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(bg_col, rar_col if (is_unlocked and has_part) else Color("#374151"), 6, 3, 2, 3, 3, 6.0, 5.0, 6.0, 5.0, Vector2(2, 2), Color("#111111")))
+		body_parts_list.add_child(row_panel)
+
+		var hbox := HBoxContainer.new()
+		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.clip_contents = true
+		hbox.add_theme_constant_override("separation", 7)
+		row_panel.add_child(hbox)
+
+		# 48x48 Framed Kunio WebP Icon Thumbnail colored by grade C/B/A/S/LEGEND/MYTHIC
+		var icon_frame := PanelContainer.new()
+		icon_frame.name = "PartIconFrame_%s" % slot_id
+		icon_frame.custom_minimum_size = Vector2(48, 48)
+		icon_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var frame_bg: Color = Color("#1F2937") if (is_unlocked and has_part) else Color("#374151")
+		icon_frame.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(frame_bg, rar_col, 6, 3, 3, 3, 3, 2.0, 2.0, 2.0, 2.0, Vector2(1, 1), Color("#111111")))
+		hbox.add_child(icon_frame)
+
+		var icon_path: String = str(part_data.get("icon_path", vis_info.get("icon_path", ""))).strip_edges()
+		var part_tex: Texture2D = UIStyle2499.load_tex(icon_path)
+		var icon_tr := TextureRect.new()
+		icon_tr.name = "PartIconTex_%s" % slot_id
+		icon_tr.texture = part_tex
+		icon_tr.custom_minimum_size = Vector2(40, 40)
+		icon_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon_tr.modulate = Color.WHITE if (is_unlocked and has_part) else Color(0.45, 0.45, 0.48, 0.65)
+		icon_frame.add_child(icon_tr)
+
+		# Center info column: Grade + Slot + Stat + Funny 1956 flavor name
+		var info_col := VBoxContainer.new()
+		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		info_col.clip_contents = true
+		info_col.add_theme_constant_override("separation", 1)
+		hbox.add_child(info_col)
+
+		var top_line := HBoxContainer.new()
+		top_line.add_theme_constant_override("separation", 4)
+		info_col.add_child(top_line)
 
 		var badge := Label.new()
-		badge.custom_minimum_size = Vector2(58, 30)
-		badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		badge.add_theme_font_size_override("font_size", 14)
+		badge.add_theme_font_size_override("font_size", 13)
+		badge.add_theme_color_override("font_outline_color", Color("#111111"))
+		badge.add_theme_constant_override("outline_size", 2)
 		if is_unlocked and has_part:
 			badge.text = "[%s]" % rarity
-			badge.add_theme_color_override("font_color", ConfigManager.get_rarity_color(rarity))
+			badge.add_theme_color_override("font_color", rar_col)
 		elif is_unlocked and not has_part:
 			badge.text = "[ว่าง]"
 			badge.add_theme_color_override("font_color", COLOR_MUTED)
 		else:
 			badge.text = "[ล็อกขั้น]"
 			badge.add_theme_color_override("font_color", COLOR_MUTED)
-		hbox.add_child(badge)
+		top_line.add_child(badge)
 
-		var info_lbl := Label.new()
-		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info_lbl.add_theme_font_size_override("font_size", 15)
+		var slot_stat_lbl := Label.new()
+		slot_stat_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slot_stat_lbl.clip_text = true
+		slot_stat_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		slot_stat_lbl.add_theme_font_size_override("font_size", 13)
 		if is_unlocked and has_part:
-			var part_name: String = str(part_data.get("name", ""))
 			var bonus_int: int = maxi(int(round(bonus_pct)), 1)
-			if not part_name.is_empty():
-				info_lbl.text = "%s: %s (%s +%d)" % [slot_name, part_name, stat_key, bonus_int]
-			else:
-				info_lbl.text = "%s (%s +%d)" % [slot_name, stat_key, bonus_int]
-			info_lbl.add_theme_color_override("font_color", COLOR_DARK)
+			slot_stat_lbl.text = "%s (%s +%d)" % [slot_name, stat_key, bonus_int]
+			slot_stat_lbl.add_theme_color_override("font_color", Color("#111111"))
 		elif is_unlocked and not has_part:
-			info_lbl.text = "%s (%s) — ยังไม่มี (สุ่มตรวจเพื่อรับ)" % [slot_name, stat_key]
-			info_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+			slot_stat_lbl.text = "%s (%s)" % [slot_name, stat_key]
+			slot_stat_lbl.add_theme_color_override("font_color", COLOR_MUTED)
 		else:
-			info_lbl.text = "%s (%s) — เลื่อนขั้นเพื่อปลดล็อก" % [slot_name, stat_key]
-			info_lbl.add_theme_color_override("font_color", COLOR_MUTED)
-		hbox.add_child(info_lbl)
+			slot_stat_lbl.text = "%s (%s)" % [slot_name, stat_key]
+			slot_stat_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+		top_line.add_child(slot_stat_lbl)
 
+		var flavor_lbl := Label.new()
+		flavor_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		flavor_lbl.clip_text = true
+		flavor_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		flavor_lbl.add_theme_font_size_override("font_size", 12)
+		if is_unlocked and has_part:
+			var part_name: String = str(part_data.get("name", "")).strip_edges()
+			if part_name.is_empty():
+				part_name = str(vis_info.get("flavor_name", slot_name))
+			flavor_lbl.text = part_name
+			flavor_lbl.add_theme_color_override("font_color", Color("#4B5563"))
+		elif is_unlocked and not has_part:
+			flavor_lbl.text = "ยังไม่มี — แตะสุ่มเพื่อรับ!"
+			flavor_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+		else:
+			flavor_lbl.text = "เลื่อนขั้น 2 เพื่อปลดล็อก"
+			flavor_lbl.add_theme_color_override("font_color", COLOR_MUTED)
+		info_col.add_child(flavor_lbl)
+
+		# Action buttons (compact, crisp, zero clipping on 540px)
 		if is_unlocked:
 			var single_btn := Button.new()
-			single_btn.custom_minimum_size = Vector2(82, 36)
+			single_btn.name = "BtnSingleRoll_%s" % slot_id
+			single_btn.custom_minimum_size = Vector2(72, 36)
+			single_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			single_btn.clip_text = true
 			single_btn.text = "สุ่มชิ้นนี้"
-			UIStyle2499.apply_button(single_btn, "gold", 14)
+			UIStyle2499.apply_button(single_btn, "gold", 12)
 			single_btn.pressed.connect(_open_single_part_reroll_modal.bind(slot_id))
 			hbox.add_child(single_btn)
 
 		var lock_btn := Button.new()
-		lock_btn.custom_minimum_size = Vector2(74, 36)
+		lock_btn.name = "BtnLockPart_%s" % slot_id
+		lock_btn.custom_minimum_size = Vector2(58, 36)
+		lock_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lock_btn.clip_text = true
 		if is_unlocked and has_part:
-			lock_btn.text = "[ล็อก]" if is_locked else "[เปิด]"
-			UIStyle2499.apply_button(lock_btn, "crimson" if is_locked else "dark_wood", 14)
+			lock_btn.text = "ล็อก" if is_locked else "เปิด"
+			UIStyle2499.apply_button(lock_btn, "crimson" if is_locked else "dark_wood", 12)
 			lock_btn.pressed.connect(_on_toggle_lock_pressed.bind(slot_id))
 		else:
 			lock_btn.text = "ปิด"
 			lock_btn.disabled = true
-			UIStyle2499.apply_button(lock_btn, "dark_wood", 14)
+			UIStyle2499.apply_button(lock_btn, "dark_wood", 12)
 		hbox.add_child(lock_btn)
 
 	var locked_count: int = SaveManager.get_locked_body_part_count()
@@ -928,20 +997,20 @@ func _refresh_inspection_roll() -> void:
 	var cur_gems: int = int(SaveManager.state.get("gems", 0))
 
 	if all_locked:
-		roll_status_label.text = "ล็อคครบทุกช่องที่เปิดอยู่แล้ว — กรุณาปลดล็อคอย่างน้อย 1 ช่องก่อนสุ่ม หรือกด [สุ่มชิ้นนี้] รายจุด"
+		roll_status_label.text = "ล็อคครบทุกช่องแล้ว — ปลดล็อคอย่างน้อย 1 ช่อง หรือกด [สุ่มชิ้นนี้] รายจุด"
 		roll_status_label.add_theme_color_override("font_color", COLOR_WARN)
 		btn_roll_parts.text = "ปลดล็อคอย่างน้อย 1 ช่องเพื่อสุ่ม"
 		btn_roll_parts.disabled = true
 	else:
-		roll_status_label.text = "ปลดล็อก %d/6 ช่อง | ล็อค %d | รีโรลรวม %d Gems | หรือแตะ [สุ่มชิ้นนี้] ด้วย Cash (%d$) / Gems (%d)" % [
+		roll_status_label.text = "ปลดล็อก %d/6 ช่อง | ล็อค %d | รวม %d Gems | รายชิ้น %s$ / %dG" % [
 			unlocked_ids.size(),
 			locked_count,
 			reroll_cost,
-			SaveManager.get_single_part_cash_reroll_cost(),
+			UIStyle2499.format_cash_compact(SaveManager.get_single_part_cash_reroll_cost()),
 			SaveManager.get_single_part_gem_reroll_cost(),
 		]
 		roll_status_label.add_theme_color_override("font_color", COLOR_OK if cur_gems >= reroll_cost else COLOR_WARN)
-		btn_roll_parts.text = "สุ่มตรวจร่างกายรวม (ใช้ %d Gems)" % reroll_cost
+		btn_roll_parts.text = "สุ่มตรวจร่างกายรวม (%d Gems)" % reroll_cost
 		btn_roll_parts.disabled = cur_gems < reroll_cost
 
 
@@ -1440,27 +1509,9 @@ func _play_evolution_celebration(res: Dictionary) -> void:
 	var audio: Node = get_node_or_null("/root/AudioManager")
 	if audio != null and audio.has_method("play_sfx"):
 		audio.call("play_sfx", "gacha_ssr")
-	var new_tier: int = int(res.get("new_tier", int(SaveManager.state.get("tier", 1))))
-	var t_name: String = str(res.get("tier_name", str(ConfigManager.get_tier_data(new_tier).get("name", "ขั้น %d" % new_tier))))
-	var promo: Dictionary = res.get("promo_guarantee", {}) as Dictionary
-	var s_parts: Array = promo.get("guaranteed_slots", []) as Array
-	var detail_lines: PackedStringArray = PackedStringArray()
-	detail_lines.append("เลื่อนขั้นเป็น ขั้น %d: %s เรียบร้อย!" % [new_tier, t_name])
-	if not s_parts.is_empty():
-		detail_lines.append("รับการันตีอวัยวะเกรด S ทันที %d ชิ้น (%s)" % [s_parts.size(), ", ".join(s_parts)])
-	if new_tier == 2:
-		detail_lines.append("ปลดล็อก: ช่องรอยสัก (Tattoo) + ตลาดมืด 2499!")
 	var vfx: Node = get_node_or_null("/root/VfxManager")
-	if vfx != null:
-		if vfx.has_method("play_milestone_flash"):
-			vfx.call("play_milestone_flash", "เลื่อนขั้น %d สำเร็จ!" % new_tier, t_name)
-		if vfx.has_method("open_reveal_cutscene"):
-			vfx.call("open_reveal_cutscene", {
-				"source": "tier_evolution",
-				"rarity": "LEGEND" if new_tier >= 4 else "S",
-				"title": "เลื่อนขั้น %d: %s!" % [new_tier, t_name],
-				"detail": "\n".join(detail_lines),
-			})
+	if vfx != null and vfx.has_method("play_tier_evolution_cutscene"):
+		vfx.call("play_tier_evolution_cutscene", res)
 	EventBus.badges_refresh_requested.emit()
 
 
@@ -1478,24 +1529,26 @@ func _on_roll_parts_pressed() -> void:
 			kunio_avatar.call("play_shock")
 
 		var rolled: Dictionary = res.get("rolled", {}) as Dictionary
+		var before_parts: Dictionary = res.get("before_parts", {}) as Dictionary
 		var best_r: String = "C"
+		var best_slot: String = ""
 		var rank_map: Dictionary = {"C": 0, "B": 1, "A": 2, "S": 3, "LEGEND": 4, "MYTHIC": 5}
-		var parts_summary: PackedStringArray = PackedStringArray()
 		for sid in rolled.keys():
 			var pd: Dictionary = rolled[sid] as Dictionary
 			var pr: String = str(pd.get("rarity", "C")).to_upper()
-			if int(rank_map.get(pr, 0)) > int(rank_map.get(best_r, 0)):
+			if int(rank_map.get(pr, 0)) > int(rank_map.get(best_r, -1)) or best_slot.is_empty():
 				best_r = pr
-			var stat_k: String = ConfigManager.get_body_part_stat_key(str(sid))
-			var b_int: int = maxi(int(round(float(pd.get("bonus_pct", 0.0)))), 1)
-			parts_summary.append("[%s] %s +%d %s" % [pr, str(sid), b_int, stat_k])
+				best_slot = str(sid)
 		var vfx: Node = get_node_or_null("/root/VfxManager")
-		if vfx != null and vfx.has_method("open_reveal_cutscene") and not rolled.is_empty():
-			vfx.call("open_reveal_cutscene", {
-				"source": "body_reroll",
-				"rarity": best_r,
-				"title": "สุ่มตรวจร่างกาย 2499!%s" % (" (Pity %s!)" % pity_hit if not pity_hit.is_empty() else ""),
-				"detail": " | ".join(parts_summary),
+		if vfx != null and vfx.has_method("play_body_part_gacha_cutscene") and not rolled.is_empty():
+			vfx.call("play_body_part_gacha_cutscene", {
+				"mode": "multi",
+				"featured_slot": best_slot,
+				"best_rarity": best_r,
+				"rolled_parts": rolled,
+				"before_parts": before_parts,
+				"pity_triggered": pity_hit,
+				"player_state": SaveManager.state.duplicate(true),
 			})
 		refresh_all()
 
@@ -1699,14 +1752,16 @@ func _refresh_skills_and_combos() -> void:
 		m.add_child(c_lbl)
 
 	if pending_free > 0:
-		btn_open_skill_draft.text = "เลือกสกิลฟรี! (คงเหลือ %d สิทธิ์ — 3 ใบเลือก 1)"% pending_free
-		_style_button(btn_open_skill_draft, COLOR_OK, Color("#f59e0b"), COLOR_CREAM)
+		btn_open_skill_draft.text = "เลือกสกิลฟรี! (%d สิทธิ์ • 3 ใบเลือก 1)" % pending_free
+		UIStyle2499.apply_button(btn_open_skill_draft, "gold", 14)
 	else:
-		btn_open_skill_draft.text = "เลือก / ล็อค / รีโรลสกิล (ล็อค %d • %d Gems)" % [
+		btn_open_skill_draft.text = "สุ่ม/ล็อคสกิล (ล็อค %d • %d Gems)" % [
 			SaveManager.get_locked_skill_count(),
 			SaveManager.get_skill_reroll_cost(),
 		]
-		_style_button(btn_open_skill_draft, COLOR_CRIMSON, COLOR_GOLD, COLOR_CREAM)
+		UIStyle2499.apply_button(btn_open_skill_draft, "blue", 14)
+	btn_open_skill_draft.clip_text = true
+	btn_open_skill_draft.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 
 func _on_open_skill_draft_pressed() -> void:
@@ -2713,6 +2768,7 @@ func _refresh_gang_crew_drawer() -> void:
 	if _crew_list_box == null:
 		return
 	for ch in _crew_list_box.get_children():
+		_crew_list_box.remove_child(ch)
 		ch.queue_free()
 
 	var crew_unlocked: bool = SaveManager.is_feature_unlocked("gang_crew")
@@ -2741,85 +2797,205 @@ func _refresh_gang_crew_drawer() -> void:
 	for info in SaveManager.get_all_crew_summary():
 		var cid: String = str(info.get("id", ""))
 		var cname: String = str(info.get("name", cid))
+		var skill_name: String = str(info.get("skill_name", ""))
+		var el_id: String = str(info.get("element", ""))
+		var el_tag: String = str(info.get("element_tag", ""))
 		var lv: int = int(info.get("level", 0))
 		var mult: int = int(info.get("milestone_mult", 1))
 		var next_m: int = int(info.get("next_milestone", 10))
-		var cost: int = int(info.get("upgrade_cost", 300))
+		var is_bt: bool = bool(info.get("is_next_breakthrough", false))
+		var cost: int = int(info.get("upgrade_cost", 1500))
+		var cost_fmt: String = UIStyle2499.format_cash_compact(cost)
 		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
 
 		var row_card := PanelContainer.new()
-		row_card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM, tint_col if lv > 0 else COLOR_MUTED, 6, 2 if mult > 1 else 1))
+		row_card.name = "CrewCard_%s" % cid
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row_card.clip_contents = true
+		var border_col: Color = Color("#F59E0B") if is_bt else (tint_col if lv > 0 else Color("#374151"))
+		row_card.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#FFFBEB") if is_bt else Color("#FFFDF5"), border_col, 6, 3, 2, 3, 3, 6.0, 6.0, 6.0, 6.0, Vector2(2, 2), Color("#111111")))
 		_crew_list_box.add_child(row_card)
 
-		var rm := MarginContainer.new()
-		for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-			rm.add_theme_constant_override(side, 6)
-		row_card.add_child(rm)
-
 		var hbox := HBoxContainer.new()
-		hbox.add_theme_constant_override("separation", 6)
-		rm.add_child(hbox)
+		hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		hbox.clip_contents = true
+		hbox.add_theme_constant_override("separation", 7)
+		row_card.add_child(hbox)
 
+		# Left: Elemental WebP icon + Level badge
 		var tag_box := PanelContainer.new()
-		tag_box.custom_minimum_size = Vector2(52, 38)
-		tag_box.add_theme_stylebox_override("panel", _make_box(tint_col if lv > 0 else COLOR_MUTED, COLOR_DARK, 6, 1))
+		tag_box.custom_minimum_size = Vector2(54, 54)
+		tag_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		tag_box.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#161D36") if lv > 0 else Color("#374151"), tint_col if lv > 0 else COLOR_MUTED, 6, 2, 2, 2, 2, 3.0, 3.0, 3.0, 3.0, Vector2(1, 1), Color("#111111")))
+		var tag_vb := VBoxContainer.new()
+		tag_vb.alignment = BoxContainer.ALIGNMENT_CENTER
+		tag_vb.add_theme_constant_override("separation", 1)
+		tag_box.add_child(tag_vb)
+
+		var st_tex: Texture2D = UIStyle2499.get_status_icon_tex(el_id)
+		if st_tex != null:
+			var st_tr := TextureRect.new()
+			st_tr.texture = st_tex
+			st_tr.custom_minimum_size = Vector2(28, 28)
+			st_tr.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			st_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			st_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			tag_vb.add_child(st_tr)
+
 		var tag_lbl := Label.new()
-		tag_lbl.text = "%s\nLv.%d" % [str(info.get("short_tag", "แก๊ง")), lv]
+		tag_lbl.text = "Lv.%d" % lv
 		tag_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tag_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		tag_lbl.add_theme_font_size_override("font_size", 10)
-		tag_lbl.add_theme_color_override("font_color", COLOR_CREAM)
-		tag_box.add_child(tag_lbl)
+		tag_lbl.add_theme_font_size_override("font_size", 11)
+		tag_lbl.add_theme_color_override("font_color", Color("#FDE047") if mult > 1 else Color("#FFFFFF"))
+		tag_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+		tag_lbl.add_theme_constant_override("outline_size", 2)
+		tag_vb.add_child(tag_lbl)
 		hbox.add_child(tag_box)
 
-		var mult_tag: String = " [x%d!]" % mult if mult > 1 else ""
-		var next_tag: String = " (ขั้นทองถัดไป Lv.%d)" % next_m if next_m > 0 else " (MAX ขั้นทอง x8!)"
-		var info_lbl := Label.new()
-		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		info_lbl.add_theme_font_size_override("font_size", 13)
-		info_lbl.add_theme_color_override("font_color", COLOR_DARK)
-		info_lbl.text = "%s%s — %s\n%s" % [cname, mult_tag, _format_crew_effect_text(info), str(info.get("desc", "")) + next_tag]
-		hbox.add_child(info_lbl)
+		# Center: Name + Element Tag + Status Numbers & Next Delta + Skill
+		var info_vb := VBoxContainer.new()
+		info_vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_vb.clip_contents = true
+		info_vb.add_theme_constant_override("separation", 2)
+		hbox.add_child(info_vb)
+
+		var hdr_line := HBoxContainer.new()
+		hdr_line.add_theme_constant_override("separation", 4)
+		info_vb.add_child(hdr_line)
+
+		var el_pill := PanelContainer.new()
+		el_pill.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(tint_col.darkened(0.32), Color("#111111"), 4, 1, 1, 1, 2, 4.0, 1.0, 4.0, 1.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+		var el_lbl := Label.new()
+		el_lbl.name = "CrewElementTag_%s" % cid
+		el_lbl.text = el_tag if not el_tag.is_empty() else "[%s]" % el_id
+		el_lbl.add_theme_font_size_override("font_size", 10)
+		el_lbl.add_theme_color_override("font_color", Color("#FFFFFF"))
+		el_lbl.add_theme_color_override("font_outline_color", Color("#111111"))
+		el_lbl.add_theme_constant_override("outline_size", 2)
+		el_pill.add_child(el_lbl)
+		hdr_line.add_child(el_pill)
+
+		var mult_tag: String = " x%d!" % mult if mult > 1 else ""
+		var name_lbl := Label.new()
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_lbl.clip_text = true
+		name_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_lbl.text = "%s%s" % [cname, mult_tag]
+		name_lbl.add_theme_font_size_override("font_size", 13)
+		name_lbl.add_theme_color_override("font_color", Color("#111111"))
+		hdr_line.add_child(name_lbl)
+
+		var stat_lbl := Label.new()
+		stat_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stat_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		stat_lbl.add_theme_font_size_override("font_size", 12)
+		stat_lbl.add_theme_color_override("font_color", Color("#1E3A8A"))
+		stat_lbl.text = _format_crew_effect_text(info)
+		info_vb.add_child(stat_lbl)
+
+		var sub_lbl := Label.new()
+		sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		sub_lbl.add_theme_font_size_override("font_size", 11)
+		sub_lbl.add_theme_color_override("font_color", Color("#57534E"))
+		var next_tag: String = " • ปลดขั้นทอง Lv.%d (x2)" % next_m if next_m > 0 else " • MAX ขั้นทอง x8!"
+		sub_lbl.text = "\"%s\"%s" % [skill_name if not skill_name.is_empty() else str(info.get("desc", "")), next_tag]
+		info_vb.add_child(sub_lbl)
+
+		# Right: Upgrade Button + Golden [ปลดขีดจำกัด x2!] Breakthrough Gate Badge
+		var btn_col := VBoxContainer.new()
+		btn_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		btn_col.add_theme_constant_override("separation", 3)
+		hbox.add_child(btn_col)
+
+		if is_bt and crew_unlocked:
+			var bt_pill := PanelContainer.new()
+			bt_pill.name = "BreakthroughBadge_%s" % cid
+			bt_pill.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#F59E0B"), Color("#111111"), 4, 2, 1, 2, 2, 3.0, 1.0, 3.0, 1.0, Vector2.ZERO, Color(0, 0, 0, 0)))
+			var bt_lbl := Label.new()
+			bt_lbl.text = "[ปลดขีดจำกัด x2!]"
+			bt_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bt_lbl.add_theme_font_size_override("font_size", 9)
+			bt_lbl.add_theme_color_override("font_color", Color("#111111"))
+			bt_pill.add_child(bt_lbl)
+			btn_col.add_child(bt_pill)
 
 		var btn_up := Button.new()
-		btn_up.custom_minimum_size = Vector2(88, 42)
-		btn_up.add_theme_font_size_override("font_size", 12)
-		btn_up.text = "ปลด Lv.3" if not crew_unlocked else (("จ้าง\n%d$" % cost) if lv == 0 else ("+1 Lv\n%d$" % cost))
+		btn_up.name = "BtnUpgradeCrew_%s" % cid
+		btn_up.custom_minimum_size = Vector2(96, 44)
+		btn_up.clip_text = true
+		if not crew_unlocked:
+			btn_up.text = "ปลด Lv.3"
+		elif lv == 0:
+			btn_up.text = "จ้าง\n%s$" % cost_fmt
+		elif is_bt:
+			btn_up.text = "ปลด Lv.%d\n%s$" % [lv + 1, cost_fmt]
+		else:
+			btn_up.text = "+1 Lv\n%s$" % cost_fmt
 		btn_up.disabled = (not crew_unlocked) or (cur_cash < cost)
-		_style_button(btn_up, COLOR_CRIMSON if lv == 0 else COLOR_GOLD, COLOR_DARK, COLOR_CREAM)
+		UIStyle2499.apply_button(btn_up, "gold" if (is_bt or lv > 0) else "crimson", 12)
 		btn_up.pressed.connect(func() -> void:
 			var res: Dictionary = NetworkService.upgrade_crew_member(cid)
 			if bool(res.get("ok", false)):
 				var m_hit: int = int(res.get("milestone_hit", 0))
 				if m_hit > 0:
-					_crew_feedback_lbl.text = "ปลดล็อกขั้นทอง! %s แตะ Lv.%d พลัง x%d!" % [cname, m_hit, int(res.get("milestone_mult", 2))]
+					_crew_feedback_lbl.text = "ปลดขีดจำกัด x2! %s แตะ Lv.%d พลังธาตุ x%d + สกิลใหญ่ขึ้น!" % [cname, m_hit, int(res.get("milestone_mult", 2))]
 				else:
-					_crew_feedback_lbl.text = "อัป %s เป็น Lv.%d สำเร็จ! (-%d Cash)" % [cname, int(res.get("new_level", 1)), int(res.get("cost_paid", 0))]
+					_crew_feedback_lbl.text = "อัป %s เป็น Lv.%d สำเร็จ! (-%s Cash)" % [cname, int(res.get("new_level", 1)), UIStyle2499.format_cash_compact(int(res.get("cost_paid", 0)))]
 			else:
-				_crew_feedback_lbl.text = "Cash ไม่พออัป %s (ต้องใช้ %d$)" % [cname, int(res.get("cost", cost))]
+				_crew_feedback_lbl.text = "Cash ไม่พออัป %s (ต้องใช้ %s$)" % [cname, UIStyle2499.format_cash_compact(int(res.get("cost", cost)))]
 			_refresh_gang_crew_drawer()
 		)
-		hbox.add_child(btn_up)
+		btn_col.add_child(btn_up)
 
 
 func _format_crew_effect_text(info: Dictionary) -> String:
-	if not bool(info.get("hired", false)):
+	var cid: String = str(info.get("id", ""))
+	var hired: bool = bool(info.get("hired", false))
+	var next_m: Dictionary = info.get("next_metrics", {}) as Dictionary
+	if not hired:
+		match cid:
+			"crew_somtum_auntie":
+				return "Lv.1: พิษ %.1f%% MaxHP/วิ (ซ้อน 5x)" % (float(next_m.get("poison_pct", 0.02)) * 100.0)
+			"crew_tech_student":
+				return "Lv.1: ไฟ %.0f/วิ + เจาะเกราะ +%.0f%%" % [float(next_m.get("burn_dps", 14.0)), float(next_m.get("armor_break_pct", 0.35)) * 100.0]
+			"crew_oliang_kid":
+				return "Lv.1: สโลว์ -%.0f%% • แช่แข็ง %.0f%% • ฮีล +%.0f" % [float(next_m.get("slow_pct", 0.40)) * 100.0, float(next_m.get("freeze_chance", 0.20)) * 100.0, float(next_m.get("effective_value", 16.0))]
+			"crew_win_moto":
+				return "Lv.1: AoE %.0f • สตั๊น %.0f%% • Cash +%.0f%%" % [float(next_m.get("effective_value", 24.0)), float(next_m.get("stun_chance", 0.25)) * 100.0, float(next_m.get("cash_bonus_pct", 0.12)) * 100.0]
+			"crew_fortune_teller":
+				return "Lv.1: ศัตรูวืด %.0f%% • คริแรง +%.0f%% • ดรอป +%.1f%%" % [float(next_m.get("hex_miss_chance", 0.30)) * 100.0, float(next_m.get("hex_crit_dmg_bonus", 0.50)) * 100.0, float(next_m.get("secondary_value", 0.04)) * 100.0]
 		return "ยังไม่จ้าง"
-	var role: String = str(info.get("role", ""))
-	var eff: float = float(info.get("effective_value", 0.0))
-	var sec: float = float(info.get("secondary_value", 0.0))
-	match role:
-		"heal_splash":
-			return "ฮีล +%.0f HP" % eff
-		"aoe_mortar":
-			return "AoE %.0f DMG" % eff
-		"armor_break":
-			return "เจาะเกราะ %.0f DMG (+%.0f%%)" % [eff, sec * 100.0]
-		"cash_collector":
-			return "Cash +%.0f%%" % (eff * 100.0)
-		"crit_shard_boost":
-			return "Crit +%.1f%% | Shard +%.1f%%" % [eff * 100.0, sec * 100.0]
+
+	match cid:
+		"crew_somtum_auntie":
+			var p_cur: float = float(info.get("poison_pct", 0.02)) * 100.0
+			var p_nxt: float = float(next_m.get("poison_pct", p_cur / 100.0)) * 100.0
+			return "พิษ %.1f%%→%.1f%% MaxHP/วิ (5x) | ตี %.0f→%.0f" % [p_cur, p_nxt, float(info.get("effective_value", 0.0)), float(next_m.get("effective_value", 0.0))]
+		"crew_tech_student":
+			var b_cur: float = float(info.get("burn_dps", 14.0))
+			var b_nxt: float = float(next_m.get("burn_dps", b_cur))
+			var ab_cur: float = float(info.get("armor_break_pct", 0.35)) * 100.0
+			var ab_nxt: float = float(next_m.get("armor_break_pct", ab_cur / 100.0)) * 100.0
+			return "ไฟ %.0f→%.0f/วิ | เจาะเกราะ +%.0f%%→+%.0f%%" % [b_cur, b_nxt, ab_cur, ab_nxt]
+		"crew_oliang_kid":
+			var h_cur: float = float(info.get("effective_value", 16.0))
+			var h_nxt: float = float(next_m.get("effective_value", h_cur))
+			var fr_cur: float = float(info.get("freeze_chance", 0.20)) * 100.0
+			var fr_nxt: float = float(next_m.get("freeze_chance", fr_cur / 100.0)) * 100.0
+			return "ฮีล %.0f→%.0f | แช่แข็ง %.0f%%→%.0f%% | สโลว์ -%.0f%%" % [h_cur, h_nxt, fr_cur, fr_nxt, float(info.get("slow_pct", 0.40)) * 100.0]
+		"crew_win_moto":
+			var d_cur: float = float(info.get("effective_value", 24.0))
+			var d_nxt: float = float(next_m.get("effective_value", d_cur))
+			var c_cur: float = float(info.get("cash_bonus_pct", 0.12)) * 100.0
+			var c_nxt: float = float(next_m.get("cash_bonus_pct", c_cur / 100.0)) * 100.0
+			return "AoE %.0f→%.0f | Cash +%.0f%%→+%.0f%% | สตั๊น %.0f%%" % [d_cur, d_nxt, c_cur, c_nxt, float(info.get("stun_chance", 0.25)) * 100.0]
+		"crew_fortune_teller":
+			var cd_cur: float = float(info.get("hex_crit_dmg_bonus", 0.50)) * 100.0
+			var cd_nxt: float = float(next_m.get("hex_crit_dmg_bonus", cd_cur / 100.0)) * 100.0
+			var sh_cur: float = float(info.get("secondary_value", 0.04)) * 100.0
+			var sh_nxt: float = float(next_m.get("secondary_value", sh_cur / 100.0)) * 100.0
+			return "วืด %.0f%% | คริแรง +%.0f%%→+%.0f%% | ดรอป +%.1f%%→+%.1f%%" % [float(info.get("hex_miss_chance", 0.30)) * 100.0, cd_cur, cd_nxt, sh_cur, sh_nxt]
 	return ""
 
 
@@ -2936,18 +3112,20 @@ func _execute_single_part_reroll(currency: String) -> void:
 		return
 	var rar: String = str(res.get("rarity", "C")).to_upper()
 	var part_d: Dictionary = res.get("part", {}) as Dictionary
-	var slot_name: String = str(res.get("slot_name", _single_reroll_slot_id))
-	var stat_k: String = ConfigManager.get_body_part_stat_key(_single_reroll_slot_id)
-	var b_int: int = maxi(int(round(float(part_d.get("bonus_pct", 0.0)))), 1)
+	var prev_d: Dictionary = res.get("prev_part", {}) as Dictionary
 	var pity_hit: String = str(res.get("pity_triggered", ""))
 	_single_reroll_overlay.visible = false
 	var vfx: Node = get_node_or_null("/root/VfxManager")
-	if vfx != null and vfx.has_method("open_reveal_cutscene"):
-		vfx.call("open_reveal_cutscene", {
-			"source": "body_reroll",
-			"rarity": rar,
-			"title": "รีโรล %s → เกรด %s!%s" % [slot_name, rar, (" (Pity %s!)" % pity_hit) if not pity_hit.is_empty() else ""],
-			"detail": "%s +%d %s (%s)" % [slot_name, b_int, stat_k, "Cash" if currency == "cash" else "Gems"],
+	if vfx != null and vfx.has_method("play_body_part_gacha_cutscene"):
+		vfx.call("play_body_part_gacha_cutscene", {
+			"mode": "single",
+			"featured_slot": _single_reroll_slot_id,
+			"best_rarity": rar,
+			"rolled_parts": {_single_reroll_slot_id: part_d},
+			"before_parts": {_single_reroll_slot_id: prev_d},
+			"pity_triggered": pity_hit,
+			"currency": currency,
+			"player_state": SaveManager.state.duplicate(true),
 		})
 	refresh_all()
 

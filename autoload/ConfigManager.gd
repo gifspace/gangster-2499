@@ -389,6 +389,44 @@ func get_body_part_stat_bonus_range(rarity: String) -> Array:
 	return [2, 5]
 
 
+func get_body_part_visual_info(slot_id: String, rarity: String) -> Dictionary:
+	var clean_slot: String = slot_id.strip_edges().to_lower()
+	var clean_r: String = rarity.strip_edges().to_upper()
+	if not (clean_r in ["C", "B", "A", "S", "LEGEND", "MYTHIC"]):
+		clean_r = "C"
+	var body_parts_cfg: Dictionary = _config.get("body_parts", {}) as Dictionary
+	var visuals_cfg: Dictionary = body_parts_cfg.get("visuals", {}) as Dictionary
+	if visuals_cfg.has(clean_slot) and visuals_cfg[clean_slot] is Dictionary:
+		var slot_map: Dictionary = visuals_cfg[clean_slot] as Dictionary
+		if slot_map.has(clean_r) and slot_map[clean_r] is Dictionary:
+			return (slot_map[clean_r] as Dictionary).duplicate(true)
+	var vtier: String = "basic"
+	match clean_r:
+		"A":
+			vtier = "cool"
+		"S":
+			vtier = "epic"
+		"LEGEND", "MYTHIC":
+			vtier = "legend"
+	var fallback_path: String = "res://assets/sprites/body_parts/%s_%s.webp" % [clean_slot, vtier]
+	return {
+		"visual_tier": vtier,
+		"icon_path": fallback_path,
+		"overlay_path": fallback_path,
+		"aura_color": get_rarity_color(clean_r).to_html(),
+		"flavor_name": str(get_body_part_slot_data(clean_slot).get("name", clean_slot)),
+	}
+
+
+func get_status_effect_info(effect_id: String) -> Dictionary:
+	var clean_id: String = effect_id.strip_edges().to_lower()
+	var se_cfg: Dictionary = _config.get("status_effects", {}) as Dictionary
+	if se_cfg.has(clean_id) and se_cfg[clean_id] is Dictionary:
+		return (se_cfg[clean_id] as Dictionary).duplicate(true)
+	return {}
+
+
+
 func get_equipment_slot_data(slot_id: String) -> Dictionary:
 	if _equipment_slots_by_id.has(slot_id):
 		var slot_dict: Dictionary = _equipment_slots_by_id[slot_id]
@@ -1496,7 +1534,7 @@ func get_gang_crew_config() -> Dictionary:
 	return {
 		"milestones": [10, 25, 50],
 		"milestone_mult": 2,
-		"upgrade_formula": {"cost_multiplier": 1.38},
+		"upgrade_formula": {"cost_multiplier": 1.42, "breakthrough_cost_mult": 3.0},
 		"members": [],
 	}
 

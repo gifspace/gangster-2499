@@ -11,10 +11,14 @@ extends Node
 ##  - Universal RevealCutsceneModal hosting
 
 const REVEAL_MODAL_SCENE_PATH := "res://scenes/common/reveal_cutscene_modal.tscn"
+const BODY_PART_GACHA_SCRIPT_PATH := "res://scenes/common/body_part_gacha_cutscene.gd"
+const TIER_EVO_CUTSCENE_SCRIPT_PATH := "res://scenes/common/tier_evolution_cutscene.gd"
 
 var _overlay_layer: CanvasLayer = null
 var _modal_layer: CanvasLayer = null
 var _reveal_layer: CanvasLayer = null
+var _body_part_gacha_layer: CanvasLayer = null
+var _tier_evo_layer: CanvasLayer = null
 var _hud_vfx_root: Control = null
 var _flash_rect: ColorRect = null
 var _milestone_banner: PanelContainer = null
@@ -22,11 +26,15 @@ var _milestone_title: Label = null
 var _milestone_sub: Label = null
 var _milestone_particles: CPUParticles2D = null
 var _reveal_modal: Control = null
+var _body_part_gacha_modal: Control = null
+var _tier_evo_modal: Control = null
 var _steal_reward_modal: Control = null
 
 var _hitstop_active: bool = false
 var _hitstop_count: int = 0
 var _vfx_spawn_count: int = 0
+var _body_part_gacha_count: int = 0
+var _tier_evo_cutscene_count: int = 0
 
 
 class ShockwaveRing extends Node2D:
@@ -185,6 +193,16 @@ func _setup_layers() -> void:
 	add_child(_modal_layer)
 
 	_reveal_layer = _modal_layer
+
+	_body_part_gacha_layer = CanvasLayer.new()
+	_body_part_gacha_layer.name = "BodyPartGachaCutsceneLayer"
+	_body_part_gacha_layer.layer = 105
+	add_child(_body_part_gacha_layer)
+
+	_tier_evo_layer = CanvasLayer.new()
+	_tier_evo_layer.name = "TierEvolutionCutsceneLayer"
+	_tier_evo_layer.layer = 110
+	add_child(_tier_evo_layer)
 
 
 # --- 1. Hitstop Micro-Freeze (0.04s on Crits & Perfect Counters) ---
@@ -1420,3 +1438,202 @@ func spawn_ranged_projectile(parent: Node, from_pos: Vector2, to_pos: Vector2, o
 					burst.queue_free()
 			)
 	)
+
+
+# ==============================================================================
+# PATCH I: Body Part Gacha Cutscene (layer=105), Tier Evolution Cutscene (layer=110),
+#          & 5 Elemental Comedy Crew Attack VFX
+# ==============================================================================
+
+func get_or_create_body_part_gacha_cutscene() -> Control:
+	if _body_part_gacha_modal != null and is_instance_valid(_body_part_gacha_modal):
+		return _body_part_gacha_modal
+	if _body_part_gacha_layer == null or not is_instance_valid(_body_part_gacha_layer):
+		_body_part_gacha_layer = CanvasLayer.new()
+		_body_part_gacha_layer.name = "BodyPartGachaCutsceneLayer"
+		_body_part_gacha_layer.layer = 105
+		add_child(_body_part_gacha_layer)
+	if not ResourceLoader.exists(BODY_PART_GACHA_SCRIPT_PATH):
+		return null
+	var scr: GDScript = load(BODY_PART_GACHA_SCRIPT_PATH) as GDScript
+	if scr == null:
+		return null
+	_body_part_gacha_modal = scr.new() as Control
+	_body_part_gacha_layer.add_child(_body_part_gacha_modal)
+	return _body_part_gacha_modal
+
+
+func play_body_part_gacha_cutscene(payload: Dictionary) -> Dictionary:
+	_body_part_gacha_count += 1
+	_vfx_spawn_count += 1
+	var modal: Control = get_or_create_body_part_gacha_cutscene()
+	if modal == null or not modal.has_method("open_cutscene"):
+		return {"ok": false, "reason": "body_part_gacha_unavailable"}
+	return modal.call("open_cutscene", payload) as Dictionary
+
+
+func is_body_part_gacha_open() -> bool:
+	return _body_part_gacha_modal != null and is_instance_valid(_body_part_gacha_modal) and _body_part_gacha_modal.visible
+
+
+func get_body_part_gacha_count() -> int:
+	return _body_part_gacha_count
+
+
+func get_or_create_tier_evolution_cutscene() -> Control:
+	if _tier_evo_modal != null and is_instance_valid(_tier_evo_modal):
+		return _tier_evo_modal
+	if _tier_evo_layer == null or not is_instance_valid(_tier_evo_layer):
+		_tier_evo_layer = CanvasLayer.new()
+		_tier_evo_layer.name = "TierEvolutionCutsceneLayer"
+		_tier_evo_layer.layer = 110
+		add_child(_tier_evo_layer)
+	if not ResourceLoader.exists(TIER_EVO_CUTSCENE_SCRIPT_PATH):
+		return null
+	var scr: GDScript = load(TIER_EVO_CUTSCENE_SCRIPT_PATH) as GDScript
+	if scr == null:
+		return null
+	_tier_evo_modal = scr.new() as Control
+	_tier_evo_layer.add_child(_tier_evo_modal)
+	return _tier_evo_modal
+
+
+func play_tier_evolution_cutscene(evo_result: Dictionary) -> Dictionary:
+	_tier_evo_cutscene_count += 1
+	_vfx_spawn_count += 1
+	var modal: Control = get_or_create_tier_evolution_cutscene()
+	if modal == null or not modal.has_method("open_cutscene"):
+		return {"ok": false, "reason": "tier_evo_cutscene_unavailable"}
+	return modal.call("open_cutscene", evo_result) as Dictionary
+
+
+func is_tier_evolution_cutscene_open() -> bool:
+	return _tier_evo_modal != null and is_instance_valid(_tier_evo_modal) and _tier_evo_modal.visible
+
+
+func get_tier_evo_cutscene_count() -> int:
+	return _tier_evo_cutscene_count
+
+
+func spawn_crew_elemental_attack(parent: Node, element: String, from_pos: Vector2, to_pos: Vector2, scale_mult: float = 1.0) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	_vfx_spawn_count += 1
+	var el: String = element.strip_edges().to_lower()
+	var sc: float = clampf(scale_mult, 0.85, 2.2)
+
+	match el:
+		"poison":
+			# ป้าส้มตำ: Glowing green plara splash projectile + toxic bubble burst
+			spawn_ranged_projectile(parent, from_pos, to_pos, {
+				"shape": "circle",
+				"color": Color("#22C55E"),
+				"trail_color": Color(0.13, 0.77, 0.37, 0.78),
+				"duration": 0.28,
+				"arc_height": 42.0,
+				"spin_rad": 9.0,
+				"scale": 1.15 * sc,
+			})
+			_spawn_elemental_particles(parent, to_pos, Color("#4ADE80"), int(round(12.0 * sc)), 0.48, Vector2(0.0, -45.0))
+		"fire":
+			# ไอ้ช้าง ช่างกล: Blowtorch flame stream + orange-red shockwave
+			var flame_beam := Line2D.new()
+			flame_beam.width = 16.0 * sc
+			flame_beam.default_color = Color(0.98, 0.45, 0.08, 0.90)
+			flame_beam.begin_cap_mode = Line2D.LINE_CAP_ROUND
+			flame_beam.end_cap_mode = Line2D.LINE_CAP_ROUND
+			flame_beam.z_index = 46
+			flame_beam.points = PackedVector2Array([from_pos, to_pos])
+			parent.add_child(flame_beam)
+			var core := Line2D.new()
+			core.width = 6.5 * sc
+			core.default_color = Color(1.0, 0.95, 0.65, 0.95)
+			core.points = PackedVector2Array([from_pos, to_pos])
+			flame_beam.add_child(core)
+			var tw_f: Tween = flame_beam.create_tween()
+			tw_f.tween_property(flame_beam, "width", 22.0 * sc, 0.08)
+			tw_f.tween_property(flame_beam, "modulate:a", 0.0, 0.24)
+			tw_f.tween_callback(flame_beam.queue_free)
+			spawn_shockwave_ring(parent, to_pos, Color("#F97316"), 72.0 * sc)
+			_spawn_elemental_particles(parent, to_pos, Color("#FB923C"), int(round(16.0 * sc)), 0.42, Vector2(0.0, -90.0))
+		"ice":
+			# น้องโอเลี้ยง: Iced black-coffee plastic bag arc + cyan ice shard splash
+			spawn_ranged_projectile(parent, from_pos, to_pos, {
+				"shape": "basket",
+				"color": Color("#38BDF8"),
+				"trail_color": Color(0.22, 0.74, 0.97, 0.75),
+				"duration": 0.26,
+				"arc_height": 48.0,
+				"spin_rad": 14.0,
+				"scale": 1.10 * sc,
+			})
+			spawn_shockwave_ring(parent, to_pos, Color("#7DD3FC"), 64.0 * sc)
+			_spawn_elemental_particles(parent, to_pos, Color("#BAE6FD"), int(round(14.0 * sc)), 0.45, Vector2(0.0, 40.0))
+		"shock":
+			# พี่วินซอย 1: Exhaust smoke dash trail + yellow lightning sparks across front lane
+			spawn_dust_puff(parent, from_pos + Vector2(10.0, 14.0), int(round(12.0 * sc)))
+			spawn_projectile_trail(parent, from_pos, to_pos, Color("#FACC15"), "lightning", 0.28)
+			spawn_shockwave_ring(parent, to_pos, Color("#FDE047"), 92.0 * sc)
+			_spawn_elemental_particles(parent, to_pos, Color("#FEF08A"), int(round(16.0 * sc)), 0.36, Vector2(0.0, 0.0))
+		"hex":
+			# หมอดูท้ายซอย: Glowing purple tarot/yantra cards orbiting enemy
+			spawn_ranged_projectile(parent, from_pos, to_pos, {
+				"shape": "baton",
+				"color": Color("#A855F7"),
+				"trail_color": Color(0.66, 0.33, 0.97, 0.78),
+				"duration": 0.28,
+				"arc_height": 24.0,
+				"spin_rad": 20.0,
+				"scale": 1.05 * sc,
+			})
+			_spawn_orbiting_hex_cards(parent, to_pos, sc)
+
+
+func _spawn_elemental_particles(parent: Node, pos: Vector2, col: Color, amt: int, life: float, grav: Vector2) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var p := CPUParticles2D.new()
+	p.position = pos
+	p.z_index = 48
+	p.one_shot = true
+	p.explosiveness = 0.88
+	p.amount = clampi(amt, 6, 36)
+	p.lifetime = life
+	p.spread = 180.0
+	p.gravity = grav
+	p.initial_velocity_min = 45.0
+	p.initial_velocity_max = 155.0
+	p.scale_amount_min = 2.5
+	p.scale_amount_max = 6.0
+	p.color = col
+	parent.add_child(p)
+	p.emitting = true
+	var tw: Tween = parent.create_tween()
+	tw.tween_interval(life + 0.12)
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(p):
+			p.queue_free()
+	)
+
+
+func _spawn_orbiting_hex_cards(parent: Node, center_pos: Vector2, sc: float) -> void:
+	if parent == null or not is_instance_valid(parent):
+		return
+	var orbit := Node2D.new()
+	orbit.position = center_pos
+	orbit.z_index = 47
+	parent.add_child(orbit)
+	for i in range(3):
+		var ang: float = (TAU * float(i)) / 3.0
+		var card := Polygon2D.new()
+		var w: float = 6.0 * sc
+		var h: float = 9.0 * sc
+		card.polygon = PackedVector2Array([Vector2(-w, -h), Vector2(w, -h), Vector2(w, h), Vector2(-w, h)])
+		card.color = Color("#C084FC") if (i % 2 == 0) else Color("#FDE047")
+		card.position = Vector2(cos(ang), sin(ang)) * (26.0 * sc)
+		orbit.add_child(card)
+	var tw: Tween = orbit.create_tween()
+	tw.tween_property(orbit, "rotation_degrees", 420.0, 0.72)
+	tw.parallel().tween_property(orbit, "modulate:a", 0.0, 0.30).set_delay(0.42)
+	tw.tween_callback(orbit.queue_free)
+
