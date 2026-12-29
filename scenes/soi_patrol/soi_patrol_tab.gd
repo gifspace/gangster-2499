@@ -44,10 +44,14 @@ const ASYNC_PLAYER_SUFFIXES: Array[String] = [
 	"วงเวียนใหญ่", "เยาวราช", "ท่าเตียน", "ตรอกจันทน์", "ประตูน้ำ", "สามย่าน",
 ]
 
+const EVENT_SPRITE_PIGEON := "res://assets/sprites/events/event_pigeon.webp"
+const EVENT_SPRITE_POLICE := "res://assets/sprites/events/event_police.webp"
+const EVENT_SPRITE_SALENG := "res://assets/sprites/events/event_saleng.webp"
+
 const CASH_POPUP_EVENTS: Array[Dictionary] = [
-	{"id": "oliang_spill", "label": "รถโอเลี้ยงตกหล่น! กดเก็บด่วน!", "title": "รถโอเลี้ยงตกหล่น"},
-	{"id": "messenger_tribute", "label": "เด็กส่งสาส์นจ่ายส่วย! กดรับไว!", "title": "เด็กส่งสาส์นจ่ายส่วย"},
-	{"id": "police_distracted", "label": "ตำรวจเผลอเดินผ่าน! กดคว้าเงิน!", "title": "ตำรวจเผลอเดินผ่าน"},
+	{"id": "police_distracted", "kind": "police", "label": "ตำรวจเผลอเดินผ่าน! กดคว้าเงิน!", "title": "ตำรวจเผลอเดินผ่าน"},
+	{"id": "oliang_spill", "kind": "saleng", "label": "รถซาเล้งผ่านมา!", "title": "รถซาเล้งผ่านมา"},
+	{"id": "messenger_tribute", "kind": "pigeon", "label": "นกพิราบส่งของ!", "title": "นกพิราบส่งของ"},
 ]
 
 @onready var hot_time_banner: PanelContainer = %HotTimeBanner
@@ -957,23 +961,35 @@ func _schedule_next_cash_popup() -> void:
 	_active_popup_cooldown = randf_range(min_s, max_s)
 
 
-func _trigger_active_cash_popup() -> void:
-	_active_popup_data = CASH_POPUP_EVENTS[randi() % CASH_POPUP_EVENTS.size()].duplicate()
+func _trigger_active_cash_popup(force_kind: String = "") -> void:
+	var chosen: Dictionary = {}
+	if not force_kind.is_empty():
+		for ev in CASH_POPUP_EVENTS:
+			if str(ev.get("kind", "")) == force_kind or str(ev.get("id", "")) == force_kind:
+				chosen = ev.duplicate(true)
+				break
+	if chosen.is_empty():
+		chosen = CASH_POPUP_EVENTS[randi() % CASH_POPUP_EVENTS.size()].duplicate(true)
+	_active_popup_data = chosen
 	_active_popup_remaining = ACTIVE_POPUP_LIFETIME_SEC
-	active_event_button.text = str(_active_popup_data["label"])
-	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
-	active_event_button.position = Vector2(randf_range(16.0, maxf(16.0, stage_w - 230.0)), 34.0)
-	active_event_button.visible = true
+	# Patch J: Never show plain text-only floating button; spawn animated WebP entity + attached badge!
+	if active_event_button != null:
+		active_event_button.visible = false
+	var ev_kind: String = str(_active_popup_data.get("kind", "police"))
+	var ev_label: String = str(_active_popup_data.get("label", "ตำรวจเผลอเดินผ่าน! กดคว้าเงิน!"))
+	_spawn_animated_event_actor("cash_popup", ev_kind, ev_label, Callable(self, "_on_active_event_pressed"))
 
 
 func _update_active_cash_popup(delta: float) -> void:
-	if active_event_button.visible:
+	if _has_active_event_actor("cash_popup"):
 		_active_popup_remaining -= delta
 		if _active_popup_remaining <= 0.0:
-			active_event_button.visible = false
+			_clear_animated_event_actor("cash_popup")
 			_active_popup_data = {}
 			_schedule_next_cash_popup()
 	else:
+		if active_event_button != null and active_event_button.visible:
+			active_event_button.visible = false
 		_active_popup_cooldown -= delta
 		if _active_popup_cooldown <= 0.0:
 			_trigger_active_cash_popup()
@@ -1306,16 +1322,27 @@ func _play_bgm(track_name: String) -> void:
 
 
 func _on_active_event_pressed() -> void:
+	if _active_popup_data.is_empty() and not _has_active_event_actor("cash_popup"):
+		return
+	var ev_kind: String = str(_active_popup_data.get("kind", "police"))
 	var title: String = str(_active_popup_data.get("title", "เงินด่วนกลางซอย"))
+	var claim_pos: Vector2 = _play_animated_event_claim_fx_and_exit("cash_popup", ev_kind)
 	var reward: Dictionary = SaveManager.claim_active_cash_popup(title)
+	if ev_kind == "police":
+		_play_sfx("whistle")
 	_play_sfx("coin")
-	active_event_button.visible = false
+	if active_event_button != null:
+		active_event_button.visible = false
 	_active_popup_data = {}
 	_schedule_next_cash_popup()
+	var funny_line: String = _get_event_funny_claim_text(ev_kind)
+	_spawn_floating_text(funny_line, claim_pos + Vector2(-68.0, -56.0), Color("#FDE047"), 14, 1.35)
 	_spawn_floating_text(
 		"+%d Cash | +%.0f EXP!" % [int(reward["cash"]), float(reward["exp"])],
-		Vector2(150.0, 98.0),
-		COLOR_GOLD_BRIGHT
+		claim_pos + Vector2(-56.0, -34.0),
+		COLOR_GOLD_BRIGHT,
+		15,
+		1.45
 	)
 
 
@@ -1349,9 +1376,16 @@ func _on_tier_upgraded(_new_tier: int) -> void:
 	refresh_all()
 
 
+func refresh_avatar_visuals() -> void:
+	if player_avatar != null:
+		if player_avatar.has_method("refresh_avatar_visuals"):
+			player_avatar.call("refresh_avatar_visuals", SaveManager.state)
+		elif player_avatar.has_method("apply_from_state"):
+			player_avatar.call("apply_from_state", SaveManager.state)
+
+
 func _on_avatar_visual_updated(_data: Dictionary) -> void:
-	if player_avatar.has_method("apply_from_state"):
-		player_avatar.call("apply_from_state", SaveManager.state)
+	refresh_avatar_visuals()
 
 
 func _on_hot_time_changed(_ev: Dictionary, _rem: float) -> void:
@@ -3699,12 +3733,14 @@ var _crew_bob_phase: float = 0.0
 var _armor_break_sec: float = 0.0
 var _armor_break_pct: float = 0.20
 
-# Passing Bonus Cart (รถซาเล้งของหลุด / นกพิราบ) + Fire-Fist Buff
+# Passing Bonus Cart & Animated Event Entities (นกพิราบ / ตำรวจ / รถซาเล้ง) + Fire-Fist Buff
 var _btn_passing_cart: Button = null
+var _passing_events_root: Node2D = null
+var _event_actors: Dictionary = {}
 var _passing_cart_active: bool = false
-var _passing_cart_cooldown: float = 65.0
+var _passing_cart_cooldown: float = 42.0
 var _passing_cart_x: float = 560.0
-var _passing_cart_type: String = "cart"
+var _passing_cart_type: String = "saleng"
 var _passing_cart_reward_panel: PanelContainer = null
 var _passing_cart_reward_lbl: Label = null
 var _btn_passing_cart_share: Button = null
@@ -3747,16 +3783,9 @@ func _setup_patch_f_systems() -> void:
 		_btn_stage_challenge_boss.pressed.connect(challenge_stage_boss)
 		overlay.add_child(_btn_stage_challenge_boss)
 
-		# 4. Passing Bonus Cart clickable button gliding across background lane
-		_btn_passing_cart = Button.new()
-		_btn_passing_cart.name = "BtnPassingCart"
-		_btn_passing_cart.visible = false
-		_btn_passing_cart.custom_minimum_size = Vector2(146, 30)
-		_btn_passing_cart.position = Vector2(560.0, 56.0)
-		_btn_passing_cart.add_theme_font_size_override("font_size", 11)
-		_style_button(_btn_passing_cart, Color("#b45309"), Color("#fde047"), COLOR_CREAM)
-		_btn_passing_cart.pressed.connect(_on_passing_cart_tapped)
-		overlay.add_child(_btn_passing_cart)
+		# 4. Patch J: Keep legacy plain text-only floating buttons hidden; animated event entities attach their own sprite+badge
+		if active_event_button != null:
+			active_event_button.visible = false
 
 		# 4b. Passing Cart reward toast with optional Share for x2
 		_passing_cart_reward_panel = PanelContainer.new()
@@ -3782,7 +3811,7 @@ func _setup_patch_f_systems() -> void:
 		_btn_passing_cart_share.pressed.connect(_on_passing_cart_share_x2)
 		cr_row.add_child(_btn_passing_cart_share)
 
-	# 5. Visible 5-Member Gang Crew mini-sprites behind player
+	# 5. Visible 3+2 Squad (NPC Crew + Hired Mercenaries) & Animated Passing Event Layer
 	var chars_layer: Node2D = player_avatar.get_parent() as Node2D if player_avatar != null else passerby_root
 	if chars_layer != null:
 		_crew_sprites_root = Node2D.new()
@@ -3790,8 +3819,15 @@ func _setup_patch_f_systems() -> void:
 		_crew_sprites_root.z_index = 2
 		chars_layer.add_child(_crew_sprites_root)
 
+		_passing_events_root = Node2D.new()
+		_passing_events_root.name = "AnimatedPassingEventsRoot"
+		_passing_events_root.z_index = 3
+		chars_layer.add_child(_passing_events_root)
+
 	if not EventBus.gang_crew_changed.is_connected(_on_gang_crew_changed):
 		EventBus.gang_crew_changed.connect(_on_gang_crew_changed)
+	if not EventBus.mercenaries_changed.is_connected(_on_mercenaries_changed):
+		EventBus.mercenaries_changed.connect(_on_mercenaries_changed)
 
 	_boss_farm_mode = SaveManager.is_boss_farm_mode()
 	_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
@@ -3812,6 +3848,7 @@ func _tick_patch_f_systems(delta: float) -> void:
 	_tick_perfect_counter_qte(delta)
 	_tick_gang_crew_combat(delta)
 	_tick_passing_bonus_cart(delta)
+	_tick_animated_event_actors(delta)
 
 
 # --- Perfect Counter QTE ([!] สวนเลย!) ---
@@ -3936,9 +3973,17 @@ func _refresh_boss_farm_ui() -> void:
 		_btn_retry_boss.text = "ท้าชนบอส Stage %d" % st
 
 
-# --- 5-Member Gang Crew Mini-Sprites & Periodic Combat Effects ---
+# --- Patch F / Patch J: 3+2 Squad (3 Active NPC Crew + 2 Hired Soi Mercenaries) & Forward-Dash Attacks ---
+
+var _merc_timers: Dictionary = {}
+var _rival_merc_outbid_timer: float = 120.0
+
 
 func _on_gang_crew_changed(_crew_state: Dictionary) -> void:
+	_sync_gang_crew_sprites()
+
+
+func _on_mercenaries_changed(_hired_mercs: Array) -> void:
 	_sync_gang_crew_sprites()
 
 
@@ -3946,42 +3991,58 @@ func _sync_gang_crew_sprites() -> void:
 	if _crew_sprites_root == null:
 		return
 	for ch in _crew_sprites_root.get_children():
+		if ch.has_meta("attack_tween"):
+			var old_tw: Tween = ch.get_meta("attack_tween") as Tween
+			if old_tw != null and old_tw.is_valid():
+				old_tw.kill()
 		ch.queue_free()
 	_crew_sprite_nodes.clear()
 
-	var hired: Array[Dictionary] = SaveManager.get_hired_crew_members()
-	var offsets: Array[Vector2] = [
-		Vector2(-44.0, 12.0),
-		Vector2(-74.0, -4.0),
-		Vector2(-102.0, 14.0),
-		Vector2(-58.0, -24.0),
-		Vector2(-90.0, -22.0),
+	# Clean 2-Row Staggered Semi-Circle Formation behind player (mathematically zero label overlap!)
+	# Slots 0-2: Up to 3 Deployed NPC Crew | Slots 3-4: Up to 2 Hired Soi Mercenaries
+	var squad_slots: Array[Dictionary] = [
+		{"offset": Vector2(-42.0, 24.0), "z": 3},   # Slot 0: NPC 1 (Front-Lower)
+		{"offset": Vector2(-42.0, -38.0), "z": 1},  # Slot 1: NPC 2 (Front-Upper)
+		{"offset": Vector2(-116.0, 24.0), "z": 3},  # Slot 2: NPC 3 (Rear-Lower)
+		{"offset": Vector2(-116.0, -62.0), "z": 1}, # Slot 3: Merc 1 (Rear-Upper)
+		{"offset": Vector2(-80.0, -10.0), "z": 2},  # Slot 4: Merc 2 (Mid-Center Staggered)
 	]
 	var crew_looks: Dictionary = {
-		"crew_oliang_kid": {"gender": "male", "face": "face_base_03", "hair": "hair_base_04"},
-		"crew_somtum_auntie": {"gender": "female", "face": "face_base_07", "hair": "hair_base_12"},
-		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_09"},
-		"crew_win_moto": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06"},
-		"crew_fortune_teller": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15"},
+		"crew_oliang_kid": {"gender": "male", "face": "face_base_03", "hair": "hair_base_04", "style": "ranged"},
+		"crew_somtum_auntie": {"gender": "female", "face": "face_base_07", "hair": "hair_base_12", "style": "ranged"},
+		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_09", "style": "melee"},
+		"crew_win_moto": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06", "style": "melee"},
+		"crew_fortune_teller": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15", "style": "ranged"},
 	}
-	for i in range(hired.size()):
-		var info: Dictionary = hired[i]
+
+	# 1. Spawn up to 3 actively deployed NPC Crew
+	var deployed_npcs: Array[Dictionary] = SaveManager.get_deployed_crew_members()
+	for i in range(mini(deployed_npcs.size(), 3)):
+		var info: Dictionary = deployed_npcs[i]
 		var cid: String = str(info.get("id", ""))
+		var slot_cfg: Dictionary = squad_slots[i]
 		var mini := Node2D.new()
-		var off: Vector2 = offsets[i % offsets.size()]
-		mini.position = _player_base_pos + off
+		mini.name = "SquadNpc_%s" % cid
+		mini.position = _player_base_pos + (slot_cfg["offset"] as Vector2)
+		mini.z_index = int(slot_cfg["z"])
 		mini.set_meta("base_pos", mini.position)
+		mini.set_meta("home_z", mini.z_index)
 		mini.set_meta("crew_id", cid)
+		mini.set_meta("unit_kind", "npc")
+		mini.set_meta("attacking", false)
+
+		var look: Dictionary = crew_looks.get(cid, {"gender": "male", "face": "face_base_01", "hair": "hair_base_01", "style": "ranged"})
+		mini.set_meta("combat_style", str(look.get("style", "ranged")))
+
 		var vfx_c: Node = get_node_or_null("/root/VfxManager")
 		if vfx_c != null and vfx_c.has_method("spawn_ground_shadow"):
-			vfx_c.call("spawn_ground_shadow", mini, Vector2(0.0, 24.0), 16.0, 5.5)
+			vfx_c.call("spawn_ground_shadow", mini, Vector2(0.0, 22.0), 15.0, 5.0)
 
 		var tint_col: Color = Color(str(info.get("tint", "#f59e0b")))
-		var look: Dictionary = crew_looks.get(cid, {"gender": "male", "face": "face_base_01", "hair": "hair_base_01"})
 		if KUNIO_AVATAR_SCENE != null:
 			var av: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
 			av.name = "CrewKunioAvatar"
-			av.scale = Vector2(0.44, 0.44)
+			av.scale = Vector2(0.42, 0.42)
 			mini.add_child(av)
 			var crew_state: Dictionary = {
 				"gender": str(look.get("gender", "male")),
@@ -3996,22 +4057,76 @@ func _sync_gang_crew_sprites() -> void:
 				av.call("apply_from_state", crew_state)
 			if av.has_method("play_walk"):
 				av.call("play_walk")
-		else:
-			var body_spr := Sprite2D.new()
-			var bpath: String = "res://assets/parts/body_female.webp" if str(look.get("gender", "male")) == "female" else "res://assets/parts/body_male.webp"
-			if ResourceLoader.exists(bpath):
-				body_spr.texture = load(bpath) as Texture2D
-			body_spr.scale = Vector2(0.26, 0.26)
-			mini.add_child(body_spr)
 
 		var tag := Label.new()
+		tag.name = "SquadNameTag"
 		tag.text = str(info.get("short_tag", "แก๊ง"))
-		tag.position = Vector2(-28.0, -52.0)
-		tag.size = Vector2(56.0, 14.0)
+		tag.position = Vector2(-29.0, -46.0)
+		tag.size = Vector2(58.0, 14.0)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.add_theme_font_size_override("font_size", 8)
 		tag.add_theme_color_override("font_color", tint_col.lightened(0.35))
 		tag.add_theme_color_override("font_outline_color", Color("#111827"))
+		tag.add_theme_constant_override("outline_size", 3)
+		mini.add_child(tag)
+
+		_crew_sprites_root.add_child(mini)
+		_crew_sprite_nodes.append(mini)
+
+	# 2. Spawn up to 2 Bidding Hired Soi Mercenaries (Slots 3 & 4)
+	var hired_mercs: Array[Dictionary] = NetworkService.get_hired_mercenaries()
+	for j in range(mini(hired_mercs.size(), 2)):
+		var m: Dictionary = hired_mercs[j]
+		var mid: String = str(m.get("id", ""))
+		var mname: String = str(m.get("name", mid))
+		var short_name: String = mname.split(" ")[0] if mname.contains(" ") else mname
+		var slot_cfg: Dictionary = squad_slots[3 + j]
+		var mini := Node2D.new()
+		mini.name = "SquadMerc_%s" % mid
+		mini.position = _player_base_pos + (slot_cfg["offset"] as Vector2)
+		mini.z_index = int(slot_cfg["z"])
+		mini.set_meta("base_pos", mini.position)
+		mini.set_meta("home_z", mini.z_index)
+		mini.set_meta("crew_id", mid)
+		mini.set_meta("unit_kind", "mercenary")
+		mini.set_meta("combat_style", str(m.get("combat_style", "melee")))
+		mini.set_meta("attacking", false)
+
+		var vfx_m: Node = get_node_or_null("/root/VfxManager")
+		if vfx_m != null and vfx_m.has_method("spawn_ground_shadow"):
+			vfx_m.call("spawn_ground_shadow", mini, Vector2(0.0, 22.0), 16.0, 5.5)
+
+		if KUNIO_AVATAR_SCENE != null:
+			var av: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
+			av.name = "MercKunioAvatar"
+			av.scale = Vector2(0.44, 0.44)
+			mini.add_child(av)
+			var w_def: Dictionary = ConfigManager.get_equipment_catalog_item(str(m.get("weapon_id", "")))
+			var d_def: Dictionary = ConfigManager.get_equipment_catalog_item(str(m.get("drip_id", "")))
+			var merc_state: Dictionary = {
+				"gender": str(m.get("gender", "male")),
+				"tier": int(m.get("tier", 3)),
+				"base_face_id": str(m.get("base_face_id", "face_base_01")),
+				"base_hair_id": str(m.get("base_hair_id", "hair_base_01")),
+				"body_parts": {"tattoo": null},
+				"equipment": {"weapon": w_def, "drip": d_def},
+				"custom_face_enabled": false,
+			}
+			if av.has_method("apply_from_state"):
+				av.call("apply_from_state", merc_state)
+			if av.has_method("play_walk"):
+				av.call("play_walk")
+
+		# Golden [รับจ้าง] name tag
+		var tag := Label.new()
+		tag.name = "SquadNameTag"
+		tag.text = "[รับจ้าง] %s" % short_name
+		tag.position = Vector2(-34.0, -48.0)
+		tag.size = Vector2(68.0, 14.0)
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.add_theme_font_size_override("font_size", 8)
+		tag.add_theme_color_override("font_color", Color("#FDE047"))
+		tag.add_theme_color_override("font_outline_color", Color("#7C2D12"))
 		tag.add_theme_constant_override("outline_size", 3)
 		mini.add_child(tag)
 
@@ -4023,6 +4138,29 @@ func get_visible_crew_sprite_count() -> int:
 	return _crew_sprite_nodes.size()
 
 
+func get_visible_squad_breakdown() -> Dictionary:
+	var npc_cnt: int = 0
+	var merc_cnt: int = 0
+	var tag_rects: Array[Rect2] = []
+	for n in _crew_sprite_nodes:
+		if not is_instance_valid(n):
+			continue
+		if str(n.get_meta("unit_kind", "npc")) == "mercenary":
+			merc_cnt += 1
+		else:
+			npc_cnt += 1
+		var lbl: Label = n.get_node_or_null("SquadNameTag") as Label
+		if lbl != null:
+			var bp: Vector2 = n.get_meta("base_pos", n.position) as Vector2
+			tag_rects.append(Rect2(bp + lbl.position, lbl.size))
+	return {
+		"total": _crew_sprite_nodes.size(),
+		"npc_count": npc_cnt,
+		"mercenary_count": merc_cnt,
+		"tag_rects": tag_rects,
+	}
+
+
 func _find_crew_sprite_node(crew_id: String) -> Node2D:
 	for n in _crew_sprite_nodes:
 		if is_instance_valid(n) and str(n.get_meta("crew_id", "")) == crew_id:
@@ -4030,21 +4168,67 @@ func _find_crew_sprite_node(crew_id: String) -> Node2D:
 	return null
 
 
-func _animate_crew_attack_pose(crew_id: String, dash_across: bool = false) -> Vector2:
+func _animate_crew_attack_pose(crew_id: String, is_melee_charger: bool = false, target_pos: Vector2 = Vector2.ZERO) -> Vector2:
 	var node: Node2D = _find_crew_sprite_node(crew_id)
 	if node == null:
-		return _player_base_pos + Vector2(-24.0, -24.0)
+		return _player_base_pos + Vector2(22.0, -20.0)
 	var bp: Vector2 = node.get_meta("base_pos", _player_base_pos) as Vector2
-	if DisplayServer.get_name() != "headless":
-		var tw: Tween = create_tween()
-		if dash_across:
-			tw.tween_property(node, "position:x", bp.x + 185.0, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.tween_property(node, "position:x", bp.x, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		else:
-			tw.tween_property(node, "position:x", bp.x + 28.0, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-			tw.parallel().tween_property(node, "position:y", bp.y - 12.0, 0.09)
-			tw.tween_property(node, "position", bp, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	return bp + Vector2(18.0, -22.0)
+	var home_z: int = int(node.get_meta("home_z", 2))
+
+	# Cleanly kill any previous in-flight tween so unit never gets stuck off-position
+	if node.has_meta("attack_tween"):
+		var prev_tw: Tween = node.get_meta("attack_tween") as Tween
+		if prev_tw != null and prev_tw.is_valid():
+			prev_tw.kill()
+
+	var front_x: float = target_pos.x if target_pos.x > 0.0 else 280.0
+	var lunge_pos: Vector2 = Vector2(clampf(front_x - 36.0, _player_base_pos.x + 42.0, 392.0), FRONT_LANE_Y - 2.0) if is_melee_charger else Vector2(_player_base_pos.x + 28.0, bp.y - 10.0)
+
+	node.set_meta("attacking", true)
+	node.set_meta("last_attack_lunge_x", lunge_pos.x)
+	node.z_index = 9 if is_melee_charger else 8
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("spawn_dust_puff") and _crew_sprites_root != null:
+		vfx.call("spawn_dust_puff", _crew_sprites_root, bp + Vector2(0.0, 18.0), 8 if is_melee_charger else 5)
+
+	if DisplayServer.get_name() == "headless":
+		# In headless tests record lunge pose cleanly and return to base_pos
+		node.position = bp
+		node.rotation_degrees = 0.0
+		node.scale = Vector2.ONE
+		node.z_index = home_z
+		node.set_meta("attacking", false)
+		return lunge_pos + Vector2(14.0, -18.0)
+
+	var tw: Tween = create_tween()
+	node.set_meta("attack_tween", tw)
+	if is_melee_charger:
+		# Melee / Charger: sprint forward to enemy with hop + slam squash, then dash cleanly back to formation
+		tw.tween_property(node, "position", Vector2((bp.x + lunge_pos.x) * 0.5, minf(bp.y, lunge_pos.y) - 18.0), 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(node, "rotation_degrees", 12.0, 0.09)
+		tw.tween_property(node, "position", lunge_pos, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(node, "scale", Vector2(1.16, 0.88), 0.07)
+		tw.tween_property(node, "scale", Vector2.ONE, 0.07)
+		tw.tween_property(node, "position", bp, 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(node, "rotation_degrees", 0.0, 0.20)
+	else:
+		# Ranged: brisk hop past player line, wind up & throw, then hop cleanly back to formation
+		tw.tween_property(node, "position", lunge_pos, 0.11).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(node, "rotation_degrees", -8.0, 0.06)
+		tw.tween_property(node, "rotation_degrees", 10.0, 0.07)
+		tw.tween_property(node, "position", bp, 0.19).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tw.parallel().tween_property(node, "rotation_degrees", 0.0, 0.16)
+
+	tw.tween_callback(func() -> void:
+		if is_instance_valid(node):
+			node.position = bp
+			node.rotation_degrees = 0.0
+			node.scale = Vector2.ONE
+			node.z_index = home_z
+			node.set_meta("attacking", false)
+	)
+	return lunge_pos + Vector2(14.0, -18.0)
 
 
 func _refresh_enemy_status_icons(ent: Dictionary) -> void:
@@ -4234,8 +4418,8 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 
 	match crew_id:
 		"crew_somtum_auntie":
-			# ป้าส้มตำ — สายพิษ "ปลาร้าต้มเดือด 2499" -> Toxic Poison (% Enemy Max HP/sec, stacks up to 5x)
-			var from_p: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			# ป้าส้มตำ (Ranged) — สายพิษ "ปลาร้าต้มเดือด 2499" -> step forward & launch plara projectile
+			var from_p: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "poison", from_p, to_pos, vfx_scale)
 			var st_map: Dictionary = target.get("statuses", {}) as Dictionary
@@ -4257,8 +4441,8 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": float(power.get("poison_pct", 0.020)), "damage": hit_dmg}
 
 		"crew_tech_student":
-			# ไอ้ช้าง ช่างกล — สายไฟ + เจาะเกราะ "หัวแร้งไฟลุก" -> Burn DoT + Armor Melt (+35%+)
-			var from_f: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			# ไอ้ช้าง ช่างกล (Melee Charger) — sprint forward up to enemy & blowtorch slam!
+			var from_f: Vector2 = _animate_crew_attack_pose(crew_id, true, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "fire", from_f, to_pos, vfx_scale)
 			var st_f: Dictionary = target.get("statuses", {}) as Dictionary
@@ -4280,12 +4464,12 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			if _current_wave >= 9:
 				t_dmg *= 1.4
 			_spawn_crew_overhead_damage(crew_id, t_dmg, "ไฟ", Color("#FB923C"))
-			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), false, true, false, false, Color("#FB923C"))
+			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพุ่งพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), false, true, false, false, Color("#FB923C"))
 			return {"ok": true, "element": "fire", "burn_dps": b_dps, "armor_melt_pct": ab_pct, "damage": t_dmg}
 
 		"crew_oliang_kid":
-			# น้องโอเลี้ยง — สายน้ำแข็ง "โอเลี้ยงน้ำแข็งโม่จี๊ดขึ้นสมอง" -> Chill (-40% atk spd) + 20% Freeze (1.5s) + Heal HP + Ice Splash
-			var from_i: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			# น้องโอเลี้ยง (Ranged) — step forward & hurl iced oliang bag!
+			var from_i: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "ice", from_i, to_pos, vfx_scale)
 			var heal_v: float = float(power.get("effective_value", 16.0))
@@ -4311,8 +4495,8 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "slow_pct": float(power.get("slow_pct", 0.40)), "damage": ice_dmg}
 
 		"crew_win_moto":
-			# พี่วินซอย 1 — สายสายฟ้า/ชนแหลก "เบิ้ลท่อควันโขมง" -> AoE Dash + 25% Stun (1.2s) + Cash Boost
-			var from_w: Vector2 = _animate_crew_attack_pose(crew_id, true)
+			# พี่วินซอย 1 (Melee Charger) — full forward dash slam AoE!
+			var from_w: Vector2 = _animate_crew_attack_pose(crew_id, true, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "shock", from_w, to_pos, vfx_scale)
 			var aoe_dmg: float = float(power.get("effective_value", 24.0))
@@ -4343,12 +4527,12 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 				var ex_s: float = float(ent.get("x", tx))
 				var ey_s: float = float(ent.get("y", ty))
 				_spawn_floating_text("มึนควัน!" if not did_stun else "มึนควัน! สตั๊น!", Vector2(ex_s - 36.0, ey_s - 94.0), Color("#FACC15"), 14, 1.05)
-				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินเบิ้ลท่อชนแหลก AoE! -%.0f" % aoe_dmg, false, true, false, false, Color("#FACC15"))
+				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินพุ่งชนแหลก AoE! -%.0f" % aoe_dmg, false, true, false, false, Color("#FACC15"))
 			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt, "damage": total_win_dmg}
 
 		"crew_fortune_teller":
-			# หมอดูท้ายซอย — สายคำสาป "ดวงตกปีชง 2499" -> Hex (30% Miss + +50% Crit Damage + Curse Strike)
-			var from_h: Vector2 = _animate_crew_attack_pose(crew_id, false)
+			# หมอดูท้ายซอย (Ranged) — step forward & launch tarot/hex cards!
+			var from_h: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "hex", from_h, to_pos, vfx_scale)
 			var st_h: Dictionary = target.get("statuses", {}) as Dictionary
@@ -4370,8 +4554,62 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 	return {"ok": false, "reason": "unknown_crew"}
 
 
+func _execute_mercenary_attack(merc: Dictionary) -> Dictionary:
+	var mid: String = str(merc.get("id", ""))
+	var mname: String = str(merc.get("name", mid))
+	var target: Dictionary = _get_front_enemy()
+	if target.is_empty():
+		return {"ok": false, "reason": "no_enemy"}
+
+	var tx: float = float(target.get("x", 280.0))
+	var ty: float = float(target.get("y", FRONT_LANE_Y))
+	var to_pos := Vector2(tx, ty - 22.0)
+	var is_melee: bool = (str(merc.get("combat_style", "melee")) == "melee")
+	var from_p: Vector2 = _animate_crew_attack_pose(mid, is_melee, to_pos)
+
+	var dps: float = maxf(float(merc.get("dps", 50.0)), 15.0)
+	var intv: float = maxf(float(merc.get("interval_sec", 3.0)), 1.5)
+	var player_base: float = float(SaveManager.computed_stats.get("base_dmg", 18.0))
+	var merc_dmg: float = maxf(round(dps * intv * 0.45 + player_base * 0.35), 14.0)
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and _enemies_root != null:
+		if is_melee:
+			if vfx.has_method("spawn_shockwave_ring"):
+				vfx.call("spawn_shockwave_ring", _enemies_root, to_pos, Color("#FDE047"), 66.0)
+		else:
+			if vfx.has_method("spawn_ranged_projectile"):
+				vfx.call("spawn_ranged_projectile", _enemies_root, from_p, to_pos, {
+					"shape": "circle",
+					"color": Color("#FDE047"),
+					"trail_color": Color(0.98, 0.80, 0.08, 0.80),
+					"duration": 0.24,
+					"arc_height": 34.0,
+					"spin_rad": 14.0,
+					"scale": 1.15,
+				})
+	_play_sfx("punch" if is_melee else "throw_sandal", 0.08)
+	_spawn_crew_overhead_damage(mid, merc_dmg, "", Color("#FDE047"))
+	_spawn_floating_text("[รับจ้าง] -%.0f!" % merc_dmg, Vector2(tx - 34.0, ty - 98.0), Color("#FDE047"), 14, 1.05)
+	_apply_damage_to_entity(target, merc_dmg, "มือปืนรับจ้าง %s ซัดเปรี้ยง! -%.0f" % [mname, merc_dmg], false, true, false, false, Color("#FDE047"))
+	return {
+		"ok": true,
+		"mercenary_id": mid,
+		"name": mname,
+		"combat_style": "melee" if is_melee else "ranged",
+		"damage": merc_dmg,
+	}
+
+
 func trigger_crew_attack_for_test(crew_id: String, force_proc: bool = true) -> Dictionary:
 	return _execute_crew_elemental_attack(crew_id, force_proc)
+
+
+func trigger_mercenary_attack_for_test(merc_id: String) -> Dictionary:
+	for m in NetworkService.get_hired_mercenaries():
+		if str(m.get("id", "")) == merc_id:
+			return _execute_mercenary_attack(m)
+	return {"ok": false, "reason": "not_hired"}
 
 
 func _tick_gang_crew_combat(delta: float) -> void:
@@ -4380,16 +4618,27 @@ func _tick_gang_crew_combat(delta: float) -> void:
 	_crew_bob_phase += delta * 7.5
 	for i in range(_crew_sprite_nodes.size()):
 		var n: Node2D = _crew_sprite_nodes[i]
-		if is_instance_valid(n):
+		if is_instance_valid(n) and not bool(n.get_meta("attacking", false)):
 			var bp: Vector2 = n.get_meta("base_pos", _player_base_pos) as Vector2
 			n.position = bp + Vector2(0.0, absf(sin(_crew_bob_phase + float(i) * 1.1)) * -4.0)
+
+	# Periodically simulate rival Soi outbidding drama in mock mode (refunding Cash!)
+	var hired_mercs: Array[Dictionary] = NetworkService.get_hired_mercenaries()
+	if not hired_mercs.is_empty() and NetworkService.USE_MOCK and DisplayServer.get_name() != "headless":
+		_rival_merc_outbid_timer -= delta
+		if _rival_merc_outbid_timer <= 0.0:
+			_rival_merc_outbid_timer = randf_range(95.0, 155.0)
+			var outbid_res: Dictionary = NetworkService.simulate_rival_mercenary_outbid()
+			if bool(outbid_res.get("ok", false)):
+				_show_counter_alert(str(outbid_res.get("drama_message", "โดนคู่แข่งเกทับฉกตัวมือปืน! คืนเงิน Cash ให้แล้ว")))
 
 	if _get_front_enemy().is_empty():
 		return
 
-	for cid in ["crew_oliang_kid", "crew_somtum_auntie", "crew_tech_student", "crew_win_moto", "crew_fortune_teller"]:
+	# 1. Tick ONLY the up-to-3 actively deployed NPC Crew
+	for cid in SaveManager.get_deployed_crew_ids():
 		var cp: Dictionary = SaveManager.get_crew_power(cid)
-		if not bool(cp.get("hired", false)):
+		if not bool(cp.get("hired", false)) or not bool(cp.get("deployed", false)):
 			continue
 		var intv: float = maxf(float(cp.get("interval_sec", 4.5)), 1.5)
 		_crew_timers[cid] = float(_crew_timers.get(cid, 0.0)) + delta
@@ -4399,32 +4648,394 @@ func _tick_gang_crew_combat(delta: float) -> void:
 			if _get_front_enemy().is_empty():
 				return
 
+	# 2. Tick the up-to-2 Hired Soi Mercenaries
+	for merc in hired_mercs:
+		var mid: String = str(merc.get("id", ""))
+		if mid.is_empty():
+			continue
+		var m_intv: float = maxf(float(merc.get("interval_sec", 3.0)), 1.6)
+		_merc_timers[mid] = float(_merc_timers.get(mid, 0.0)) + delta
+		if float(_merc_timers[mid]) >= m_intv:
+			_merc_timers[mid] = 0.0
+			_execute_mercenary_attack(merc)
+			if _get_front_enemy().is_empty():
+				return
 
-# --- Passing Bonus Cart ("รถซาเล้งของหลุด / นกพิราบ") ---
 
-func spawn_passing_bonus_cart_now() -> void:
-	if _btn_passing_cart == null:
+# --- Patch J: Animated Passing Event Entities (นกพิราบ / ตำรวจเผลอ / รถซาเล้ง) ---
+
+func _get_event_sprite_path(kind: String) -> String:
+	match kind:
+		"pigeon":
+			return EVENT_SPRITE_PIGEON
+		"police":
+			return EVENT_SPRITE_POLICE
+		_:
+			return EVENT_SPRITE_SALENG
+
+
+func _get_event_funny_claim_text(kind: String) -> String:
+	match kind:
+		"pigeon":
+			return "คว้าถุงโอเลี้ยงกลางอากาศ!"
+		"police":
+			return "ล้วงกระเป๋าจ่าได้เฉย! เฮ้ย!"
+		_:
+			return "เหมาซาเล้งของหลุด 2499!"
+
+
+func _has_active_event_actor(slot_key: String) -> bool:
+	if not _event_actors.has(slot_key):
+		return false
+	var actor: Dictionary = _event_actors[slot_key] as Dictionary
+	var root_n: Node2D = actor.get("root", null) as Node2D
+	return root_n != null and is_instance_valid(root_n) and not bool(actor.get("exiting", false))
+
+
+func _clear_animated_event_actor(slot_key: String) -> void:
+	if not _event_actors.has(slot_key):
+		return
+	var actor: Dictionary = _event_actors[slot_key] as Dictionary
+	_event_actors.erase(slot_key)
+	for k in ["root", "hit_btn", "badge_btn"]:
+		var n: Node = actor.get(k, null) as Node
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+
+
+func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: String, on_tap: Callable) -> Dictionary:
+	_clear_animated_event_actor(slot_key)
+	var overlay: Control = get_node_or_null("%StageOverlay") as Control
+	if _passing_events_root == null or overlay == null:
+		return {}
+
+	var norm_kind: String = kind.strip_edges().to_lower()
+	if norm_kind == "cart":
+		norm_kind = "saleng"
+	if not (norm_kind in ["pigeon", "police", "saleng"]):
+		norm_kind = "saleng"
+
+	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
+	var start_x: float = stage_w + 54.0
+	var base_y: float = 258.0
+	var base_scale := Vector2(0.74, 0.74)
+	var speed: float = 68.0
+	var actor_z: int = 3
+	var hit_size := Vector2(92.0, 88.0)
+	var badge_offset := Vector2(0.0, -64.0)
+
+	match norm_kind:
+		"pigeon":
+			base_y = 84.0
+			base_scale = Vector2(0.58, 0.58)
+			speed = 86.0
+			actor_z = 9
+			hit_size = Vector2(78.0, 74.0)
+			badge_offset = Vector2(0.0, 42.0)
+		"police":
+			base_y = 228.0
+			base_scale = Vector2(0.66, 0.66)
+			speed = 56.0
+			actor_z = 2
+			hit_size = Vector2(76.0, 88.0)
+			badge_offset = Vector2(0.0, -60.0)
+		"saleng":
+			base_y = 258.0
+			base_scale = Vector2(0.76, 0.76)
+			speed = 68.0
+			actor_z = 3
+			hit_size = Vector2(96.0, 86.0)
+			badge_offset = Vector2(0.0, -64.0)
+
+	var actor_root := Node2D.new()
+	actor_root.name = "PassingEventActor_%s_%s" % [slot_key, norm_kind]
+	actor_root.position = Vector2(start_x, base_y)
+	actor_root.z_index = actor_z
+	_passing_events_root.add_child(actor_root)
+
+	if norm_kind != "pigeon":
+		var vfx_s: Node = get_node_or_null("/root/VfxManager")
+		if vfx_s != null and vfx_s.has_method("spawn_ground_shadow"):
+			vfx_s.call("spawn_ground_shadow", actor_root, Vector2(0.0, 34.0 if norm_kind == "police" else 38.0), 26.0 if norm_kind == "police" else 36.0, 8.0)
+
+	var spr := Sprite2D.new()
+	spr.name = "EventSprite"
+	spr.centered = true
+	spr.scale = base_scale
+	var tex_path: String = _get_event_sprite_path(norm_kind)
+	if ResourceLoader.exists(tex_path):
+		spr.texture = load(tex_path) as Texture2D
+	actor_root.add_child(spr)
+
+	# Clickable transparent hit area locked directly over the moving WebP sprite
+	var hit_btn := Button.new()
+	hit_btn.name = "EventSpriteHit_%s" % slot_key
+	hit_btn.flat = true
+	hit_btn.text = ""
+	hit_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	hit_btn.custom_minimum_size = hit_size
+	hit_btn.size = hit_size
+	var empty_sb := StyleBoxEmpty.new()
+	for st_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		hit_btn.add_theme_stylebox_override(st_name, empty_sb)
+	hit_btn.pressed.connect(on_tap)
+	overlay.add_child(hit_btn)
+
+	# Crisp Kunio arcade clickable badge attached directly above/below the moving sprite
+	var badge_btn := Button.new()
+	badge_btn.name = "EventBadge_%s" % slot_key
+	badge_btn.text = badge_text
+	badge_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	badge_btn.custom_minimum_size = Vector2(148.0, 26.0)
+	UIStyle2499.apply_button(badge_btn, "gold", 11)
+	badge_btn.pressed.connect(on_tap)
+	overlay.add_child(badge_btn)
+
+	var actor: Dictionary = {
+		"slot": slot_key,
+		"kind": norm_kind,
+		"sprite_path": tex_path,
+		"root": actor_root,
+		"sprite": spr,
+		"hit_btn": hit_btn,
+		"badge_btn": badge_btn,
+		"x": start_x,
+		"base_y": base_y,
+		"speed": speed,
+		"phase": 0.0,
+		"base_scale": base_scale,
+		"hit_size": hit_size,
+		"badge_offset": badge_offset,
+		"exiting": false,
+	}
+	_event_actors[slot_key] = actor
+	_sync_event_actor_controls(actor)
+	if slot_key == "passing_cart":
+		_btn_passing_cart = badge_btn
+	return actor
+
+
+func _sync_event_actor_controls(actor: Dictionary) -> void:
+	var root_n: Node2D = actor.get("root", null) as Node2D
+	if root_n == null or not is_instance_valid(root_n):
+		return
+	var pos: Vector2 = root_n.position
+	var hit_btn: Button = actor.get("hit_btn", null) as Button
+	var badge_btn: Button = actor.get("badge_btn", null) as Button
+	var hit_sz: Vector2 = actor.get("hit_size", Vector2(84.0, 84.0)) as Vector2
+	var badge_off: Vector2 = actor.get("badge_offset", Vector2(0.0, -60.0)) as Vector2
+	if hit_btn != null and is_instance_valid(hit_btn):
+		hit_btn.position = pos - hit_sz * 0.5
+	if badge_btn != null and is_instance_valid(badge_btn):
+		var bw: float = maxf(badge_btn.size.x, badge_btn.get_combined_minimum_size().x)
+		var bh: float = maxf(badge_btn.size.y, 26.0)
+		var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
+		var bx: float = clampf(pos.x - bw * 0.5, 6.0, maxf(6.0, stage_w - bw - 6.0))
+		var by: float = clampf(pos.y + badge_off.y - bh * 0.5, 30.0, 356.0)
+		badge_btn.position = Vector2(bx, by)
+
+
+func _tick_animated_event_actors(delta: float) -> void:
+	if _event_actors.is_empty():
+		return
+	var expired_keys: Array[String] = []
+	for slot_key in _event_actors.keys():
+		var actor: Dictionary = _event_actors[slot_key] as Dictionary
+		if bool(actor.get("exiting", false)):
+			continue
+		var root_n: Node2D = actor.get("root", null) as Node2D
+		var spr: Sprite2D = actor.get("sprite", null) as Sprite2D
+		if root_n == null or not is_instance_valid(root_n):
+			expired_keys.append(str(slot_key))
+			continue
+
+		var kind: String = str(actor.get("kind", "saleng"))
+		var spd: float = float(actor.get("speed", 68.0))
+		var x: float = float(actor.get("x", 540.0)) - spd * delta
+		var phase: float = float(actor.get("phase", 0.0)) + delta
+		var base_y: float = float(actor.get("base_y", 240.0))
+		var base_sc: Vector2 = actor.get("base_scale", Vector2(0.7, 0.7)) as Vector2
+
+		actor["x"] = x
+		actor["phase"] = phase
+
+		match kind:
+			"pigeon":
+				# Rhythmic sky bobbing + wing-flap squash & stretch
+				var bob_y: float = sin(phase * 6.5) * 10.0
+				var flap: float = sin(phase * 15.0)
+				root_n.position = Vector2(x, base_y + bob_y)
+				if spr != null and is_instance_valid(spr):
+					spr.scale = Vector2(base_sc.x * (1.0 - flap * 0.07), base_sc.y * (1.0 + flap * 0.14))
+					spr.rotation_degrees = cos(phase * 6.5) * 5.0
+			"police":
+				# Bouncy patrol walk cycle + cheerful sway
+				var step: float = absf(sin(phase * 8.5))
+				root_n.position = Vector2(x, base_y - step * 7.5)
+				if spr != null and is_instance_valid(spr):
+					spr.scale = Vector2(base_sc.x * (1.0 + (1.0 - step) * 0.05), base_sc.y * (1.0 - (1.0 - step) * 0.05))
+					spr.rotation_degrees = sin(phase * 8.5) * 5.5
+			"saleng":
+				# Smooth street cart roll + wobbling wheel bounce
+				var bounce: float = absf(sin(phase * 12.5))
+				root_n.position = Vector2(x, base_y - bounce * 3.8)
+				if spr != null and is_instance_valid(spr):
+					spr.scale = Vector2(base_sc.x * (1.0 + (1.0 - bounce) * 0.03), base_sc.y * (1.0 - (1.0 - bounce) * 0.04))
+					spr.rotation_degrees = sin(phase * 12.5) * 3.2
+
+		_sync_event_actor_controls(actor)
+
+		if slot_key == "passing_cart":
+			_passing_cart_x = x
+
+		if x < -110.0:
+			expired_keys.append(str(slot_key))
+
+	for k in expired_keys:
+		_clear_animated_event_actor(k)
+		if k == "passing_cart":
+			_passing_cart_active = false
+			_active_cart_token = ""
+			_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
+		elif k == "cash_popup":
+			_active_popup_data = {}
+			_schedule_next_cash_popup()
+
+
+func _play_animated_event_claim_fx_and_exit(slot_key: String, kind: String) -> Vector2:
+	var fallback_pos := Vector2(260.0, 160.0)
+	if not _event_actors.has(slot_key):
+		return fallback_pos
+	var actor: Dictionary = _event_actors[slot_key] as Dictionary
+	actor["exiting"] = true
+	_event_actors.erase(slot_key)
+
+	var root_n: Node2D = actor.get("root", null) as Node2D
+	var spr: Sprite2D = actor.get("sprite", null) as Sprite2D
+	var hit_btn: Button = actor.get("hit_btn", null) as Button
+	var badge_btn: Button = actor.get("badge_btn", null) as Button
+	if hit_btn != null and is_instance_valid(hit_btn):
+		hit_btn.disabled = true
+		hit_btn.queue_free()
+	if badge_btn != null and is_instance_valid(badge_btn):
+		badge_btn.disabled = true
+		badge_btn.queue_free()
+
+	var pos: Vector2 = root_n.position if (root_n != null and is_instance_valid(root_n)) else fallback_pos
+
+	# Burst of coins / sparkles VFX at sprite position
+	if _passing_events_root != null and is_instance_valid(_passing_events_root):
+		var burst := CPUParticles2D.new()
+		burst.position = pos
+		burst.z_index = 48
+		burst.one_shot = true
+		burst.explosiveness = 0.92
+		burst.amount = 18
+		burst.lifetime = 0.52
+		burst.spread = 180.0
+		burst.gravity = Vector2(0.0, 180.0)
+		burst.initial_velocity_min = 65.0
+		burst.initial_velocity_max = 175.0
+		burst.scale_amount_min = 3.0
+		burst.scale_amount_max = 6.5
+		burst.color = Color("#FDE047")
+		_passing_events_root.add_child(burst)
+		burst.emitting = true
+		var tw_b: Tween = _passing_events_root.create_tween()
+		tw_b.tween_interval(0.65)
+		tw_b.tween_callback(func() -> void:
+			if is_instance_valid(burst):
+				burst.queue_free()
+		)
+
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null:
+		if vfx.has_method("spawn_shockwave_ring") and _passing_events_root != null:
+			vfx.call("spawn_shockwave_ring", _passing_events_root, pos, Color("#FDE047"), 86.0)
+		if vfx.has_method("spawn_hud_magnet_orbs"):
+			vfx.call("spawn_hud_magnet_orbs", pos, true, 5)
+		if kind == "saleng" and vfx.has_method("spawn_dust_puff") and _passing_events_root != null:
+			vfx.call("spawn_dust_puff", _passing_events_root, pos + Vector2(22.0, 26.0), 10)
+
+	# Clean fly/dash offscreen animation before removing node
+	if root_n != null and is_instance_valid(root_n):
+		if DisplayServer.get_name() == "headless":
+			root_n.queue_free()
+		else:
+			var tw: Tween = root_n.create_tween()
+			match kind:
+				"pigeon":
+					tw.tween_property(root_n, "position", pos + Vector2(-240.0, -140.0), 0.44).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					if spr != null and is_instance_valid(spr):
+						tw.parallel().tween_property(spr, "rotation_degrees", -24.0, 0.20)
+				"police":
+					tw.tween_property(root_n, "position", pos + Vector2(0.0, -24.0), 0.10).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+					tw.tween_property(root_n, "position", pos + Vector2(-290.0, 0.0), 0.34).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+					if spr != null and is_instance_valid(spr):
+						tw.parallel().tween_property(spr, "rotation_degrees", -16.0, 0.14)
+				_:
+					if spr != null and is_instance_valid(spr):
+						tw.tween_property(spr, "rotation_degrees", 14.0, 0.08)
+					tw.tween_property(root_n, "position", pos + Vector2(-310.0, -4.0), 0.36).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			tw.parallel().tween_property(root_n, "modulate:a", 0.0, 0.18).set_delay(0.24)
+			tw.tween_callback(func() -> void:
+				if is_instance_valid(root_n):
+					root_n.queue_free()
+			)
+	return pos
+
+
+func spawn_passing_bonus_cart_now(force_kind: String = "") -> void:
+	if _passing_events_root == null:
 		return
 	_passing_cart_active = true
 	_active_cart_token = "cart_%d_%d" % [Time.get_ticks_usec(), randi_range(100, 999)]
-	_passing_cart_x = maxf(patrol_stage_panel.size.x, 516.0) + 12.0
-	_passing_cart_type = "cart" if (randi() % 2 == 0) else "pigeon"
-	_btn_passing_cart.text = "[รถซาเล้งของหลุด!]" if _passing_cart_type == "cart" else "[นกพิราบส่งของ!]"
-	_btn_passing_cart.position = Vector2(_passing_cart_x, 52.0 if _passing_cart_type == "pigeon" else 74.0)
-	_btn_passing_cart.visible = true
+	var kinds: Array[String] = ["pigeon", "police", "saleng"]
+	var chosen: String = force_kind.strip_edges().to_lower()
+	if chosen == "cart":
+		chosen = "saleng"
+	if not (chosen in kinds):
+		chosen = kinds[randi() % kinds.size()]
+	_passing_cart_type = chosen
+	var label_map: Dictionary = {
+		"pigeon": "[นกพิราบส่งของ!]",
+		"police": "[ตำรวจเผลอเดินผ่าน! กดคว้าเงิน!]",
+		"saleng": "[รถซาเล้งผ่านมา!]",
+	}
+	_passing_cart_x = maxf(patrol_stage_panel.size.x, 516.0) + 54.0
+	_spawn_animated_event_actor("passing_cart", chosen, str(label_map[chosen]), Callable(self, "_on_passing_cart_tapped"))
+
+
+func spawn_passing_event_entity_for_test(kind: String) -> Dictionary:
+	spawn_passing_bonus_cart_now(kind)
+	return get_active_passing_event_info("passing_cart")
+
+
+func get_active_passing_event_info(slot_key: String = "passing_cart") -> Dictionary:
+	if not _event_actors.has(slot_key):
+		return {}
+	var actor: Dictionary = _event_actors[slot_key] as Dictionary
+	var spr: Sprite2D = actor.get("sprite", null) as Sprite2D
+	var hit_btn: Button = actor.get("hit_btn", null) as Button
+	var badge_btn: Button = actor.get("badge_btn", null) as Button
+	return {
+		"slot": slot_key,
+		"kind": str(actor.get("kind", "")),
+		"sprite_path": str(actor.get("sprite_path", "")),
+		"has_texture": spr != null and is_instance_valid(spr) and spr.texture != null,
+		"texture_path": spr.texture.resource_path if (spr != null and is_instance_valid(spr) and spr.texture != null) else "",
+		"x": float(actor.get("x", 0.0)),
+		"hit_btn": hit_btn,
+		"badge_btn": badge_btn,
+		"badge_text": badge_btn.text if (badge_btn != null and is_instance_valid(badge_btn)) else "",
+	}
 
 
 func _tick_passing_bonus_cart(delta: float) -> void:
-	if _btn_passing_cart == null:
-		return
 	if _passing_cart_active:
-		var spd: float = 96.0 if _passing_cart_type == "pigeon" else 68.0
-		_passing_cart_x -= spd * delta
-		_btn_passing_cart.position.x = _passing_cart_x
-		if _passing_cart_x < -160.0:
+		if not _has_active_event_actor("passing_cart"):
 			_passing_cart_active = false
 			_active_cart_token = ""
-			_btn_passing_cart.visible = false
 			_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
 	else:
 		_passing_cart_cooldown -= delta
@@ -4438,21 +5049,24 @@ func _on_passing_cart_tapped() -> void:
 	_passing_cart_active = false
 	var claim_token: String = _active_cart_token
 	_active_cart_token = ""
-	if _btn_passing_cart != null:
-		_btn_passing_cart.visible = false
+	var kind: String = _passing_cart_type
+	var claim_pos: Vector2 = _play_animated_event_claim_fx_and_exit("passing_cart", kind)
 	_passing_cart_cooldown = randf_range(PASSING_CART_MIN_SEC, PASSING_CART_MAX_SEC)
 
 	var res: Dictionary = NetworkService.claim_passing_cart_reward("", false, Callable(), claim_token, false)
 	if not bool(res.get("ok", false)):
 		return
+	if kind == "police":
+		_play_sfx("whistle")
 	_apply_passing_cart_effects(res)
+	_spawn_floating_text(_get_event_funny_claim_text(kind), claim_pos + Vector2(-72.0, -54.0), Color("#FDE047"), 14, 1.35)
 
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null:
 		if vfx.has_method("play_screen_flash"):
 			vfx.call("play_screen_flash", Color("#fde047"), 0.42, 0.28)
 		if vfx.has_method("spawn_hud_magnet_orbs") and int(res.get("cash_gained", 0)) > 0:
-			vfx.call("spawn_hud_magnet_orbs", Vector2(260.0, 140.0), true, 4)
+			vfx.call("spawn_hud_magnet_orbs", claim_pos, true, 4)
 
 	_last_cart_reward_type = str(res.get("reward_type", ""))
 	_last_cart_claim_token = claim_token

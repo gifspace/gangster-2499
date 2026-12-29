@@ -277,6 +277,9 @@ func _create_default_state() -> Dictionary:
 		"wave9_reroll_ready_ts": 0,
 		"mock_level_snapshots": [],
 		"gang_crew": {},
+		"deployed_crew_ids": [],
+		"soi_mercenary_pool": [],
+		"hired_mercenary_ids": [],
 		"steal_consecutive_count": 0,
 		"wanted_posters": [],
 		"boss_farm_mode": false,
@@ -874,12 +877,14 @@ func recalculate_stats() -> Dictionary:
 	stats["bonus_stats"] = bonus_stats_map
 	stats["stat_milestone_mults"] = stat_milestone_mults
 
-	# 5f-2. Patch F: Gang Crew passive contributions (Win Moto Cash mult, Fortune Teller Crit & Shard boost)
+	# 5f-2. Patch F/J: Gang Crew passive contributions (only from actively deployed 3/5 NPC crew)
 	var win_power: Dictionary = get_crew_power("crew_win_moto")
 	var fortune_power: Dictionary = get_crew_power("crew_fortune_teller")
-	stats["crew_cash_mult"] = float(win_power.get("cash_bonus_pct", win_power.get("secondary_value", 0.0)))
-	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0))
-	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0))
+	var win_active: bool = bool(win_power.get("deployed", false))
+	var fortune_active: bool = bool(fortune_power.get("deployed", false))
+	stats["crew_cash_mult"] = float(win_power.get("cash_bonus_pct", win_power.get("secondary_value", 0.0))) if win_active else 0.0
+	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0)) if fortune_active else 0.0
+	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0)) if fortune_active else 0.0
 
 	# 5g. Patch E/K: Concrete combat conversions, Player Max HP & AURA Tank/CDR Stat
 	var player_lv: int = maxi(int(state.get("level", 1)), 1)
@@ -6116,10 +6121,17 @@ func get_stat_milestone_multiplier(stat_key: String) -> int:
 	return ConfigManager.compute_milestone_multiplier(lv)
 
 
+const MAX_DEPLOYED_NPC_CREW := 3
+const MAX_HIRED_MERCENARIES := 2
+const MERCENARY_CONTRACT_SEC := 7200
+const MERCENARY_BID_STEP_MULT := 1.20
+
+
 func _ensure_gang_crew_initialized() -> void:
 	var raw_var: Variant = state.get("gang_crew", {})
 	var crew_dict: Dictionary = raw_var as Dictionary if raw_var is Dictionary else {}
 	var changed: bool = not (raw_var is Dictionary)
+	var hired_ids: Array[String] = []
 	for member in ConfigManager.get_gang_crew_members():
 		var cid: String = str(member.get("id", ""))
 		if cid.is_empty():
@@ -6132,8 +6144,100 @@ func _ensure_gang_crew_initialized() -> void:
 			(entry_var as Dictionary)["level"] = 0
 			crew_dict[cid] = entry_var
 			changed = true
+		if int((crew_dict[cid] as Dictionary).get("level", 0)) > 0:
+			hired_ids.append(cid)
 	if changed:
 		state["gang_crew"] = crew_dict
+
+	# Patch J: Ensure deployed_crew_ids holds valid hired crew capped at MAX_DEPLOYED_NPC_CREW (3)
+	var raw_dep: Variant = state.get("deployed_crew_ids", null)
+	var dep_clean: Array[String] = []
+	var had_dep_key: bool = (raw_dep is Array)
+	if had_dep_key:
+		for item in (raw_dep as Array):
+			var sid: String = str(item).strip_edges()
+			if hired_ids.has(sid) and not dep_clean.has(sid) and dep_clean.size() < MAX_DEPLOYED_NPC_CREW:
+				dep_clean.append(sid)
+	# Auto-migrate legacy saves: if player has hired crew and never configured deployed list yet
+	if not had_dep_key and not hired_ids.is_empty():
+		for sid in hired_ids:
+			if dep_clean.size() < MAX_DEPLOYED_NPC_CREW:
+				dep_clean.append(sid)
+	if not had_dep_key or (raw_dep as Array).size() != dep_clean.size():
+		state["deployed_crew_ids"] = dep_clean
+
+
+func get_deployed_crew_ids() -> Array[String]:
+	_ensure_gang_crew_initialized()
+	var out: Array[String] = []
+	var raw: Variant = state.get("deployed_crew_ids", [])
+	if raw is Array:
+		for v in (raw as Array):
+			var sid: String = str(v).strip_edges()
+			if not sid.is_empty() and not out.has(sid) and out.size() < MAX_DEPLOYED_NPC_CREW:
+				out.append(sid)
+	return out
+
+
+func is_crew_deployed(crew_id: String) -> bool:
+	return get_deployed_crew_ids().has(crew_id) and get_crew_level(crew_id) > 0
+
+
+func get_deployed_crew_members() -> Array[Dictionary]:
+	var dep_ids: Array[String] = get_deployed_crew_ids()
+	var out: Array[Dictionary] = []
+	for cid in dep_ids:
+		var info: Dictionary = get_crew_power(cid)
+		if bool(info.get("hired", false)):
+			out.append(info)
+			if out.size() >= MAX_DEPLOYED_NPC_CREW:
+				break
+	return out
+
+
+func set_crew_deployed(crew_id: String, should_deploy: bool) -> Dictionary:
+	_ensure_gang_crew_initialized()
+	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
+	if def.is_empty():
+		return {"ok": false, "reason": "unknown_crew"}
+	if get_crew_level(crew_id) <= 0:
+		return {"ok": false, "reason": "not_hired"}
+
+	var dep_ids: Array[String] = get_deployed_crew_ids()
+	var currently_dep: bool = dep_ids.has(crew_id)
+	if should_deploy:
+		if not currently_dep:
+			if dep_ids.size() >= MAX_DEPLOYED_NPC_CREW:
+				return {
+					"ok": false,
+					"reason": "slots_full",
+					"max_slots": MAX_DEPLOYED_NPC_CREW,
+					"deployed_ids": dep_ids,
+					"message_th": "ช่องลงสนามลูกน้องเต็ม %d/%d แล้ว! กด [พักตัว] คนอื่นก่อนนะ" % [dep_ids.size(), MAX_DEPLOYED_NPC_CREW],
+				}
+			dep_ids.append(crew_id)
+	else:
+		if currently_dep:
+			dep_ids.erase(crew_id)
+
+	state["deployed_crew_ids"] = dep_ids
+	recalculate_stats()
+	save_game()
+	EventBus.gang_crew_changed.emit((state.get("gang_crew", {}) as Dictionary).duplicate(true))
+	var cname: String = str(def.get("name", crew_id))
+	return {
+		"ok": true,
+		"crew_id": crew_id,
+		"name": cname,
+		"deployed": dep_ids.has(crew_id),
+		"deployed_count": dep_ids.size(),
+		"max_slots": MAX_DEPLOYED_NPC_CREW,
+		"deployed_ids": dep_ids,
+	}
+
+
+func toggle_crew_deploy(crew_id: String) -> Dictionary:
+	return set_crew_deployed(crew_id, not is_crew_deployed(crew_id))
 
 
 func get_crew_level(crew_id: String) -> int:
@@ -6247,7 +6351,7 @@ func _compute_crew_metrics_at_level(def: Dictionary, lv: int) -> Dictionary:
 func get_crew_power(crew_id: String) -> Dictionary:
 	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
 	if def.is_empty():
-		return {"ok": false, "hired": false, "level": 0, "milestone_mult": 1, "effective_value": 0.0, "secondary_value": 0.0}
+		return {"ok": false, "hired": false, "deployed": false, "level": 0, "milestone_mult": 1, "effective_value": 0.0, "secondary_value": 0.0}
 	var lv: int = get_crew_level(crew_id)
 	var cur_m: Dictionary = _compute_crew_metrics_at_level(def, lv)
 	var next_m: Dictionary = _compute_crew_metrics_at_level(def, lv + 1)
@@ -6266,6 +6370,7 @@ func get_crew_power(crew_id: String) -> Dictionary:
 		"short_tag": str(def.get("short_tag", "ลูกน้อง")),
 		"interval_sec": float(def.get("interval_sec", 4.5)),
 		"hired": lv > 0,
+		"deployed": lv > 0 and get_deployed_crew_ids().has(crew_id),
 		"level": lv,
 		"milestone_mult": int(cur_m["milestone_mult"]),
 		"breakthrough_count": int(cur_m["breakthrough_count"]),
@@ -6328,6 +6433,13 @@ func upgrade_crew_member(crew_id: String) -> Dictionary:
 	crew_dict[crew_id] = {"level": new_lv}
 	state["gang_crew"] = crew_dict
 
+	# Auto-deploy newly hired crew if an active slot (< 3) is open
+	if prev_lv == 0:
+		var dep_ids: Array[String] = get_deployed_crew_ids()
+		if not dep_ids.has(crew_id) and dep_ids.size() < MAX_DEPLOYED_NPC_CREW:
+			dep_ids.append(crew_id)
+			state["deployed_crew_ids"] = dep_ids
+
 	add_cash(-cost)
 	recalculate_stats()
 	var power_info: Dictionary = get_crew_power(crew_id)
@@ -6352,6 +6464,7 @@ func upgrade_crew_member(crew_id: String) -> Dictionary:
 		"name": cname,
 		"prev_level": prev_lv,
 		"new_level": new_lv,
+		"deployed": bool(power_info.get("deployed", false)),
 		"cost_paid": cost,
 		"next_cost": get_crew_upgrade_cost(crew_id),
 		"milestone_hit": milestone_hit,
@@ -6368,11 +6481,412 @@ func set_crew_level_for_test(crew_id: String, target_level: int) -> Dictionary:
 		return {"ok": false, "reason": "unknown_crew"}
 	_ensure_gang_crew_initialized()
 	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
-	crew_dict[crew_id] = {"level": maxi(target_level, 0)}
+	var prev_lv: int = get_crew_level(crew_id)
+	var clamped_lv: int = maxi(target_level, 0)
+	crew_dict[crew_id] = {"level": clamped_lv}
 	state["gang_crew"] = crew_dict
+	var dep_ids: Array[String] = get_deployed_crew_ids()
+	if clamped_lv > 0 and prev_lv == 0 and not dep_ids.has(crew_id) and dep_ids.size() < MAX_DEPLOYED_NPC_CREW:
+		dep_ids.append(crew_id)
+		state["deployed_crew_ids"] = dep_ids
+	elif clamped_lv == 0 and dep_ids.has(crew_id):
+		dep_ids.erase(crew_id)
+		state["deployed_crew_ids"] = dep_ids
 	recalculate_stats()
 	EventBus.gang_crew_changed.emit(crew_dict.duplicate(true))
 	return get_crew_power(crew_id)
+
+
+# --- Patch J: 2-Slot Bidding Hired Soi Mercenaries ("ประมูลเช่ามือปืนในซอย") ---
+
+const RIVAL_BOSS_NAMES_2499: Array[String] = [
+	"เฮียหมู ตรอกจันทน์",
+	"เจ๊ติ๋ม บางลำพู",
+	"เสี่ยเปี๊ยก เยาวราช",
+	"โก๋จ๊อด วงเวียนใหญ่",
+	"ป๋าแหลม ท่าเตียน",
+]
+
+
+func _ensure_soi_mercenaries_initialized() -> void:
+	var raw_pool: Variant = state.get("soi_mercenary_pool", [])
+	if raw_pool is Array and not (raw_pool as Array).is_empty():
+		_prune_expired_mercenaries()
+		return
+
+	var soi_id: String = str(state.get("soi_id", "ซอย 1"))
+	var default_pool: Array = [
+		{
+			"id": "merc_dao_saphanphut",
+			"name": "ดาว สะพานพุทธ",
+			"soi_id": soi_id,
+			"tier": 3,
+			"level": 14,
+			"gender": "female",
+			"base_face_id": "face_base_07",
+			"base_hair_id": "hair_base_14",
+			"weapon_id": "wp_gold_sandal",
+			"drip_id": "dr_floral_shirt",
+			"combat_style": "ranged",
+			"power": 1240,
+			"dps": 48,
+			"interval_sec": 3.2,
+			"current_bid": 1500,
+			"employer_id": "npc_boss_1",
+			"employer_name": "โก๋จ๊อด วงเวียนใหญ่",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+		{
+			"id": "merc_pu_bottlebomb",
+			"name": "ปุ๊ ระเบิดขวด",
+			"soi_id": soi_id,
+			"tier": 3,
+			"level": 18,
+			"gender": "male",
+			"base_face_id": "face_base_04",
+			"base_hair_id": "hair_base_08",
+			"weapon_id": "wp_glass_bottle",
+			"drip_id": "dr_denim_vest",
+			"combat_style": "ranged",
+			"power": 1420,
+			"dps": 56,
+			"interval_sec": 3.4,
+			"current_bid": 2000,
+			"employer_id": "npc_boss_2",
+			"employer_name": "เฮียหมู ตรอกจันทน์",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+		{
+			"id": "merc_dam_esso",
+			"name": "ดำ เอสโซ่",
+			"soi_id": soi_id,
+			"tier": 3,
+			"level": 21,
+			"gender": "male",
+			"base_face_id": "face_base_02",
+			"base_hair_id": "hair_base_06",
+			"weapon_id": "wp_brass_knuckles",
+			"drip_id": "dr_leather_jacket",
+			"combat_style": "melee",
+			"power": 1680,
+			"dps": 64,
+			"interval_sec": 3.1,
+			"current_bid": 2600,
+			"employer_id": "npc_boss_3",
+			"employer_name": "เสี่ยเปี๊ยก เยาวราช",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+		{
+			"id": "merc_daeng_bireley",
+			"name": "แดง ไบเล่ย์",
+			"soi_id": soi_id,
+			"tier": 4,
+			"level": 28,
+			"gender": "male",
+			"base_face_id": "face_base_01",
+			"base_hair_id": "hair_base_03",
+			"weapon_id": "wp_barbed_bat",
+			"drip_id": "dr_rayban_2499",
+			"combat_style": "melee",
+			"power": 2150,
+			"dps": 82,
+			"interval_sec": 2.9,
+			"current_bid": 3800,
+			"employer_id": "npc_boss_4",
+			"employer_name": "เจ๊ติ๋ม บางลำพู",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+		{
+			"id": "merc_je_muay",
+			"name": "เจ๊หมวย เยาวราช",
+			"soi_id": soi_id,
+			"tier": 4,
+			"level": 32,
+			"gender": "female",
+			"base_face_id": "face_base_09",
+			"base_hair_id": "hair_base_17",
+			"weapon_id": "wp_gold_guitar",
+			"drip_id": "dr_aviator_shades",
+			"combat_style": "ranged",
+			"power": 2480,
+			"dps": 94,
+			"interval_sec": 3.0,
+			"current_bid": 4800,
+			"employer_id": "npc_boss_5",
+			"employer_name": "ป๋าแหลม ท่าเตียน",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+		{
+			"id": "merc_suea_banglamphu",
+			"name": "เสือ บางลำพู",
+			"soi_id": soi_id,
+			"tier": 5,
+			"level": 42,
+			"gender": "male",
+			"base_face_id": "face_base_06",
+			"base_hair_id": "hair_base_11",
+			"weapon_id": "wp_port_katana",
+			"drip_id": "dr_white_silk_suit",
+			"combat_style": "melee",
+			"power": 3250,
+			"dps": 128,
+			"interval_sec": 2.7,
+			"current_bid": 6800,
+			"employer_id": "npc_boss_1",
+			"employer_name": "เสี่ยเปี๊ยก เยาวราช",
+			"contract_expires_ts": 0,
+			"player_paid_cash": 0,
+		},
+	]
+	state["soi_mercenary_pool"] = default_pool
+	if not (state.get("hired_mercenary_ids", null) is Array):
+		state["hired_mercenary_ids"] = []
+
+
+func _prune_expired_mercenaries() -> void:
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var raw_pool: Variant = state.get("soi_mercenary_pool", [])
+	if not (raw_pool is Array):
+		return
+	var pool: Array = raw_pool as Array
+	var raw_hired: Variant = state.get("hired_mercenary_ids", [])
+	var hired: Array = (raw_hired as Array).duplicate() if (raw_hired is Array) else []
+	var changed: bool = false
+
+	for entry_v in pool:
+		if not (entry_v is Dictionary):
+			continue
+		var entry: Dictionary = entry_v as Dictionary
+		var mid: String = str(entry.get("id", ""))
+		if str(entry.get("employer_id", "")) == "player":
+			var exp_ts: int = int(entry.get("contract_expires_ts", 0))
+			if exp_ts > 0 and now_ts >= exp_ts:
+				entry["employer_id"] = "free_agent"
+				entry["employer_name"] = "ว่างงานหน้าซอย"
+				entry["contract_expires_ts"] = 0
+				entry["player_paid_cash"] = 0
+				if hired.has(mid):
+					hired.erase(mid)
+				changed = true
+
+	var clean_hired: Array = []
+	for hid in hired:
+		var sid: String = str(hid)
+		var is_valid: bool = false
+		for entry_v in pool:
+			if entry_v is Dictionary and str((entry_v as Dictionary).get("id", "")) == sid and str((entry_v as Dictionary).get("employer_id", "")) == "player":
+				is_valid = true
+				break
+		if is_valid and not clean_hired.has(sid) and clean_hired.size() < MAX_HIRED_MERCENARIES:
+			clean_hired.append(sid)
+		else:
+			changed = true
+
+	if changed:
+		state["soi_mercenary_pool"] = pool
+		state["hired_mercenary_ids"] = clean_hired
+
+
+func get_mercenary_next_bid_cost(merc_id: String) -> int:
+	_ensure_soi_mercenaries_initialized()
+	var pool: Array = state.get("soi_mercenary_pool", []) as Array
+	for entry_v in pool:
+		if entry_v is Dictionary and str((entry_v as Dictionary).get("id", "")) == merc_id:
+			var cur_bid: int = maxi(int((entry_v as Dictionary).get("current_bid", 1000)), 100)
+			return maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
+	return 0
+
+
+func get_soi_mercenary_pool() -> Array[Dictionary]:
+	_ensure_soi_mercenaries_initialized()
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var out: Array[Dictionary] = []
+	var pool: Array = state.get("soi_mercenary_pool", []) as Array
+	for entry_v in pool:
+		if not (entry_v is Dictionary):
+			continue
+		var d: Dictionary = (entry_v as Dictionary).duplicate(true)
+		var cur_bid: int = maxi(int(d.get("current_bid", 1000)), 100)
+		d["next_bid_cost"] = maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
+		d["is_hired_by_player"] = (str(d.get("employer_id", "")) == "player")
+		var exp_ts: int = int(d.get("contract_expires_ts", 0))
+		d["remaining_sec"] = maxi(exp_ts - now_ts, 0) if d["is_hired_by_player"] else 0
+		out.append(d)
+	return out
+
+
+func get_hired_mercenaries() -> Array[Dictionary]:
+	_ensure_soi_mercenaries_initialized()
+	var hired_ids: Array = state.get("hired_mercenary_ids", []) as Array
+	var pool_list: Array[Dictionary] = get_soi_mercenary_pool()
+	var out: Array[Dictionary] = []
+	for hid in hired_ids:
+		var sid: String = str(hid)
+		for entry in pool_list:
+			if str(entry.get("id", "")) == sid and bool(entry.get("is_hired_by_player", false)):
+				out.append(entry)
+				break
+		if out.size() >= MAX_HIRED_MERCENARIES:
+			break
+	return out
+
+
+func bid_hire_mercenary(merc_id: String) -> Dictionary:
+	_ensure_soi_mercenaries_initialized()
+	var pool: Array = state.get("soi_mercenary_pool", []) as Array
+	var target_idx: int = -1
+	for i in range(pool.size()):
+		if pool[i] is Dictionary and str((pool[i] as Dictionary).get("id", "")) == merc_id:
+			target_idx = i
+			break
+	if target_idx < 0:
+		return {"ok": false, "reason": "unknown_mercenary"}
+
+	var entry: Dictionary = pool[target_idx] as Dictionary
+	var hired_ids: Array = (state.get("hired_mercenary_ids", []) as Array).duplicate()
+	var already_mine: bool = (str(entry.get("employer_id", "")) == "player") and hired_ids.has(merc_id)
+	if not already_mine and hired_ids.size() >= MAX_HIRED_MERCENARIES:
+		return {
+			"ok": false,
+			"reason": "slots_full",
+			"max_slots": MAX_HIRED_MERCENARIES,
+			"message_th": "ช่องมือปืนรับจ้างเต็ม %d/%d แล้ว! ปลดสัญญาคนเก่าก่อนประมูลใหม่" % [hired_ids.size(), MAX_HIRED_MERCENARIES],
+		}
+
+	var cur_bid: int = maxi(int(entry.get("current_bid", 1000)), 100)
+	var bid_cost: int = maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
+	var cur_cash: int = int(state.get("cash", 0))
+	if cur_cash < bid_cost:
+		return {
+			"ok": false,
+			"reason": "not_enough_cash",
+			"cost": bid_cost,
+			"message_th": "Cash ไม่พอบิดแย่งตัว! (ต้องใช้ %d Cash)" % bid_cost,
+		}
+
+	var prev_boss: String = str(entry.get("employer_name", "คู่แข่งในซอย"))
+	var player_name: String = str(state.get("player_name", "พี่เท่ซอย 1"))
+	var now_ts: int = int(Time.get_unix_time_from_system())
+
+	add_cash(-bid_cost)
+	entry["current_bid"] = bid_cost
+	entry["employer_id"] = "player"
+	entry["employer_name"] = player_name
+	entry["contract_expires_ts"] = now_ts + MERCENARY_CONTRACT_SEC
+	entry["player_paid_cash"] = bid_cost
+	pool[target_idx] = entry
+	state["soi_mercenary_pool"] = pool
+
+	if not hired_ids.has(merc_id):
+		hired_ids.append(merc_id)
+	state["hired_mercenary_ids"] = hired_ids
+
+	progress_daily_quest("dq_spend", 1)
+	save_game()
+
+	var mname: String = str(entry.get("name", merc_id))
+	var drama_msg: String = "🔥 %s ทุ่มเงิน %d Cash แย่งตัว [%s] มาช่วยตีซอย!" % [player_name, bid_cost, mname]
+	EventBus.post_auto_log(drama_msg, "bidding")
+	EventBus.mercenaries_changed.emit(get_hired_mercenaries())
+	EventBus.gang_crew_changed.emit((state.get("gang_crew", {}) as Dictionary).duplicate(true))
+	EventBus.bidding_updated.emit()
+
+	return {
+		"ok": true,
+		"mercenary_id": merc_id,
+		"name": mname,
+		"bid_paid": bid_cost,
+		"prev_employer": prev_boss,
+		"contract_expires_ts": int(entry["contract_expires_ts"]),
+		"hired_count": hired_ids.size(),
+		"max_slots": MAX_HIRED_MERCENARIES,
+		"drama_message": drama_msg,
+	}
+
+
+func release_mercenary(merc_id: String) -> Dictionary:
+	_ensure_soi_mercenaries_initialized()
+	var pool: Array = state.get("soi_mercenary_pool", []) as Array
+	var hired_ids: Array = (state.get("hired_mercenary_ids", []) as Array).duplicate()
+	if not hired_ids.has(merc_id):
+		return {"ok": false, "reason": "not_hired"}
+	hired_ids.erase(merc_id)
+	state["hired_mercenary_ids"] = hired_ids
+	for i in range(pool.size()):
+		if pool[i] is Dictionary and str((pool[i] as Dictionary).get("id", "")) == merc_id:
+			var e: Dictionary = pool[i] as Dictionary
+			e["employer_id"] = "free_agent"
+			e["employer_name"] = "ว่างงานหน้าซอย"
+			e["contract_expires_ts"] = 0
+			e["player_paid_cash"] = 0
+			pool[i] = e
+			break
+	state["soi_mercenary_pool"] = pool
+	save_game()
+	EventBus.mercenaries_changed.emit(get_hired_mercenaries())
+	EventBus.gang_crew_changed.emit((state.get("gang_crew", {}) as Dictionary).duplicate(true))
+	EventBus.bidding_updated.emit()
+	return {"ok": true, "mercenary_id": merc_id, "hired_count": hired_ids.size()}
+
+
+func simulate_rival_mercenary_outbid(force_merc_id: String = "") -> Dictionary:
+	_ensure_soi_mercenaries_initialized()
+	var hired_ids: Array = (state.get("hired_mercenary_ids", []) as Array).duplicate()
+	if hired_ids.is_empty():
+		return {"ok": false, "reason": "no_hired_mercenaries"}
+
+	var target_id: String = force_merc_id if (not force_merc_id.is_empty() and hired_ids.has(force_merc_id)) else str(hired_ids[randi() % hired_ids.size()])
+	var pool: Array = state.get("soi_mercenary_pool", []) as Array
+	var target_idx: int = -1
+	for i in range(pool.size()):
+		if pool[i] is Dictionary and str((pool[i] as Dictionary).get("id", "")) == target_id:
+			target_idx = i
+			break
+	if target_idx < 0:
+		return {"ok": false, "reason": "unknown_mercenary"}
+
+	var entry: Dictionary = pool[target_idx] as Dictionary
+	var prev_bid: int = maxi(int(entry.get("current_bid", 1000)), 100)
+	var refund_cash: int = maxi(int(entry.get("player_paid_cash", prev_bid)), prev_bid)
+	var rival_bid: int = maxi(int(ceil(float(prev_bid) * MERCENARY_BID_STEP_MULT)), prev_bid + 100)
+	var rival_boss: String = RIVAL_BOSS_NAMES_2499[randi() % RIVAL_BOSS_NAMES_2499.size()]
+
+	entry["current_bid"] = rival_bid
+	entry["employer_id"] = "rival_%d" % (randi() % 900 + 100)
+	entry["employer_name"] = rival_boss
+	entry["contract_expires_ts"] = 0
+	entry["player_paid_cash"] = 0
+	pool[target_idx] = entry
+	state["soi_mercenary_pool"] = pool
+
+	hired_ids.erase(target_id)
+	state["hired_mercenary_ids"] = hired_ids
+
+	# Refund player's Cash so they can immediately bid back!
+	add_cash(refund_cash)
+	save_game()
+
+	var mname: String = str(entry.get("name", target_id))
+	var drama_msg: String = "⚡ %s เกทับ %d Cash ฉกตัว [%s] ออกจากแก๊งคุณ! (คืนเงิน %d Cash ให้แล้ว)" % [rival_boss, rival_bid, mname, refund_cash]
+	EventBus.post_auto_log(drama_msg, "bidding")
+	EventBus.mercenaries_changed.emit(get_hired_mercenaries())
+	EventBus.gang_crew_changed.emit((state.get("gang_crew", {}) as Dictionary).duplicate(true))
+	EventBus.bidding_updated.emit()
+
+	return {
+		"ok": true,
+		"mercenary_id": target_id,
+		"name": mname,
+		"rival_boss": rival_boss,
+		"rival_bid": rival_bid,
+		"refunded_cash": refund_cash,
+		"drama_message": drama_msg,
+	}
 
 
 func set_stat_level_for_test(stat_key: String, target_level: int) -> int:

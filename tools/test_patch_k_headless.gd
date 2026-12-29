@@ -268,14 +268,12 @@ func _test_4_crew_and_merc_overhead_damage(save_mgr: Node) -> void:
 		front["max_hp"] = 50000.0
 		front["hp"] = 50000.0
 
-	var crew_checks: Array[Dictionary] = [
+	var batch_1: Array[Dictionary] = [
 		{"id": "crew_somtum_auntie", "tag": "พิษ", "col": Color("#4ADE80")},
 		{"id": "crew_tech_student", "tag": "ไฟ", "col": Color("#FB923C")},
 		{"id": "crew_oliang_kid", "tag": "เย็น", "col": Color("#38BDF8")},
-		{"id": "crew_win_moto", "tag": "ชน!", "col": Color("#FACC15")},
-		{"id": "crew_fortune_teller", "tag": "สาป", "col": Color("#C084FC")},
 	]
-	for chk in crew_checks:
+	for chk in batch_1:
 		var cid: String = str(chk["id"])
 		var res: Dictionary = patrol.call("trigger_crew_attack_for_test", cid, true) as Dictionary
 		var fl: Label = patrol.floating_text_layer.get_node_or_null("CrewDmgFloat_%s" % cid) as Label
@@ -283,9 +281,44 @@ func _test_4_crew_and_merc_overhead_damage(save_mgr: Node) -> void:
 		var ok_pos: bool = fl != null and crew_n != null and absf((fl.position.x + 30.0) - crew_n.position.x) <= 12.0 and fl.position.y < crew_n.position.y
 		_assert(bool(res.get("ok", false)) and fl != null and fl.text.contains(str(chk["tag"])) and ok_pos, "Crew %s spawns '%s' damage directly above its head" % [cid, fl.text if fl != null else "null"])
 
-	# Test Hired Mercenary / Sidekick overhead Gold damage popup
-	var merc_lbl: Label = patrol.call("_spawn_crew_overhead_damage", "hired_merc", 420.0, "", Color("#FDE047")) as Label
-	_assert(merc_lbl != null and merc_lbl.text == "-420" and (merc_lbl.get_meta("crew_dmg_color") as Color).is_equal_approx(Color("#FDE047")), "Hired Mercenary spawns Gold '-420' overhead damage popup")
+	# Swap in crew_win_moto & crew_fortune_teller into active 3-NPC formation (Patch J 3+2 rule)
+	var net_svc: Node = root.get_node_or_null("/root/NetworkService")
+	if net_svc != null:
+		net_svc.call("toggle_crew_deploy", "crew_oliang_kid")
+		net_svc.call("toggle_crew_deploy", "crew_somtum_auntie")
+		net_svc.call("toggle_crew_deploy", "crew_win_moto")
+		net_svc.call("toggle_crew_deploy", "crew_fortune_teller")
+	else:
+		save_mgr.call("toggle_crew_deploy", "crew_oliang_kid")
+		save_mgr.call("toggle_crew_deploy", "crew_somtum_auntie")
+		save_mgr.call("toggle_crew_deploy", "crew_win_moto")
+		save_mgr.call("toggle_crew_deploy", "crew_fortune_teller")
+	await process_frame
+
+	var batch_2: Array[Dictionary] = [
+		{"id": "crew_win_moto", "tag": "ชน!", "col": Color("#FACC15")},
+		{"id": "crew_fortune_teller", "tag": "สาป", "col": Color("#C084FC")},
+	]
+	for chk in batch_2:
+		var cid: String = str(chk["id"])
+		var res: Dictionary = patrol.call("trigger_crew_attack_for_test", cid, true) as Dictionary
+		var fl: Label = patrol.floating_text_layer.get_node_or_null("CrewDmgFloat_%s" % cid) as Label
+		var crew_n: Node2D = patrol.call("_find_crew_sprite_node", cid) as Node2D
+		var ok_pos: bool = fl != null and crew_n != null and absf((fl.position.x + 30.0) - crew_n.position.x) <= 12.0 and fl.position.y < crew_n.position.y
+		_assert(bool(res.get("ok", false)) and fl != null and fl.text.contains(str(chk["tag"])) and ok_pos, "Crew %s spawns '%s' damage directly above its head" % [cid, fl.text if fl != null else "null"])
+
+	# Test real Hired Soi Mercenary overhead Gold damage popup (Patch J + Patch K integration)
+	if net_svc != null:
+		net_svc.call("bid_hire_mercenary", "merc_daeng_bireley")
+		await process_frame
+		var merc_atk: Dictionary = patrol.call("trigger_mercenary_attack_for_test", "merc_daeng_bireley") as Dictionary
+		var merc_fl: Label = patrol.floating_text_layer.get_node_or_null("CrewDmgFloat_merc_daeng_bireley") as Label
+		var merc_node: Node2D = patrol.call("_find_crew_sprite_node", "merc_daeng_bireley") as Node2D
+		var merc_ok: bool = bool(merc_atk.get("ok", false)) and merc_fl != null and merc_node != null and (merc_fl.get_meta("crew_dmg_color") as Color).is_equal_approx(Color("#FDE047")) and merc_fl.position.y < merc_node.position.y
+		_assert(merc_ok, "Hired Soi Mercenary spawns Gold '%s' overhead damage above its head" % (merc_fl.text if merc_fl != null else "null"))
+	else:
+		var merc_lbl: Label = patrol.call("_spawn_crew_overhead_damage", "hired_merc", 420.0, "", Color("#FDE047")) as Label
+		_assert(merc_lbl != null and merc_lbl.text == "-420" and (merc_lbl.get_meta("crew_dmg_color") as Color).is_equal_approx(Color("#FDE047")), "Hired Mercenary spawns Gold '-420' overhead damage popup")
 
 	patrol.queue_free()
 

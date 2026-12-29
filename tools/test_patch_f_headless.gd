@@ -163,7 +163,7 @@ func _run_tests() -> void:
 	root.add_child(patrol_inst)
 	await process_frame
 
-	_assert(int(patrol_inst.call("get_visible_crew_sprite_count")) == 5, "All 5 hired Gang Crew mini-sprites visible behind player in SoiPatrolTab")
+	_assert(int(patrol_inst.call("get_visible_crew_sprite_count")) == 3, "Max 3 deployed Gang Crew mini-sprites visible behind player in SoiPatrolTab (Patch J 3+2 rule)")
 
 	# Boss Farm Mode toggle: fail Wave 10 Boss (timeout) -> enters Farm Mode looping Waves 1-8 + glowing challenge button
 	patrol_inst.call("challenge_stage_boss")

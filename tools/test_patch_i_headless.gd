@@ -323,7 +323,7 @@ func _run_suite() -> void:
 	for cid in expected_base_costs.keys():
 		save.call("set_crew_level_for_test", cid, 5)
 	await process_frame
-	_assert(int(patrol.call("get_visible_crew_sprite_count")) == 5, "All 5 hired crew sprites visible on street combat lane")
+	_assert(int(patrol.call("get_visible_crew_sprite_count")) == 3, "Max 3 deployed NPC crew sprites visible on street combat lane (Patch J 3+2 rule)")
 
 	# Prepare a sturdy test enemy entity on the lane so it survives all 5 elemental tests
 	var enemies_arr: Array = patrol.get("_active_enemies") as Array

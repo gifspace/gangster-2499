@@ -1478,7 +1478,9 @@
         "passive_value": 0.0,
         "passive_desc_th": "ใส่สบายเดินซอยคล่องตัว",
         "vfx_tag": "drip_basic",
-        "icon_path": "res://assets/items/drip/dr_white_tee_2499.webp"
+        "icon_path": "res://assets/items/drip/dr_white_tee_2499.webp",
+        "drip_slot": "body",
+        "overlay_path": "res://assets/items/drip/dr_white_tee_2499.webp"
       },
       {
         "id": "dr_rubber_flipflops",
@@ -1494,7 +1496,9 @@
         "passive_value": 0.0,
         "passive_desc_th": "วิ่งหนีสายตรวจได้ไว",
         "vfx_tag": "drip_basic",
-        "icon_path": "res://assets/items/drip/dr_rubber_flipflops.webp"
+        "icon_path": "res://assets/items/drip/dr_rubber_flipflops.webp",
+        "drip_slot": "footwear",
+        "overlay_path": "res://assets/items/drip/dr_rubber_flipflops.webp"
       },
       {
         "id": "dr_floral_shirt",
@@ -1510,7 +1514,9 @@
         "passive_value": 0.0,
         "passive_desc_th": "เท่สะดุดตาทุกงานวัด",
         "vfx_tag": "drip_retro",
-        "icon_path": "res://assets/items/drip/dr_floral_shirt.webp"
+        "icon_path": "res://assets/items/drip/dr_floral_shirt.webp",
+        "drip_slot": "body",
+        "overlay_path": "res://assets/items/drip/dr_floral_shirt.webp"
       },
       {
         "id": "dr_canvas_kicks",
@@ -1526,7 +1532,9 @@
         "passive_value": 0.0,
         "passive_desc_th": "ก้าวยาววิ่งซิ่งประจำซอย",
         "vfx_tag": "drip_retro",
-        "icon_path": "res://assets/items/drip/dr_canvas_kicks.webp"
+        "icon_path": "res://assets/items/drip/dr_canvas_kicks.webp",
+        "drip_slot": "footwear",
+        "overlay_path": "res://assets/items/drip/dr_canvas_kicks.webp"
       },
       {
         "id": "dr_aviator_shades",
@@ -1542,7 +1550,9 @@
         "passive_value": 0.15,
         "passive_desc_th": "มองทันแมวจร/อีกา แม่นขึ้น +15%",
         "vfx_tag": "drip_shades",
-        "icon_path": "res://assets/items/drip/dr_aviator_shades.webp"
+        "icon_path": "res://assets/items/drip/dr_aviator_shades.webp",
+        "drip_slot": "glasses",
+        "overlay_path": "res://assets/items/drip/dr_aviator_shades.webp"
       },
       {
         "id": "dr_denim_vest",
@@ -1558,7 +1568,9 @@
         "passive_value": 0.08,
         "passive_desc_th": "หลบหลีกการโจมตี +8%",
         "vfx_tag": "drip_jacket",
-        "icon_path": "res://assets/items/drip/dr_denim_vest.webp"
+        "icon_path": "res://assets/items/drip/dr_denim_vest.webp",
+        "drip_slot": "body",
+        "overlay_path": "res://assets/items/drip/dr_denim_vest.webp"
       },
       {
         "id": "dr_rayban_2499",
@@ -1575,7 +1587,9 @@
         "passive_value": 0.35,
         "passive_desc_th": "แม่นยำสูงปรี๊ด จับทางแมวจร/อีกาดำ +35%",
         "vfx_tag": "drip_rayban_glint",
-        "icon_path": "res://assets/items/drip/dr_rayban_2499.webp"
+        "icon_path": "res://assets/items/drip/dr_rayban_2499.webp",
+        "drip_slot": "glasses",
+        "overlay_path": "res://assets/items/drip/dr_rayban_2499.webp"
       },
       {
         "id": "dr_street_sneakers",
@@ -1591,7 +1605,9 @@
         "passive_value": 0.15,
         "passive_desc_th": "ลดคูลดาวน์ขโมยลง 15%",
         "vfx_tag": "drip_sneakers_spark",
-        "icon_path": "res://assets/items/drip/dr_street_sneakers.webp"
+        "icon_path": "res://assets/items/drip/dr_street_sneakers.webp",
+        "drip_slot": "footwear",
+        "overlay_path": "res://assets/items/drip/dr_street_sneakers.webp"
       },
       {
         "id": "dr_leather_jacket",
@@ -1607,7 +1623,9 @@
         "passive_value": 0.2,
         "passive_desc_th": "พลิ้วหลบหมัดศัตรู +20%",
         "vfx_tag": "drip_jamesdean_aura",
-        "icon_path": "res://assets/items/drip/dr_leather_jacket.webp"
+        "icon_path": "res://assets/items/drip/dr_leather_jacket.webp",
+        "drip_slot": "body",
+        "overlay_path": "res://assets/items/drip/dr_leather_jacket.webp"
       },
       {
         "id": "dr_boss_loafers",
@@ -1623,7 +1641,9 @@
         "passive_value": 0.3,
         "passive_desc_th": "เดินซอยและเคลียร์เวฟไวขึ้น +30%",
         "vfx_tag": "drip_loafers_dash",
-        "icon_path": "res://assets/items/drip/dr_boss_loafers.webp"
+        "icon_path": "res://assets/items/drip/dr_boss_loafers.webp",
+        "drip_slot": "footwear",
+        "overlay_path": "res://assets/items/drip/dr_boss_loafers.webp"
       },
       {
         "id": "dr_white_silk_suit",
@@ -1639,7 +1659,9 @@
         "passive_value": 0.15,
         "passive_desc_th": "ออร่าเจ้าพ่อพระนคร เพิ่มค่าสถานะทั้งหมด +15%",
         "vfx_tag": "drip_white_suit_glow",
-        "icon_path": "res://assets/items/drip/dr_white_silk_suit.webp"
+        "icon_path": "res://assets/items/drip/dr_white_silk_suit.webp",
+        "drip_slot": "body",
+        "overlay_path": "res://assets/items/drip/dr_white_silk_suit.webp"
       },
       {
         "id": "dr_emperor_sandals",
@@ -1655,7 +1677,9 @@
         "passive_value": 2.0,
         "passive_desc_th": "ปาช้างดาวคู่ x2 + ความเร็วโจมตีสูงสุด!",
         "vfx_tag": "drip_emperor_sandals",
-        "icon_path": "res://assets/items/drip/dr_emperor_sandals.webp"
+        "icon_path": "res://assets/items/drip/dr_emperor_sandals.webp",
+        "drip_slot": "footwear",
+        "overlay_path": "res://assets/items/drip/dr_emperor_sandals.webp"
       },
       {
         "id": "fx_old_bicycle",

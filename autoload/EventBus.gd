@@ -114,6 +114,8 @@ signal milestone_x2_reached(target_type: String, target_id: String, level: int, 
 @warning_ignore("unused_signal")
 signal gang_crew_changed(crew_state: Dictionary)
 @warning_ignore("unused_signal")
+signal mercenaries_changed(hired_mercenaries: Array)
+@warning_ignore("unused_signal")
 signal wanted_poster_posted(poster: Dictionary)
 @warning_ignore("unused_signal")
 signal wanted_bounty_claimed(bounty: Dictionary)

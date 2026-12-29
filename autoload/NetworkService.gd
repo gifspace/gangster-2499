@@ -287,6 +287,58 @@ func upgrade_crew_member(crew_id: String, callback: Callable = Callable()) -> Di
 	return pending
 
 
+func toggle_crew_deploy(crew_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.toggle_crew_deploy(crew_id)
+		_finish("crew/toggle_deploy", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "crew_id": crew_id}
+	_finish("crew/toggle_deploy", false, pending, callback)
+	return pending
+
+
+func get_soi_mercenary_pool() -> Array[Dictionary]:
+	if USE_MOCK:
+		return SaveManager.get_soi_mercenary_pool()
+	return SaveManager.get_soi_mercenary_pool()
+
+
+func get_hired_mercenaries() -> Array[Dictionary]:
+	if USE_MOCK:
+		return SaveManager.get_hired_mercenaries()
+	return SaveManager.get_hired_mercenaries()
+
+
+func bid_hire_mercenary(merc_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.bid_hire_mercenary(merc_id)
+		_finish("mercenary/bid", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "merc_id": merc_id}
+	_finish("mercenary/bid", false, pending, callback)
+	return pending
+
+
+func release_mercenary(merc_id: String, callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.release_mercenary(merc_id)
+		_finish("mercenary/release", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "merc_id": merc_id}
+	_finish("mercenary/release", false, pending, callback)
+	return pending
+
+
+func simulate_rival_mercenary_outbid(force_merc_id: String = "", callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.simulate_rival_mercenary_outbid(force_merc_id)
+		_finish("mercenary/rival_outbid", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured", "merc_id": force_merc_id}
+	_finish("mercenary/rival_outbid", false, pending, callback)
+	return pending
+
+
 func post_wanted_poster(poster_data: Dictionary = {}, callback: Callable = Callable()) -> Dictionary:
 	if USE_MOCK:
 		var poster: Dictionary = SaveManager.create_wanted_poster(poster_data)
