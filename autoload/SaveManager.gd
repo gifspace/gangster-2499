@@ -483,7 +483,12 @@ func reset_save() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		var abs_path: String = ProjectSettings.globalize_path(SAVE_PATH)
 		DirAccess.remove_absolute(abs_path)
+	if FileAccess.file_exists(CUSTOM_FACE_SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(CUSTOM_FACE_SAVE_PATH))
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("try { if (window.localStorage) window.localStorage.clear(); if (window.sessionStorage) window.sessionStorage.clear(); } catch (e) {}")
 	state = _create_default_state()
+	_ensure_day6_social_data()
 	recalculate_stats()
 	save_game()
 	_emit_full_sync()
@@ -6147,6 +6152,37 @@ func set_current_stage(stage_num: int) -> int:
 	save_game()
 	EventBus.stage_changed.emit(target)
 	return target
+
+
+func debug_refill_steal_stamina() -> Dictionary:
+	var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
+	var steal_max: int = maxi(int(stamina_cfg.get("steal_max", 10)), 10)
+	var now_ts: int = int(Time.get_unix_time_from_system())
+	var stamina_dict: Dictionary = state.get("stamina", {}) as Dictionary
+	stamina_dict["steal_current"] = steal_max
+	stamina_dict["steal_last_ts"] = now_ts
+	state["stamina"] = stamina_dict
+	state["steal_cooldown_end_ts"] = 0.0
+	save_game()
+	_emit_stamina_sync()
+	EventBus.post_auto_log("[DBG] เติมแต้มล้วงเต็ม %d/%d และรีเซ็ตคูลดาวน์แล้ว!" % [steal_max, steal_max], "debug")
+	return get_stamina_snapshot()
+
+
+func debug_skip_stages(delta_stages: int = 5) -> int:
+	var target: int = maxi(get_current_stage() + maxi(delta_stages, 1), 1)
+	var st: int = set_current_stage(target)
+	EventBus.post_auto_log("[DBG] ข้ามด่าน +%d -> Stage %d แล้ว!" % [delta_stages, st], "debug")
+	return st
+
+
+func debug_unlock_all_stages(max_stage: int = 50) -> int:
+	var target_high: int = maxi(get_highest_unlocked_stage(), maxi(max_stage, 50))
+	state["highest_stage"] = target_high
+	save_game()
+	EventBus.badges_refresh_requested.emit()
+	EventBus.post_auto_log("[DBG] ปลดล็อกทุกด่าน (Stage 1–%d) พร้อมเลือกฟาร์มใน [เลือกด่าน]!" % target_high, "debug")
+	return target_high
 
 
 func select_stage_for_farming(stage_num: int) -> Dictionary:

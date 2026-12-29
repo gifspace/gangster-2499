@@ -69,6 +69,7 @@ var _promotion_modal: Control = null
 var _item_detail_modal: Control = null
 var _codex_encyclopedia: Control = null
 var _feature_unlock_modal: Control = null
+var _debug_modal: Control = null
 var _daily_quests_layer: CanvasLayer = null
 var _daily_quests_modal: Control = null
 var _quest_toast_layer: CanvasLayer = null
@@ -124,7 +125,7 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
-	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia, _feature_unlock_modal]:
+	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia, _feature_unlock_modal, _debug_modal]:
 		if modal_ref != null and is_instance_valid(modal_ref):
 			modal_ref.queue_free()
 	if _daily_quests_layer != null and is_instance_valid(_daily_quests_layer):
@@ -138,6 +139,8 @@ func _exit_tree() -> void:
 	_promotion_modal = null
 	_item_detail_modal = null
 	_codex_encyclopedia = null
+	_feature_unlock_modal = null
+	_debug_modal = null
 	_daily_quests_layer = null
 	_daily_quests_modal = null
 	_quest_toast_layer = null
@@ -632,6 +635,7 @@ func _connect_signals() -> void:
 	EventBus.open_daily_quests_requested.connect(open_daily_quests_modal)
 	EventBus.daily_quest_completed.connect(_on_daily_quest_completed_toast)
 	EventBus.hud_currency_pop_requested.connect(_on_hud_currency_pop)
+	EventBus.reset_save_requested.connect(_on_reset_save_pressed)
 
 
 func _on_open_character_subtab_requested(subtab_id: String) -> void:
@@ -979,15 +983,274 @@ func _update_stamina_label() -> void:
 
 
 func _on_debug_toggle_pressed() -> void:
-	debug_bar_panel.visible = not debug_bar_panel.visible
+	if _debug_modal != null and is_instance_valid(_debug_modal) and _debug_modal.visible:
+		close_debug_dev_modal()
+	else:
+		open_debug_dev_modal()
+
+
+func get_debug_dev_modal() -> Control:
+	return _debug_modal
+
+
+func close_debug_dev_modal() -> void:
+	if _debug_modal != null and is_instance_valid(_debug_modal):
+		_debug_modal.visible = false
+	if debug_bar_panel != null:
+		debug_bar_panel.visible = false
+
+
+func _close_all_modals_for_reset() -> void:
+	close_debug_dev_modal()
+	for modal_ref in [_shop_modal, _black_market_panel, _welcome_back_modal, _amulet_inspect_modal, _promotion_modal, _item_detail_modal, _codex_encyclopedia, _feature_unlock_modal, _daily_quests_modal]:
+		if modal_ref != null and is_instance_valid(modal_ref):
+			modal_ref.visible = false
+	var vfx: Node = get_node_or_null("/root/VfxManager")
+	if vfx != null and vfx.has_method("get_modal_layer"):
+		var ml: Node = vfx.call("get_modal_layer") as Node
+		if ml != null:
+			var info_m: Control = ml.get_node_or_null("InfoPopupModal") as Control
+			if info_m != null and is_instance_valid(info_m):
+				info_m.visible = false
+
+
+func open_debug_dev_modal() -> Control:
+	if _debug_modal == null or not is_instance_valid(_debug_modal):
+		_debug_modal = _build_debug_dev_modal()
+	_attach_to_modal_layer(_debug_modal, 98)
+	_debug_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_debug_modal.visible = true
+	_refresh_debug_modal_status()
+	return _debug_modal
+
+
+func _refresh_debug_modal_status(custom_msg: String = "") -> void:
+	if _debug_modal == null or not is_instance_valid(_debug_modal):
+		return
+	var lbl: Label = _debug_modal.find_child("DbgStatusLabel", true, false) as Label
+	if lbl == null:
+		return
+	var stam: Dictionary = SaveManager.get_stamina_snapshot()
+	var base_info: String = "Stage %d (สูงสุด %d) | Cash %s | Gems %d | ล้วง %d/%d" % [
+		SaveManager.get_current_stage(),
+		SaveManager.get_highest_unlocked_stage(),
+		UIStyle2499.format_cash_compact(int(SaveManager.state.get("cash", 0))),
+		int(SaveManager.state.get("gems", 0)),
+		int(stam.get("steal_current", 0)),
+		int(stam.get("steal_max", 10)),
+	]
+	lbl.text = custom_msg + "\n" + base_info if not custom_msg.is_empty() else base_info
+
+
+func _build_debug_dev_modal() -> Control:
+	var overlay := ColorRect.new()
+	overlay.name = "DebugDevModal"
+	overlay.color = Color(0.05, 0.04, 0.04, 0.82)
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+
+	var card := PanelContainer.new()
+	card.name = "DebugDevCard"
+	card.custom_minimum_size = Vector2(492.0, 0.0)
+	UIStyle2499.apply_panel(card, "modal")
+	center.add_child(card)
+
+	var margin := MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 14)
+	margin.add_theme_constant_override("margin_right", 14)
+	margin.add_theme_constant_override("margin_top", 12)
+	margin.add_theme_constant_override("margin_bottom", 14)
+	card.add_child(margin)
+
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	margin.add_child(vb)
+
+	# Title row
+	var hdr := HBoxContainer.new()
+	hdr.add_theme_constant_override("separation", 8)
+	vb.add_child(hdr)
+
+	var title_lbl := Label.new()
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.text = "DBG • โหมดผู้พัฒนา (2499 Dev Tools)"
+	title_lbl.add_theme_font_size_override("font_size", 18)
+	title_lbl.add_theme_color_override("font_color", COLOR_CRIMSON)
+	hdr.add_child(title_lbl)
+
+	var btn_x := Button.new()
+	btn_x.name = "BtnDbgCloseX"
+	btn_x.text = "X"
+	btn_x.custom_minimum_size = Vector2(36, 36)
+	UIStyle2499.apply_button(btn_x, "dark_wood", 14)
+	btn_x.pressed.connect(close_debug_dev_modal)
+	hdr.add_child(btn_x)
+
+	# Status bar
+	var status_lbl := Label.new()
+	status_lbl.name = "DbgStatusLabel"
+	status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status_lbl.add_theme_font_size_override("font_size", 12)
+	status_lbl.add_theme_color_override("font_color", COLOR_DARK)
+	vb.add_child(status_lbl)
+
+	# Prominent Red Reset Save button
+	var btn_reset_big := Button.new()
+	btn_reset_big.name = "BtnDbgModalResetSave"
+	btn_reset_big.text = "เริ่มต้นใหม่ / Reset Save"
+	btn_reset_big.custom_minimum_size = Vector2(0, 48)
+	UIStyle2499.apply_button(btn_reset_big, "crimson", 16)
+	btn_reset_big.pressed.connect(func() -> void:
+		_play_sfx("ui_click")
+		_on_reset_save_pressed()
+	)
+	vb.add_child(btn_reset_big)
+
+	# Core Dev Actions (2-column grid)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	vb.add_child(grid)
+
+	var core_specs: Array[Dictionary] = [
+		{"name": "BtnDbgAdd100kCash", "label": "+100K Cash", "variant": "gold", "cb": _dbg_add_100k_cash},
+		{"name": "BtnDbgAdd500Gems", "label": "+500 Gems", "variant": "blue", "cb": _dbg_add_500_gems},
+		{"name": "BtnDbgRefillSteal", "label": "เติมแต้มล้วง 10/10", "variant": "gold", "cb": _dbg_refill_steal},
+		{"name": "BtnDbgSkip5Stages", "label": "ข้าม +5 ด่าน", "variant": "purple", "cb": _dbg_skip_5_stages},
+		{"name": "BtnDbgSpawnBoss", "label": "เสกบอสทันที", "variant": "crimson", "cb": _dbg_spawn_boss},
+		{"name": "BtnDbgUnlockAllStages", "label": "ปลดล็อกทุกด่าน", "variant": "blue", "cb": _dbg_unlock_all_stages},
+	]
+	for spec in core_specs:
+		var b := Button.new()
+		b.name = str(spec["name"])
+		b.text = str(spec["label"])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 44)
+		UIStyle2499.apply_button(b, str(spec["variant"]), 14)
+		var cb: Callable = spec["cb"] as Callable
+		b.pressed.connect(func() -> void:
+			_play_sfx("ui_click")
+			cb.call()
+		)
+		grid.add_child(b)
+
+	# Secondary QA tools row
+	var extra_grid := GridContainer.new()
+	extra_grid.columns = 3
+	extra_grid.add_theme_constant_override("h_separation", 6)
+	extra_grid.add_theme_constant_override("v_separation", 6)
+	vb.add_child(extra_grid)
+
+	var extra_specs: Array[Dictionary] = [
+		{"name": "BtnDbgAddExp1h", "label": "+1 ชม. EXP", "variant": "cream", "cb": _on_add_exp_pressed},
+		{"name": "BtnDbgRandomItem", "label": "+สุ่มไอเทม", "variant": "cream", "cb": _on_add_random_item_pressed},
+		{"name": "BtnDbgGrant4Kit", "label": "+ชุด 4 หมวด", "variant": "cream", "cb": _dbg_grant_4kit_close},
+		{"name": "BtnDbgGrantMythic", "label": "เสกพระ MYTHIC", "variant": "cream", "cb": _on_debug_grant_mythic_amulet},
+		{"name": "BtnDbgHotTime", "label": "สลับ Hot-Time", "variant": "cream", "cb": _dbg_cycle_hot_time},
+		{"name": "BtnDbgResetCD", "label": "รีเซ็ต CD", "variant": "cream", "cb": _dbg_reset_all_cd},
+	]
+	for espec in extra_specs:
+		var eb := Button.new()
+		eb.name = str(espec["name"])
+		eb.text = str(espec["label"])
+		eb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		eb.custom_minimum_size = Vector2(0, 34)
+		UIStyle2499.apply_button(eb, str(espec["variant"]), 12)
+		var ecb: Callable = espec["cb"] as Callable
+		eb.pressed.connect(func() -> void:
+			_play_sfx("ui_click")
+			ecb.call()
+			_refresh_debug_modal_status()
+		)
+		extra_grid.add_child(eb)
+
+	var btn_close := Button.new()
+	btn_close.name = "BtnDbgCloseBottom"
+	btn_close.text = "ปิดหน้าต่าง DBG"
+	btn_close.custom_minimum_size = Vector2(0, 42)
+	UIStyle2499.apply_button(btn_close, "dark_wood", 14)
+	btn_close.pressed.connect(close_debug_dev_modal)
+	vb.add_child(btn_close)
+
+	return overlay
+
+
+func _dbg_add_100k_cash() -> void:
+	SaveManager.add_cash(100000)
+	_refresh_hud()
+	_refresh_debug_modal_status("เพิ่มเงิน +100,000 Cash แล้ว!")
+
+
+func _dbg_add_500_gems() -> void:
+	SaveManager.add_gems(500)
+	_refresh_hud()
+	_refresh_debug_modal_status("เพิ่มเพชร +500 Gems แล้ว!")
+
+
+func _dbg_refill_steal() -> void:
+	SaveManager.debug_refill_steal_stamina()
+	_refresh_hud()
+	if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+		_active_sub_scene.call("refresh_all")
+	_refresh_debug_modal_status("เติมแต้มล้วงเต็ม 10/10 และล้างคูลดาวน์แล้ว!")
+
+
+func _dbg_skip_5_stages() -> void:
+	var st: int = SaveManager.debug_skip_stages(5)
+	_refresh_hud()
+	if _active_sub_scene != null:
+		if _active_sub_scene.has_method("refresh_all"):
+			_active_sub_scene.call("refresh_all")
+		if _active_sub_scene.has_method("_spawn_wave"):
+			_active_sub_scene.call("_spawn_wave", 1)
+	_refresh_debug_modal_status("ข้ามไปยัง Stage %d เรียบร้อย!" % st)
+
+
+func _dbg_spawn_boss() -> void:
+	if _active_tab_id != "soi_patrol" or _active_sub_scene == null or not is_instance_valid(_active_sub_scene):
+		_select_tab("soi_patrol")
+	if _active_sub_scene != null and is_instance_valid(_active_sub_scene) and _active_sub_scene.has_method("challenge_stage_boss"):
+		_active_sub_scene.call("challenge_stage_boss")
+	close_debug_dev_modal()
+
+
+func _dbg_unlock_all_stages() -> void:
+	var high: int = SaveManager.debug_unlock_all_stages(50)
+	_refresh_hud()
+	if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+		_active_sub_scene.call("refresh_all")
+	_refresh_debug_modal_status("ปลดล็อกทุกด่าน (Stage 1–%d) แล้ว!" % high)
+
+
+func _dbg_grant_4kit_close() -> void:
+	close_debug_dev_modal()
+	_on_debug_grant_4cat_kit()
+
+
+func _dbg_cycle_hot_time() -> void:
+	SaveManager.cycle_debug_hot_time()
+	_refresh_debug_modal_status("สลับเหตุการณ์ Hot-Time แล้ว!")
+
+
+func _dbg_reset_all_cd() -> void:
+	SaveManager.reset_all_activity_cooldowns()
+	if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
+		_active_sub_scene.call("refresh_all")
+	_refresh_debug_modal_status("รีเซ็ตคูลดาวน์กิจกรรมทั้งหมดแล้ว!")
 
 
 func _on_add_cash_pressed() -> void:
-	SaveManager.add_cash(1000)
+	SaveManager.add_cash(100000)
 
 
 func _on_add_gems_pressed() -> void:
-	SaveManager.add_gems(100)
+	SaveManager.add_gems(500)
 
 
 func _on_add_exp_pressed() -> void:
@@ -995,8 +1258,10 @@ func _on_add_exp_pressed() -> void:
 
 
 func _on_reset_save_pressed() -> void:
+	_close_all_modals_for_reset()
 	SaveManager.reset_save()
 	_refresh_hud()
+	_refresh_notification_badges()
 	_update_placeholder_body()
 	if _active_sub_scene != null and _active_sub_scene.has_method("refresh_all"):
 		_active_sub_scene.call("refresh_all")

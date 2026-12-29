@@ -69,10 +69,49 @@ const HELP_TOPICS: Dictionary = {
 @onready var bullets_box: VBoxContainer = %BulletsBox
 @onready var btn_close: Button = %BtnClose
 
+var _btn_reset_game: Button = null
+var _reset_confirm_armed: bool = false
+
 
 func _ready() -> void:
 	_apply_theme()
+	_ensure_reset_button()
 	btn_close.pressed.connect(_on_close_pressed)
+
+
+func _ensure_reset_button() -> void:
+	if _btn_reset_game != null and is_instance_valid(_btn_reset_game):
+		return
+	var parent_vb: Node = btn_close.get_parent() if btn_close != null else null
+	if parent_vb == null:
+		return
+	_btn_reset_game = Button.new()
+	_btn_reset_game.name = "BtnHelpResetGame"
+	_btn_reset_game.custom_minimum_size = Vector2(0, 42)
+	_btn_reset_game.text = "เริ่มเกมใหม่ (Reset)"
+	UIStyle2499.apply_button(_btn_reset_game, "dark_wood", 14)
+	_btn_reset_game.pressed.connect(_on_reset_game_pressed)
+	parent_vb.add_child(_btn_reset_game)
+	parent_vb.move_child(_btn_reset_game, btn_close.get_index())
+
+
+func _reset_confirm_state() -> void:
+	_reset_confirm_armed = false
+	if _btn_reset_game != null and is_instance_valid(_btn_reset_game):
+		_btn_reset_game.text = "เริ่มเกมใหม่ (Reset)"
+		UIStyle2499.apply_button(_btn_reset_game, "dark_wood", 14)
+
+
+func _on_reset_game_pressed() -> void:
+	if not _reset_confirm_armed:
+		_reset_confirm_armed = true
+		if _btn_reset_game != null and is_instance_valid(_btn_reset_game):
+			_btn_reset_game.text = "ยืนยันลบเซฟ & เริ่มใหม่? (แตะอีกครั้ง)"
+			UIStyle2499.apply_button(_btn_reset_game, "crimson", 14)
+		return
+	_reset_confirm_state()
+	visible = false
+	EventBus.reset_save_requested.emit()
 
 
 func _apply_theme() -> void:
@@ -85,6 +124,8 @@ func _apply_theme() -> void:
 
 
 func open_topic(topic_id: String) -> void:
+	_ensure_reset_button()
+	_reset_confirm_state()
 	var data: Dictionary = HELP_TOPICS.get(topic_id, HELP_TOPICS["patrol"]) as Dictionary
 	title_label.text = str(data.get("title", "คู่มือการเล่น 2499"))
 	subtitle_label.text = str(data.get("subtitle", ""))
@@ -129,6 +170,7 @@ func open_topic(topic_id: String) -> void:
 
 
 func _on_close_pressed() -> void:
+	_reset_confirm_state()
 	visible = false
 
 

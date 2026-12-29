@@ -175,28 +175,31 @@ func _mount_patrol_modals_on_top_layer() -> void:
 
 
 func _setup_quick_bag_bar() -> void:
-	var parent_vbox: Node = patrol_stage_panel.get_parent()
-	if parent_vbox == null or parent_vbox.get_node_or_null("StreetQuickBar") != null:
+	var header_vbox: Node = get_node_or_null("%PatrolHeaderVBox")
+	if header_vbox == null:
+		header_vbox = patrol_stage_panel.get_parent()
+	if header_vbox == null or header_vbox.get_node_or_null("StreetQuickBar") != null:
 		return
 	var row := HBoxContainer.new()
 	row.name = "StreetQuickBar"
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.clip_contents = true
+	row.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.custom_minimum_size = Vector2(0, 44)
+	row.clip_contents = false
 	row.add_theme_constant_override("separation", 5)
-	parent_vbox.add_child(row)
-	parent_vbox.move_child(row, patrol_stage_panel.get_index())
+	header_vbox.add_child(row)
 
 	_quick_bag_btn = Button.new()
 	_quick_bag_btn.name = "BtnQuickBag"
 	_quick_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quick_bag_btn.custom_minimum_size = Vector2(0, 48)
+	_quick_bag_btn.custom_minimum_size = Vector2(0, 44)
 	_quick_bag_btn.clip_text = true
 	_quick_bag_btn.text = "กระเป๋า"
 	var bag_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_NAV_BAG)
 	if bag_tex != null:
 		_quick_bag_btn.icon = bag_tex
 		_quick_bag_btn.expand_icon = true
-		_quick_bag_btn.add_theme_constant_override("icon_max_width", 24)
+		_quick_bag_btn.add_theme_constant_override("icon_max_width", 22)
 	UIStyle2499.apply_button(_quick_bag_btn, "crimson", 14)
 	_quick_bag_btn.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
@@ -223,14 +226,14 @@ func _setup_quick_bag_bar() -> void:
 	var btn_codex := Button.new()
 	btn_codex.name = "BtnQuickCodex"
 	btn_codex.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	btn_codex.custom_minimum_size = Vector2(0, 48)
+	btn_codex.custom_minimum_size = Vector2(0, 44)
 	btn_codex.clip_text = true
 	btn_codex.text = "สมุด 52 ชิ้น"
 	var cdx_tex: Texture2D = UIStyle2499.load_tex(UIStyle2499.TEX_ICON_CODEX)
 	if cdx_tex != null:
 		btn_codex.icon = cdx_tex
 		btn_codex.expand_icon = true
-		btn_codex.add_theme_constant_override("icon_max_width", 22)
+		btn_codex.add_theme_constant_override("icon_max_width", 20)
 	UIStyle2499.apply_button(btn_codex, "blue", 14)
 	btn_codex.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
@@ -240,7 +243,7 @@ func _setup_quick_bag_bar() -> void:
 
 	var btn_bm := Button.new()
 	btn_bm.name = "BtnQuickMarket"
-	btn_bm.custom_minimum_size = Vector2(88, 48)
+	btn_bm.custom_minimum_size = Vector2(88, 44)
 	btn_bm.clip_text = true
 	btn_bm.text = "ตลาดมืด"
 	UIStyle2499.apply_button(btn_bm, "purple", 14)
@@ -252,7 +255,7 @@ func _setup_quick_bag_bar() -> void:
 
 	var btn_help_q := Button.new()
 	btn_help_q.name = "BtnQuickHelpPatrol"
-	btn_help_q.custom_minimum_size = Vector2(44, 48)
+	btn_help_q.custom_minimum_size = Vector2(44, 44)
 	btn_help_q.text = "?"
 	UIStyle2499.apply_button(btn_help_q, "gold", 16)
 	var info_script: GDScript = load("res://scenes/common/info_popup_modal.gd") as GDScript
@@ -266,15 +269,19 @@ func _refresh_quick_bag_badge() -> void:
 
 
 func _setup_daily_quest_tracker_bar() -> void:
-	var parent_vbox: Node = patrol_stage_panel.get_parent()
-	if parent_vbox == null or parent_vbox.get_node_or_null("DailyQuestTrackerBar") != null:
+	var header_vbox: Node = get_node_or_null("%PatrolHeaderVBox")
+	if header_vbox == null:
+		header_vbox = patrol_stage_panel.get_parent()
+	if header_vbox == null or header_vbox.get_node_or_null("DailyQuestTrackerBar") != null:
 		return
 	_quest_tracker_panel = PanelContainer.new()
 	_quest_tracker_panel.name = "DailyQuestTrackerBar"
 	_quest_tracker_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_quest_tracker_panel.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1C1917"), Color("#F59E0B"), 6, 2, 2, 2, 2, 6.0, 4.0, 6.0, 4.0, Vector2(1, 1), Color("#111111")))
-	parent_vbox.add_child(_quest_tracker_panel)
-	parent_vbox.move_child(_quest_tracker_panel, patrol_stage_panel.get_index())
+	_quest_tracker_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_quest_tracker_panel.custom_minimum_size = Vector2(0, 36)
+	_quest_tracker_panel.clip_contents = false
+	_quest_tracker_panel.add_theme_stylebox_override("panel", UIStyle2499.make_arcade_box(Color("#1C1917"), Color("#F59E0B"), 6, 2, 2, 2, 2, 6.0, 3.0, 6.0, 3.0, Vector2(1, 1), Color("#111111")))
+	header_vbox.add_child(_quest_tracker_panel)
 
 	var hb := HBoxContainer.new()
 	hb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -284,7 +291,7 @@ func _setup_daily_quest_tracker_bar() -> void:
 	_quest_tracker_open_btn = Button.new()
 	_quest_tracker_open_btn.name = "BtnStreetDailyQuest"
 	_quest_tracker_open_btn.text = "ภารกิจ"
-	_quest_tracker_open_btn.custom_minimum_size = Vector2(76, 30)
+	_quest_tracker_open_btn.custom_minimum_size = Vector2(74, 28)
 	UIStyle2499.apply_button(_quest_tracker_open_btn, "gold", 12)
 	_quest_tracker_open_btn.pressed.connect(func() -> void:
 		_play_sfx("ui_click")
@@ -328,7 +335,7 @@ func _setup_daily_quest_tracker_bar() -> void:
 	_quest_tracker_go_btn = Button.new()
 	_quest_tracker_go_btn.name = "BtnQuestTrackerAction"
 	_quest_tracker_go_btn.text = "ไปทำ!"
-	_quest_tracker_go_btn.custom_minimum_size = Vector2(88, 30)
+	_quest_tracker_go_btn.custom_minimum_size = Vector2(86, 28)
 	UIStyle2499.apply_button(_quest_tracker_go_btn, "blue", 12)
 	_quest_tracker_go_btn.pressed.connect(_on_quest_tracker_action_pressed)
 	hb.add_child(_quest_tracker_go_btn)
@@ -616,28 +623,8 @@ func _on_stage_changed_bg(new_stage: int) -> void:
 	_apply_stage_background(new_stage, true)
 
 
-const BG_SEAM_OVERLAP := 52.0
-const BG_FEATHER_SHADER_CODE := """
-shader_type canvas_item;
-uniform float fade_u = 0.088;
-void fragment() {
-	vec4 c = texture(TEXTURE, UV);
-	float edge_a = smoothstep(0.0, fade_u, UV.x);
-	COLOR = vec4(c.rgb, c.a * edge_a);
-}
-"""
-
-var _bg_feather_mat: ShaderMaterial = null
-
-
-func _get_bg_feather_material() -> ShaderMaterial:
-	if _bg_feather_mat == null:
-		var sh := Shader.new()
-		sh.code = BG_FEATHER_SHADER_CODE
-		_bg_feather_mat = ShaderMaterial.new()
-		_bg_feather_mat.shader = sh
-		_bg_feather_mat.set_shader_parameter("fade_u", BG_SEAM_OVERLAP / (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP))
-	return _bg_feather_mat
+const STAGE_BG_HEIGHT := 376.0
+const BG_TILE_BLEED_PX := 1.5
 
 
 func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
@@ -654,19 +641,19 @@ func _apply_stage_background(stage_num: int, show_banner: bool = false) -> void:
 		if bg_tex != null:
 			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
 			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
-			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP) / tex_w
+			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_TILE_BLEED_PX) / tex_w
 			var crop_y: float = maxf(tex_h * 0.28, 0.0)
 			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
-			var scale_y: float = 396.0 / maxf(crop_h, 1.0)
-			var fmat: ShaderMaterial = _get_bg_feather_material()
-			for spr in _bg_tile_sprites:
+			var scale_y: float = STAGE_BG_HEIGHT / maxf(crop_h, 1.0)
+			for i in range(_bg_tile_sprites.size()):
+				var spr: Sprite2D = _bg_tile_sprites[i]
 				if is_instance_valid(spr):
 					spr.texture = bg_tex
 					spr.region_enabled = true
 					spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 					spr.scale = Vector2(scale_x, scale_y)
-					spr.flip_h = false
-					spr.material = fmat
+					spr.flip_h = (i % 2 == 1)
+					spr.material = null
 
 	if show_banner and not prev_district.is_empty() and prev_district != district_id:
 		_show_district_transition_banner(district_name, stage_num)
@@ -729,8 +716,8 @@ func _build_parallax_street() -> void:
 	_parallax_strips.clear()
 	_bg_tile_sprites.clear()
 
-	# Patch M.1.1: Seamless non-flipped 52px edge-feathered crossfade looping for illustrated
-	# 1956 Bangkok backgrounds — ZERO mirrored Thai signs AND ZERO sharp vertical tile seam!
+	# Hotfix M.2: Seamless alternating flip_h mirroring (tile_a=false, tile_b=true)
+	# Adjacent mirrored edges match pixel-for-pixel with ZERO vertical cut seam!
 	var bg_path: String = "res://assets/bg/soi_1956_bg.webp"
 	if ResourceLoader.exists(bg_path):
 		var bg_tex: Texture2D = load(bg_path) as Texture2D
@@ -739,23 +726,24 @@ func _build_parallax_street() -> void:
 			var tile_b := Sprite2D.new()
 			var tex_w: float = maxf(float(bg_tex.get_width()), 1.0)
 			var tex_h: float = maxf(float(bg_tex.get_height()), 1.0)
-			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP) / tex_w
+			var scale_x: float = (STAGE_SCROLL_WIDTH + BG_TILE_BLEED_PX) / tex_w
 			var crop_y: float = maxf(tex_h * 0.28, 0.0)
 			var crop_h: float = minf(tex_h * 0.56, tex_h - crop_y)
-			var scale_y: float = 396.0 / maxf(crop_h, 1.0)
-			var fmat: ShaderMaterial = _get_bg_feather_material()
-			for spr in [tile_a, tile_b]:
+			var scale_y: float = STAGE_BG_HEIGHT / maxf(crop_h, 1.0)
+			var tiles: Array[Sprite2D] = [tile_a, tile_b]
+			for i in range(tiles.size()):
+				var spr: Sprite2D = tiles[i]
 				spr.texture = bg_tex
 				spr.centered = false
 				spr.region_enabled = true
 				spr.region_rect = Rect2(0.0, crop_y, tex_w, crop_h)
 				spr.scale = Vector2(scale_x, scale_y)
-				spr.flip_h = false
-				spr.material = fmat
-			tile_a.position = Vector2(-BG_SEAM_OVERLAP, 0.0)
+				spr.flip_h = (i % 2 == 1)
+				spr.material = null
+			tile_a.position = Vector2(0.0, 0.0)
 			tile_a.z_index = 0
-			tile_b.position = Vector2(STAGE_SCROLL_WIDTH - BG_SEAM_OVERLAP, 0.0)
-			tile_b.z_index = 1
+			tile_b.position = Vector2(STAGE_SCROLL_WIDTH, 0.0)
+			tile_b.z_index = 0
 			layer_sky.add_child(tile_a)
 			layer_sky.add_child(tile_b)
 			_bg_tile_sprites.append(tile_a)
@@ -764,12 +752,9 @@ func _build_parallax_street() -> void:
 				"tile_a": tile_a,
 				"tile_b": tile_b,
 				"speed_mult": 0.48,
-				"feathered": true,
 			})
-			# Subtle sidewalk curb divider between Sidewalk (passerby) & Main Road (combat lane)
-			var curb := _make_rect_poly(Rect2(0.0, 344.0, STAGE_SCROLL_WIDTH, 4.0), Color(0.24, 0.16, 0.10, 0.48))
-			layer_road.add_child(curb)
-			var lane_shade := _make_rect_poly(Rect2(0.0, 348.0, STAGE_SCROLL_WIDTH, 54.0), Color(0.10, 0.08, 0.06, 0.22))
+			# Subtle bottom foreground road grounding vignette
+			var lane_shade := _make_rect_poly(Rect2(0.0, 326.0, STAGE_SCROLL_WIDTH, 52.0), Color(0.10, 0.08, 0.06, 0.16))
 			layer_road.add_child(lane_shade)
 			_apply_stage_background(SaveManager.get_current_stage(), false)
 			return
@@ -952,21 +937,10 @@ func _update_parallax(delta: float) -> void:
 		var speed: float = PARALLAX_BASE_SPEED * float(strip["speed_mult"])
 		tile_a.position.x -= speed * delta
 		tile_b.position.x -= speed * delta
-		if bool(strip.get("feathered", false)):
-			var off_limit: float = -(STAGE_SCROLL_WIDTH + BG_SEAM_OVERLAP)
-			if tile_a.position.x <= off_limit:
-				tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
-				tile_a.z_index = 1
-				tile_b.z_index = 0
-			if tile_b.position.x <= off_limit:
-				tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
-				tile_b.z_index = 1
-				tile_a.z_index = 0
-		else:
-			if tile_a.position.x <= -STAGE_SCROLL_WIDTH:
-				tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
-			if tile_b.position.x <= -STAGE_SCROLL_WIDTH:
-				tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
+		if tile_a.position.x <= -STAGE_SCROLL_WIDTH:
+			tile_a.position.x = tile_b.position.x + STAGE_SCROLL_WIDTH
+		if tile_b.position.x <= -STAGE_SCROLL_WIDTH:
+			tile_b.position.x = tile_a.position.x + STAGE_SCROLL_WIDTH
 
 
 const MALE_HAIR_IDS: Array[String] = [
@@ -1052,11 +1026,12 @@ func get_soi_pool_size() -> int:
 
 
 const SKY_LANE_Y := 62.0
-const SIDEWALK_GROUND_Y := 186.0
+const SIDEWALK_GROUND_Y := 234.0
 const BACK_LANE_Y := SIDEWALK_GROUND_Y
 const BACK_LANE_SCALE := 0.62
-const PASSERBY_SPRITE_HEIGHT := 76.0
-const PASSERBY_HEAD_OFFSET_Y := 42.0
+const PASSERBY_FEET_OFFSET_Y := 36.0
+const PASSERBY_HEAD_OFFSET_Y := 56.0
+const PASSERBY_SPRITE_HEIGHT := 92.0
 
 var _passerby_walk_phase: float = 0.0
 var _passerby_shadow: Polygon2D = null
@@ -1085,36 +1060,36 @@ func _spawn_next_passerby() -> void:
 	_passerby_stolen_this_pass = false
 	_passerby_walk_phase = randf() * TAU
 
-	# Upper Sidewalk Lane: shadow + bright yellow/white rim glow ring so walk-by target pops cleanly from background!
+	# Sidewalk curb ground plane: soft oval ground shadow + subtle rim glow directly under shoes!
 	var sh_holder := Node2D.new()
 	sh_holder.name = "PasserbyShadowAnchor"
 	sh_holder.z_index = 0
-	sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
+	sh_holder.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + PASSERBY_FEET_OFFSET_Y)
 	passerby_root.add_child(sh_holder)
 
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null and vfx.has_method("spawn_ground_shadow"):
-		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 22.0, 7.0) as Polygon2D
+		_passerby_shadow = vfx.call("spawn_ground_shadow", sh_holder, Vector2.ZERO, 24.0, 7.5) as Polygon2D
 
 	var rim_pts: PackedVector2Array = PackedVector2Array()
 	var rim_ring_pts: PackedVector2Array = PackedVector2Array()
 	for seg in range(25):
 		var ang: float = (TAU * float(seg)) / 24.0
-		var pt := Vector2(cos(ang) * 26.0, sin(ang) * 8.5)
+		var pt := Vector2(cos(ang) * 26.0, sin(ang) * 8.0)
 		rim_pts.append(pt)
 		if seg < 24:
 			rim_ring_pts.append(pt)
 	_passerby_rim_ring = Polygon2D.new()
 	_passerby_rim_ring.name = "PasserbyRimGlow"
 	_passerby_rim_ring.polygon = rim_ring_pts
-	_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.34)
+	_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.28)
 	sh_holder.add_child(_passerby_rim_ring)
 
 	_passerby_rim_outline = Line2D.new()
 	_passerby_rim_outline.name = "PasserbyRimOutline"
 	_passerby_rim_outline.points = rim_pts
-	_passerby_rim_outline.width = 2.4
-	_passerby_rim_outline.default_color = Color(1.0, 0.98, 0.72, 0.92)
+	_passerby_rim_outline.width = 2.0
+	_passerby_rim_outline.default_color = Color(1.0, 0.98, 0.72, 0.85)
 	sh_holder.add_child(_passerby_rim_outline)
 
 	var avatar_inst: Node2D = KUNIO_AVATAR_SCENE.instantiate() as Node2D
@@ -1174,17 +1149,17 @@ func _update_passerby(delta: float) -> void:
 
 	_passerby_x -= PASSERBY_SPEED * delta
 	_passerby_walk_phase += delta * 10.5
-	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 3.5
+	var walk_bob: float = -absf(sin(_passerby_walk_phase)) * 3.0
 	_current_passerby_avatar.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + walk_bob)
 	var rim_parent: Node2D = null
 	if _passerby_rim_ring != null and is_instance_valid(_passerby_rim_ring):
 		rim_parent = _passerby_rim_ring.get_parent() as Node2D
 		var pulse: float = 0.85 + 0.15 * sin(_passerby_walk_phase * 0.7)
-		_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.28 + 0.12 * pulse)
+		_passerby_rim_ring.color = Color(1.0, 0.96, 0.52, 0.22 + 0.10 * pulse)
 	elif _passerby_shadow != null and is_instance_valid(_passerby_shadow):
 		rim_parent = _passerby_shadow.get_parent() as Node2D
 	if rim_parent != null:
-		rim_parent.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + 34.0)
+		rim_parent.position = Vector2(_passerby_x, SIDEWALK_GROUND_Y + PASSERBY_FEET_OFFSET_Y)
 
 	var stage_w: float = maxf(patrol_stage_panel.size.x, 516.0)
 	var badge_w: float = maxf(passerby_info_panel.size.x, 132.0)
@@ -1192,10 +1167,10 @@ func _update_passerby(delta: float) -> void:
 	var btn_w: float = maxf(steal_popup_button.custom_minimum_size.x, 112.0)
 	var btn_h: float = maxf(steal_popup_button.custom_minimum_size.y, 32.0)
 
-	# Patch M.1: Anchor BOTH [T3] Name and red [ล้วง!] cleanly ABOVE the walk-by character's head
-	# (offset y = -PASSERBY_SPRITE_HEIGHT - 16 from character center -> zero overlap with full character sprite!)
+	# Hotfix M.2: Walk-by character stands firmly on sidewalk curb (feet y=270);
+	# anchor [T3] Name badge and red [ล้วง!] cleanly right above their head (zero overlap with sprite).
 	var head_top_y: float = SIDEWALK_GROUND_Y - PASSERBY_HEAD_OFFSET_Y
-	var steal_btn_y: float = clampf(SIDEWALK_GROUND_Y - PASSERBY_SPRITE_HEIGHT - 16.0, 56.0, head_top_y - btn_h - 10.0)
+	var steal_btn_y: float = clampf(head_top_y - btn_h - 8.0, 56.0, head_top_y - btn_h - 6.0)
 	var head_badge_y: float = maxf(steal_btn_y - badge_h - 4.0, 32.0)
 
 	var info_x: float = clampf(_passerby_x - badge_w * 0.5, 6.0, stage_w - badge_w - 6.0)
@@ -1241,7 +1216,7 @@ func _update_passerby(delta: float) -> void:
 func get_passerby_steal_layout_metrics() -> Dictionary:
 	var av_y: float = _current_passerby_avatar.position.y if (_current_passerby_avatar != null and is_instance_valid(_current_passerby_avatar)) else SIDEWALK_GROUND_Y
 	var head_top_y: float = av_y - PASSERBY_HEAD_OFFSET_Y
-	var feet_y: float = av_y + 34.0
+	var feet_y: float = av_y + PASSERBY_FEET_OFFSET_Y
 	var btn_h: float = maxf(steal_popup_button.custom_minimum_size.y, 32.0)
 	var badge_h: float = maxf(passerby_info_panel.size.y, 22.0)
 	return {
@@ -1255,6 +1230,7 @@ func get_passerby_steal_layout_metrics() -> Dictionary:
 		"steal_btn_z": steal_popup_button.z_index,
 		"floating_text_z": floating_text_layer.z_index if floating_text_layer != null else 0,
 		"has_rim_glow": _passerby_rim_ring != null and is_instance_valid(_passerby_rim_ring),
+		"has_ground_shadow": _passerby_shadow != null and is_instance_valid(_passerby_shadow),
 	}
 
 
@@ -1781,7 +1757,7 @@ func _on_auto_log_posted(message: String, category: String) -> void:
 # ==============================================================================
 
 const COMBAT_MOVES_BAR_SCENE: PackedScene = preload("res://scenes/soi_patrol/combat_moves_bar.tscn")
-const FRONT_LANE_Y := 346.0
+const FRONT_LANE_Y := 320.0
 const PLAYER_BASE_X := 148.0
 const SWARM_STOP_BASE_X := 228.0
 const RIVAL_BOSS_STOP_X := 234.0
@@ -2195,11 +2171,11 @@ func _build_player_overhead_ui() -> void:
 	var overlay: Control = get_node_or_null("%StageOverlay") as Control
 	if overlay == null:
 		return
-	# Player hair top sits near FRONT_LANE_Y(346) - 88 = 258.
-	# Place slim 76x12 numeric HP bar cleanly above head/hair and well below Upper Sidewalk [ล้วง!] (bottom ~168).
+	# Player hair top sits near FRONT_LANE_Y(320) - 78 = 242.
+	# Place slim 76x12 numeric HP bar cleanly above head/hair and well below Sidewalk [ล้วง!] (bottom ~170).
 	_player_overhead_root = Control.new()
 	_player_overhead_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 224.0)
+	_player_overhead_root.position = Vector2(PLAYER_BASE_X - 48.0, 206.0)
 	_player_overhead_root.size = Vector2(96.0, 28.0)
 	overlay.add_child(_player_overhead_root)
 
@@ -5331,12 +5307,12 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 	# Patch L: Strict vertical lane separation
 	# Sky Lane (10%-22% -> y=42..90): Pigeon + badge
 	# Upper Sidewalk Lane (26%-44% -> y=104..180): Walk-by Soi player + [ล้วง!] AND Police/Saleng (offset horizontally when active)
-	var base_y: float = 160.0
+	var base_y: float = SIDEWALK_GROUND_Y + 4.0
 	var base_scale := Vector2(0.60, 0.60)
 	var speed: float = 68.0
 	var actor_z: int = 3
 	var hit_size := Vector2(82.0, 72.0)
-	var badge_offset := Vector2(0.0, -46.0)
+	var badge_offset := Vector2(0.0, -48.0)
 
 	match norm_kind:
 		"pigeon":
@@ -5347,19 +5323,19 @@ func _spawn_animated_event_actor(slot_key: String, kind: String, badge_text: Str
 			hit_size = Vector2(68.0, 60.0)
 			badge_offset = Vector2(0.0, 22.0)
 		"police":
-			base_y = 154.0
+			base_y = SIDEWALK_GROUND_Y + 4.0
 			base_scale = Vector2(0.54, 0.54)
 			speed = 56.0
 			actor_z = 2
 			hit_size = Vector2(68.0, 76.0)
-			badge_offset = Vector2(0.0, -46.0)
+			badge_offset = Vector2(0.0, -48.0)
 		"saleng":
-			base_y = 160.0
+			base_y = SIDEWALK_GROUND_Y + 6.0
 			base_scale = Vector2(0.60, 0.60)
 			speed = 68.0
 			actor_z = 3
 			hit_size = Vector2(84.0, 74.0)
-			badge_offset = Vector2(0.0, -48.0)
+			badge_offset = Vector2(0.0, -50.0)
 
 	var actor_root := Node2D.new()
 	actor_root.name = "PassingEventActor_%s_%s" % [slot_key, norm_kind]
@@ -5440,7 +5416,7 @@ func _sync_event_actor_controls(actor: Dictionary) -> void:
 	var hit_btn: Button = actor.get("hit_btn", null) as Button
 	var badge_btn: Button = actor.get("badge_btn", null) as Button
 	var hit_sz: Vector2 = actor.get("hit_size", Vector2(76.0, 72.0)) as Vector2
-	var badge_off: Vector2 = actor.get("badge_offset", Vector2(0.0, -46.0)) as Vector2
+	var badge_off: Vector2 = actor.get("badge_offset", Vector2(0.0, -48.0)) as Vector2
 	if hit_btn != null and is_instance_valid(hit_btn):
 		hit_btn.position = pos - hit_sz * 0.5
 	if badge_btn != null and is_instance_valid(badge_btn):
@@ -5450,11 +5426,11 @@ func _sync_event_actor_controls(actor: Dictionary) -> void:
 		var bx: float = clampf(pos.x - bw * 0.5, 6.0, maxf(6.0, stage_w - bw - 6.0))
 		var by: float = pos.y + badge_off.y - bh * 0.5
 		if kind == "pigeon":
-			# Strictly inside Sky Lane (10%-22% -> y = 40..92)
+			# Strictly inside Sky Lane (y = 42..92)
 			by = clampf(by, 42.0, 92.0 - bh)
 		else:
-			# Strictly inside Upper Sidewalk Lane (26%-44% -> y = 104..178)
-			by = clampf(by, 104.0, 178.0 - bh)
+			# Cleanly above sidewalk actors (y = 104..198)
+			by = clampf(by, 104.0, 198.0 - bh)
 			# Collect obstacle rects: passerby badge, steal button, and any other active event actor badges
 			var obstacles: Array[Rect2] = []
 			if passerby_info_panel != null and passerby_info_panel.visible:
@@ -5474,7 +5450,7 @@ func _sync_event_actor_controls(actor: Dictionary) -> void:
 					var push_left: float = obs.position.x - bw - 8.0
 					var push_down: float = obs.position.y + obs.size.y + 4.0
 					var push_up: float = obs.position.y - bh - 4.0
-					if push_down + bh <= 184.0:
+					if push_down + bh <= 198.0:
 						by = push_down
 					elif push_up >= 96.0:
 						by = push_up
@@ -5919,7 +5895,7 @@ func _update_ftue_steal_pointer(btn_pos: Vector2, btn_w: float) -> void:
 	var px: float = btn_pos.x - pw - 8.0
 	if px < 8.0:
 		px = minf(btn_pos.x + btn_w + 8.0, stage_w - pw - 8.0)
-	var py: float = clampf(btn_pos.y - 6.0, 32.0, 96.0)
+	var py: float = clampf(btn_pos.y - 6.0, 32.0, 148.0)
 	_ftue_pointer_panel.position = Vector2(px, py)
 	_ftue_pointer_panel.size = Vector2(pw, ph)
 	_ftue_pointer_panel.z_index = 46

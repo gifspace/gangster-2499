@@ -14,48 +14,49 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 script = ExtResource("1_patrol")
 
-[node name="MainScroll" type="ScrollContainer" parent="."]
+[node name="PatrolRootVBox" type="VBoxContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-horizontal_scroll_mode = 0
-
-[node name="ContentVBox" type="VBoxContainer" parent="MainScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
 theme_override_constants/separation = 3
 
-[node name="HotTimeBanner" type="PanelContainer" parent="MainScroll/ContentVBox"]
+[node name="PatrolHeaderVBox" type="VBoxContainer" parent="PatrolRootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="HotTimeBanner" type="PanelContainer" parent="PatrolRootVBox/PatrolHeaderVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="HotTimeMargin" type="MarginContainer" parent="MainScroll/ContentVBox/HotTimeBanner"]
+[node name="HotTimeMargin" type="MarginContainer" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner"]
 layout_mode = 2
 theme_override_constants/margin_left = 4
 theme_override_constants/margin_top = 1
 theme_override_constants/margin_right = 4
 theme_override_constants/margin_bottom = 1
 
-[node name="HotTimeHBox" type="HBoxContainer" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin"]
+[node name="HotTimeHBox" type="HBoxContainer" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="HotTimeTextVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+[node name="HotTimeTextVBox" type="VBoxContainer" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
 
-[node name="HotTimeTitleLabel" type="Label" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
+[node name="HotTimeTitleLabel" type="Label" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "Hot-Time: รอเหตุการณ์พิเศษ"
 text_overrun_behavior = 3
 
-[node name="HotTimeDescLabel" type="Label" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
+[node name="HotTimeDescLabel" type="Label" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox/HotTimeTextVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
@@ -63,7 +64,7 @@ theme_override_font_sizes/font_size = 10
 text = ""
 text_overrun_behavior = 3
 
-[node name="BtnDebugHotTime" type="Button" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+[node name="BtnDebugHotTime" type="Button" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(78, 24)
@@ -71,56 +72,67 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "Hot-Time"
 
-[node name="BtnHelpPatrol" type="Button" parent="MainScroll/ContentVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
+[node name="BtnHelpPatrol" type="Button" parent="PatrolRootVBox/PatrolHeaderVBox/HotTimeBanner/HotTimeMargin/HotTimeHBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(30, 26)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "?"
 
-[node name="PatrolStagePanel" type="Panel" parent="MainScroll/ContentVBox"]
+[node name="MainScroll" type="ScrollContainer" parent="PatrolRootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ContentVBox" type="VBoxContainer" parent="PatrolRootVBox/MainScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 3
+
+[node name="PatrolStagePanel" type="Panel" parent="PatrolRootVBox/MainScroll/ContentVBox"]
 unique_name_in_owner = true
 clip_contents = true
-custom_minimum_size = Vector2(0, 392)
+custom_minimum_size = Vector2(0, 374)
 layout_mode = 2
 
-[node name="StreetWorld" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel"]
+[node name="StreetWorld" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel"]
 unique_name_in_owner = true
 
-[node name="LayerSky" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+[node name="LayerSky" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
 unique_name_in_owner = true
 
-[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerSky"]
+[node name="SpriteSlot" type="Sprite2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerSky"]
 
-[node name="LayerShophouses" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+[node name="LayerShophouses" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
 unique_name_in_owner = true
 
-[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerShophouses"]
+[node name="SpriteSlot" type="Sprite2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerShophouses"]
 
-[node name="LayerCoffeeShop" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+[node name="LayerCoffeeShop" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
 unique_name_in_owner = true
 
-[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerCoffeeShop"]
+[node name="SpriteSlot" type="Sprite2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerCoffeeShop"]
 
-[node name="LayerRoad" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+[node name="LayerRoad" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
 unique_name_in_owner = true
 
-[node name="SpriteSlot" type="Sprite2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerRoad"]
+[node name="SpriteSlot" type="Sprite2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/LayerRoad"]
 
-[node name="CharactersLayer" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
+[node name="CharactersLayer" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld"]
 unique_name_in_owner = true
 
-[node name="PasserbyRoot" type="Node2D" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer"]
+[node name="PasserbyRoot" type="Node2D" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer"]
 unique_name_in_owner = true
 z_index = 1
 
-[node name="PlayerAvatar" parent="MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer" instance=ExtResource("2_kunio")]
+[node name="PlayerAvatar" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StreetWorld/CharactersLayer" instance=ExtResource("2_kunio")]
 unique_name_in_owner = true
 z_index = 4
-position = Vector2(148, 326)
+position = Vector2(148, 320)
 scale = Vector2(0.86, 0.86)
 
-[node name="StageOverlay" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel"]
+[node name="StageOverlay" type="Control" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel"]
 unique_name_in_owner = true
 z_index = 20
 layout_mode = 1
@@ -131,7 +143,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="ActiveBadgePanel" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="ActiveBadgePanel" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 8.0
@@ -140,7 +152,7 @@ offset_right = 122.0
 offset_bottom = 28.0
 mouse_filter = 2
 
-[node name="ActiveBadgeLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/ActiveBadgePanel"]
+[node name="ActiveBadgeLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/ActiveBadgePanel"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
@@ -148,7 +160,7 @@ text = "Active x1.5"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="SoiCountBadge" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="SoiCountBadge" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 1
@@ -161,7 +173,7 @@ offset_bottom = 28.0
 grow_horizontal = 0
 mouse_filter = 2
 
-[node name="SoiCountLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/SoiCountBadge"]
+[node name="SoiCountLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/SoiCountBadge"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
@@ -169,7 +181,7 @@ text = "ซอย 1 • 100 คน"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="PasserbyInfoPanel" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="PasserbyInfoPanel" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
@@ -179,7 +191,7 @@ offset_right = 410.0
 offset_bottom = 122.0
 mouse_filter = 2
 
-[node name="PasserbyInfoLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/PasserbyInfoPanel"]
+[node name="PasserbyInfoLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/PasserbyInfoPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
@@ -187,7 +199,7 @@ text = "กุ๊ยท้ายซอย"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="StealPopupButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="StealPopupButton" type="Button" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(148, 48)
@@ -199,7 +211,7 @@ offset_bottom = 90.0
 theme_override_font_sizes/font_size = 16
 text = "ล้วง/ขโมย!"
 
-[node name="ActiveEventButton" type="Button" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="ActiveEventButton" type="Button" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(220, 48)
@@ -211,7 +223,7 @@ offset_bottom = 82.0
 theme_override_font_sizes/font_size = 15
 text = "รถโอเลี้ยงตกหล่น! กดเก็บด่วน!"
 
-[node name="CounterAlertBanner" type="PanelContainer" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="CounterAlertBanner" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
@@ -227,7 +239,7 @@ grow_horizontal = 2
 grow_vertical = 0
 mouse_filter = 2
 
-[node name="CounterAlertLabel" type="Label" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/CounterAlertBanner"]
+[node name="CounterAlertLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay/CounterAlertBanner"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
@@ -236,7 +248,7 @@ horizontal_alignment = 1
 vertical_alignment = 1
 text_overrun_behavior = 3
 
-[node name="FloatingTextLayer" type="Control" parent="MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
+[node name="FloatingTextLayer" type="Control" parent="PatrolRootVBox/MainScroll/ContentVBox/PatrolStagePanel/StageOverlay"]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15
@@ -246,40 +258,40 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="StealControlCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+[node name="StealControlCard" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="StealControlMargin" type="MarginContainer" parent="MainScroll/ContentVBox/StealControlCard"]
+[node name="StealControlMargin" type="MarginContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard"]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 6
 
-[node name="StealControlVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin"]
+[node name="StealControlVBox" type="VBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin"]
 layout_mode = 2
 theme_override_constants/separation = 3
 
-[node name="CooldownRow" type="HBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+[node name="CooldownRow" type="HBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="CooldownStatusLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
+[node name="CooldownStatusLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "คูลดาวน์ขโมย: พร้อมล้วง!"
 
-[node name="StaminaStatusLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
+[node name="StaminaStatusLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/CooldownRow"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "แต้มล้วง: 3/3"
 horizontal_alignment = 2
 
-[node name="CooldownBar" type="ProgressBar" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+[node name="CooldownBar" type="ProgressBar" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 8)
 layout_mode = 2
@@ -287,18 +299,18 @@ max_value = 60.0
 value = 60.0
 show_percentage = false
 
-[node name="StealOddsLabel" type="Label" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+[node name="StealOddsLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "โอกาสขโมย ~56% | ดรอป 1.0% (1%–10%)"
 text_overrun_behavior = 3
 
-[node name="StealActionsRow" type="HBoxContainer" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
+[node name="StealActionsRow" type="HBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="BtnOliang" type="Button" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
+[node name="BtnOliang" type="Button" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)
 layout_mode = 2
@@ -306,52 +318,52 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 11
 text = "โอเลี้ยงชูกำลัง (15 Gems) รีเซ็ต CD + เติมแต้ม"
 
-[node name="BtnTestPopup" type="Button" parent="MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
+[node name="BtnTestPopup" type="Button" parent="PatrolRootVBox/MainScroll/ContentVBox/StealControlCard/StealControlMargin/StealControlVBox/StealActionsRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(104, 28)
 layout_mode = 2
 theme_override_font_sizes/font_size = 10
 text = "เทสป็อปอัปเงิน"
 
-[node name="SoiStatusCard" type="PanelContainer" parent="MainScroll/ContentVBox"]
+[node name="SoiStatusCard" type="PanelContainer" parent="PatrolRootVBox/MainScroll/ContentVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="SoiStatusMargin" type="MarginContainer" parent="MainScroll/ContentVBox/SoiStatusCard"]
+[node name="SoiStatusMargin" type="MarginContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard"]
 layout_mode = 2
 theme_override_constants/margin_left = 12
 theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 12
 theme_override_constants/margin_bottom = 10
 
-[node name="SoiStatusVBox" type="VBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin"]
+[node name="SoiStatusVBox" type="VBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="SoiPoolHeaderRow" type="HBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+[node name="SoiPoolHeaderRow" type="HBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="SoiPoolSummaryLabel" type="Label" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
+[node name="SoiPoolSummaryLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 text = "Async Soi Pool: 100 คน"
 
-[node name="BtnSimCounterAlert" type="Button" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
+[node name="BtnSimCounterAlert" type="Button" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox/SoiPoolHeaderRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(138, 30)
 layout_mode = 2
 theme_override_font_sizes/font_size = 11
 text = "จำลองจับคาหนังคาเขา"
 
-[node name="PendingCounterList" type="VBoxContainer" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+[node name="PendingCounterList" type="VBoxContainer" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="RecentLogLabel" type="Label" parent="MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
+[node name="RecentLogLabel" type="Label" parent="PatrolRootVBox/MainScroll/ContentVBox/SoiStatusCard/SoiStatusMargin/SoiStatusVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 12

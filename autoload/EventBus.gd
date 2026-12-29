@@ -159,6 +159,8 @@ signal hud_currency_pop_requested(kind: String)
 signal open_stage_selector_requested()
 @warning_ignore("unused_signal")
 signal challenge_boss_requested()
+@warning_ignore("unused_signal")
+signal reset_save_requested()
 
 
 func post_auto_log(message: String, category: String = "system", action_meta: Dictionary = {}) -> void:

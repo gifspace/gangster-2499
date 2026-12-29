@@ -77,8 +77,12 @@ static func get_bold_font() -> Font:
 	return _bold_font
 
 
+# Hotfix M.2: Keep [DBG] visible during active web testing (set false only at final public launch)
+const DEV_TESTING_DBG_ENABLED := true
+
+
 static func is_debug_ui_allowed() -> bool:
-	if OS.is_debug_build():
+	if DEV_TESTING_DBG_ENABLED or OS.is_debug_build():
 		return true
 	if OS.has_feature("web"):
 		var js_res: Variant = JavaScriptBridge.eval("typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1'")
