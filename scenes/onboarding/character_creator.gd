@@ -233,6 +233,23 @@ func _on_name_text_changed(_new_text: String) -> void:
 	_user_edited_name = true
 
 
+const GENDER_DEFAULT_APPEARANCE: Dictionary = {
+	"male": {"face": "face_base_01", "hair": "hair_base_01"},
+	"female": {"face": "face_base_05", "hair": "hair_base_07"},
+	"queen": {"face": "face_base_06", "hair": "hair_base_09"},
+	"tomdee": {"face": "face_base_07", "hair": "hair_base_10"},
+}
+
+
+func _select_option_by_metadata(opt: OptionButton, target_id: String) -> void:
+	if opt == null:
+		return
+	for i in range(opt.item_count):
+		if str(opt.get_item_metadata(i)) == target_id:
+			opt.select(i)
+			return
+
+
 func _select_gender(gender: String, force_default_name: bool) -> void:
 	var valid_genders: Array[String] = ConfigManager.get_genders()
 	var clean_gender: String = gender.strip_edges().to_lower()
@@ -262,6 +279,13 @@ func _select_gender(gender: String, force_default_name: bool) -> void:
 	if force_default_name or not _user_edited_name or name_line_edit.text.strip_edges().is_empty():
 		name_line_edit.text = str(preset.get("default_name", "ไอ้หนุ่มซอย 1"))
 
+	# Apply distinct gender-matched default face & hairstyle and sync both dropdowns
+	var g_app: Dictionary = GENDER_DEFAULT_APPEARANCE.get(clean_gender, GENDER_DEFAULT_APPEARANCE["male"]) as Dictionary
+	_selected_base_face_id = str(g_app.get("face", "face_base_01"))
+	_selected_base_hair_id = str(g_app.get("hair", "hair_base_01"))
+	_select_option_by_metadata(_face_base_option, _selected_base_face_id)
+	_select_option_by_metadata(_hair_base_option, _selected_base_hair_id)
+
 	var default_parts: Dictionary = preset.get("default_parts", {})
 	for slot_id in _starter_slots:
 		var pool: Array[Dictionary] = ConfigManager.get_starter_grade_c_parts(slot_id, clean_gender)
@@ -277,6 +301,7 @@ func _select_gender(gender: String, force_default_name: bool) -> void:
 		_selected_indices[slot_id] = matched_idx
 
 	_refresh_preview_and_summary()
+	_apply_base_appearance_preview()
 
 
 # Kept for backwards compatibility with legacy headless tests

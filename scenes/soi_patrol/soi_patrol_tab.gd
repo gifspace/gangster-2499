@@ -944,14 +944,13 @@ func _update_parallax(delta: float) -> void:
 
 
 const MALE_HAIR_IDS: Array[String] = [
-	"hair_base_01", "hair_base_02", "hair_base_03", "hair_base_06",
-	"hair_base_07", "hair_base_08", "hair_base_11", "hair_base_14",
-	"hair_base_17", "hair_base_18", "hair_base_20",
+	"hair_base_01", "hair_base_02", "hair_base_03", "hair_base_04",
+	"hair_base_05", "hair_base_10", "hair_base_11", "hair_base_12",
+	"hair_base_13", "hair_base_15", "hair_base_16", "hair_base_18", "hair_base_20",
 ]
 const FEMALE_HAIR_IDS: Array[String] = [
-	"hair_base_04", "hair_base_05", "hair_base_09", "hair_base_10",
-	"hair_base_12", "hair_base_13", "hair_base_15", "hair_base_16",
-	"hair_base_19",
+	"hair_base_06", "hair_base_07", "hair_base_08", "hair_base_09",
+	"hair_base_14", "hair_base_17", "hair_base_19",
 ]
 
 
@@ -4550,10 +4549,10 @@ func _sync_gang_crew_sprites() -> void:
 	]
 	var crew_looks: Dictionary = {
 		"crew_oliang_kid": {"gender": "male", "face": "face_base_03", "hair": "hair_base_04", "style": "ranged"},
-		"crew_somtum_auntie": {"gender": "female", "face": "face_base_07", "hair": "hair_base_12", "style": "ranged"},
-		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_09", "style": "melee"},
-		"crew_win_moto": {"gender": "male", "face": "face_base_05", "hair": "hair_base_06", "style": "melee"},
-		"crew_fortune_teller": {"gender": "female", "face": "face_base_08", "hair": "hair_base_15", "style": "ranged"},
+		"crew_somtum_auntie": {"gender": "female", "face": "face_base_08", "hair": "hair_base_09", "style": "ranged"},
+		"crew_tech_student": {"gender": "male", "face": "face_base_02", "hair": "hair_base_02", "style": "melee"},
+		"crew_win_moto": {"gender": "male", "face": "face_base_01", "hair": "hair_base_03", "style": "melee"},
+		"crew_fortune_teller": {"gender": "female", "face": "face_base_06", "hair": "hair_base_14", "style": "ranged"},
 	}
 
 	# 1. Spawn up to 3 actively deployed NPC Crew

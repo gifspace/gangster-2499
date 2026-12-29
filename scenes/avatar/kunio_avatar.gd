@@ -582,9 +582,13 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 			spr.scale = BODY_SPRITE_SCALE
 			spr.modulate = Color(1.06, 1.04, 0.96, 1.0) if vtier == "legend" else Color.WHITE
 		"hand":
-			spr.position = Vector2(18, 6)
-			spr.scale = Vector2(0.28, 0.28) if vtier == "legend" else Vector2(0.25, 0.25)
-			spr.modulate = Color(1.08, 1.04, 0.94, 1.0) if vtier == "legend" else Color.WHITE
+			if vtier == "basic":
+				# Base body sprites already draw Kunio hands/fists; hide disembodied hand_basic fist icon
+				spr.visible = false
+			else:
+				spr.position = Vector2(18, 6)
+				spr.scale = Vector2(0.28, 0.28) if vtier == "legend" else Vector2(0.25, 0.25)
+				spr.modulate = Color(1.08, 1.04, 0.94, 1.0) if vtier == "legend" else Color.WHITE
 		"leg":
 			if vtier == "basic":
 				# Patch M.1.1: Base body WebPs already draw red Kunio sneakers; hide leg_basic
@@ -595,7 +599,10 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 				spr.scale = Vector2(0.46, 0.44) if vtier == "legend" else Vector2(0.42, 0.40)
 				spr.modulate = Color.WHITE
 		"face":
-			if vtier == "cool":
+			if vtier == "basic":
+				# Base face_base_01..10 sprites already draw matching eyebrows; hide stray angry brows
+				spr.visible = false
+			elif vtier == "cool":
 				spr.position = Vector2(14, -36)
 				spr.scale = Vector2(0.20, 0.20)
 			elif vtier == "epic":
@@ -604,23 +611,16 @@ func _apply_body_part_overlay(slot_id: String, part_data: Dictionary) -> void:
 			elif vtier == "legend":
 				spr.position = Vector2(0, -45)
 				spr.scale = Vector2(0.52, 0.50)
-			else:
-				spr.position = Vector2(0, -52)
-				spr.scale = Vector2(0.34, 0.32)
 			spr.modulate = Color.WHITE
 		"hair":
 			if vtier == "legend":
-				spr.position = Vector2(0, -84)
-				spr.scale = Vector2(0.56, 0.56)
-			elif vtier == "epic":
-				spr.position = Vector2(3, -67)
-				spr.scale = Vector2(0.62, 0.62)
-			elif vtier == "cool":
-				spr.position = Vector2(0, -76)
+				# Golden Thai flame crown sits cleanly above the player's chosen hairstyle
+				spr.position = Vector2(0, -86)
 				spr.scale = Vector2(0.54, 0.54)
 			else:
-				spr.position = Vector2(0, -78)
-				spr.scale = Vector2(0.46, 0.44)
+				# HairSprite already renders the player's chosen hair_base_01..20;
+				# hide basic/cool/epic full-wig icons so hair NEVER double-stacks!
+				spr.visible = false
 			spr.modulate = Color.WHITE
 		"tattoo":
 			spr.position = Vector2(0, 6)
