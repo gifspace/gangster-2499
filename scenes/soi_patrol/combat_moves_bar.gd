@@ -61,14 +61,14 @@ func set_auto_cast_enabled(enabled: bool) -> void:
 
 func get_effective_move_cooldown(move_data: Dictionary) -> float:
 	var base_cd: float = maxf(float(move_data.get("cd_sec", 4.0)), 1.5)
-	var skill_cdr_pct: float = clampf(float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)), 0.0, 0.40)
+	var skill_cdr_pct: float = clampf(float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)), 0.0, 0.45)
 	return maxf(snappedf(base_cd * (1.0 - skill_cdr_pct), 0.1), 1.0)
 
 
 func _process(delta: float) -> void:
 	var passives: Dictionary = SaveManager.get_equipped_passives()
 	var gauge_mult: float = maxf(float(passives.get("move_gauge_mult", 1.0)), 1.0)
-	var aura_bonus: float = float(SaveManager.computed_stats.get("move_gauge_bonus_pct", float(SaveManager.computed_stats.get("AURA", 0.0)) * 0.015))
+	var aura_bonus: float = float(SaveManager.computed_stats.get("move_gauge_bonus_pct", float(SaveManager.computed_stats.get("AURA", 0.0)) * 0.02))
 	_aura_gauge = clampf(_aura_gauge + delta * 8.0 * (1.0 + aura_bonus) * gauge_mult, 0.0, 100.0)
 	aura_bar.value = _aura_gauge
 	var cdr_pct: float = float(SaveManager.computed_stats.get("skill_cdr_pct", 0.0)) * 100.0

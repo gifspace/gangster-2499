@@ -119,10 +119,13 @@ func _create_default_state() -> Dictionary:
 		"level": 1,
 		"exp": 0,
 		"stat_points": 0,
-		"allocated_stat_points": {"PWR": 0, "DEX": 0, "AGI": 0, "CHA": 0, "LCK": 0, "AURA": 0},
-		"allocated_stat_points_spent": {"PWR": 0, "DEX": 0, "AGI": 0, "CHA": 0, "LCK": 0, "AURA": 0},
+		"free_stat_reset_tokens": 0,
+		"patch_n_migrated": true,
+		"allocated_stat_points": {"PWR": 0, "DEF": 0, "DEX": 0, "AGI": 0, "LCK": 0, "AURA": 0},
+		"allocated_stat_points_spent": {"PWR": 0, "DEF": 0, "DEX": 0, "AGI": 0, "LCK": 0, "AURA": 0},
 		"auto_cast_skills": false,
 		"announced_feature_unlocks": [],
+		"claimed_boss_milestones": [],
 		"has_boss_card": false,
 		"has_battle_pass": false,
 		"tutorial_guarantee_claimed": false,
@@ -195,17 +198,17 @@ func _create_default_state() -> Dictionary:
 		"purchased_receipts": [],
 		"stat_training_levels": {
 			"PWR": 0,
+			"DEF": 0,
 			"DEX": 0,
 			"AGI": 0,
-			"CHA": 0,
 			"LCK": 0,
 			"AURA": 0,
 		},
 		"stat_mastery": {
 			"PWR": {"level": 1, "exp": 0},
+			"DEF": {"level": 1, "exp": 0},
 			"DEX": {"level": 1, "exp": 0},
 			"AGI": {"level": 1, "exp": 0},
-			"CHA": {"level": 1, "exp": 0},
 			"LCK": {"level": 1, "exp": 0},
 			"AURA": {"level": 1, "exp": 0},
 		},
@@ -328,8 +331,11 @@ func load_game() -> bool:
 		return false
 
 	var loaded_dict: Dictionary = parsed
+	var already_patch_n: bool = loaded_dict.has("patch_n_migrated") and bool(loaded_dict.get("patch_n_migrated", false))
 	state = _merge_defaults(loaded_dict, _create_default_state())
+	state["patch_n_migrated"] = already_patch_n
 	_normalize_onboarding_and_gender_fields()
+	_migrate_patch_n_state()
 	recalculate_stats()
 	_apply_offline_progress()
 	return true
@@ -373,7 +379,7 @@ func _normalize_onboarding_and_gender_fields() -> void:
 		dcs_dict["day"] = ""
 	state["daily_cash_shop"] = dcs_dict
 
-	# Patch H migration: ensure inventory & equipped weapons have attack_range from catalog
+	# Patch H/N migration: ensure inventory & equipped items are normalized (including CHA -> DEF)
 	var inv_raw: Variant = state.get("inventory", [])
 	if inv_raw is Array:
 		var inv_arr: Array = inv_raw as Array
@@ -388,6 +394,80 @@ func _normalize_onboarding_and_gender_fields() -> void:
 			if eq_dict[cat_k] is Dictionary and not (eq_dict[cat_k] as Dictionary).is_empty():
 				eq_dict[cat_k] = normalize_equipment_instance(eq_dict[cat_k] as Dictionary)
 		state["equipment"] = eq_dict
+
+
+func _migrate_patch_n_state() -> void:
+	# 1. Always migrate any leftover CHA keys in stat dictionaries -> DEF
+	var sm_v: Variant = state.get("stat_mastery", {})
+	if sm_v is Dictionary:
+		var sm: Dictionary = sm_v as Dictionary
+		if sm.has("CHA"):
+			var cha_entry: Variant = sm.get("CHA", {})
+			var def_entry: Dictionary = sm.get("DEF", {"level": 1, "exp": 0}) as Dictionary
+			if cha_entry is Dictionary:
+				var cha_lv: int = maxi(int((cha_entry as Dictionary).get("level", 1)), 1)
+				var def_lv: int = maxi(int(def_entry.get("level", 1)), 1)
+				def_entry["level"] = maxi(def_lv, cha_lv)
+				def_entry["exp"] = maxi(int(def_entry.get("exp", 0)), int((cha_entry as Dictionary).get("exp", 0)))
+				sm["DEF"] = def_entry
+			sm.erase("CHA")
+			state["stat_mastery"] = sm
+
+	var st_v: Variant = state.get("stat_training_levels", {})
+	if st_v is Dictionary:
+		var st_d: Dictionary = st_v as Dictionary
+		if st_d.has("CHA"):
+			st_d["DEF"] = maxi(int(st_d.get("DEF", 0)), int(st_d.get("CHA", 0)))
+			st_d.erase("CHA")
+			state["stat_training_levels"] = st_d
+
+	var alloc_v: Variant = state.get("allocated_stat_points", {})
+	if alloc_v is Dictionary:
+		var alloc_d: Dictionary = alloc_v as Dictionary
+		if alloc_d.has("CHA"):
+			alloc_d["DEF"] = maxi(int(alloc_d.get("DEF", 0)), 0) + maxi(int(alloc_d.get("CHA", 0)), 0)
+			alloc_d.erase("CHA")
+			state["allocated_stat_points"] = alloc_d
+
+	var spent_v: Variant = state.get("allocated_stat_points_spent", {})
+	if spent_v is Dictionary:
+		var spent_d: Dictionary = spent_v as Dictionary
+		if spent_d.has("CHA"):
+			spent_d["DEF"] = maxi(int(spent_d.get("DEF", 0)), 0) + maxi(int(spent_d.get("CHA", 0)), 0)
+			spent_d.erase("CHA")
+			state["allocated_stat_points_spent"] = spent_d
+
+	if not (state.get("claimed_boss_milestones", null) is Array):
+		state["claimed_boss_milestones"] = []
+
+	# 2. One-time Patch N RO stat cost refund & free 1-time reset token for existing saves
+	if not bool(state.get("patch_n_migrated", false)):
+		state["patch_n_migrated"] = true
+		_ensure_stat_mastery_initialized()
+		_ensure_allocated_stat_points_initialized()
+		var alloc: Dictionary = state.get("allocated_stat_points", {}) as Dictionary
+		var spent_map: Dictionary = state.get("allocated_stat_points_spent", {}) as Dictionary
+		var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
+		var total_refunded: int = 0
+		var had_any_alloc: bool = false
+		for skey in BASE_STAT_KEYS:
+			var steps: int = maxi(int(alloc.get(skey, 0)), 0)
+			var old_spent: int = maxi(int(spent_map.get(skey, 0)), 0)
+			if steps > 0 or old_spent > 0:
+				had_any_alloc = true
+				var cur_lv: int = maxi(int((mastery.get(skey, {"level": 1}) as Dictionary).get("level", 1)), 1)
+				var start_base: int = maxi(cur_lv - steps, 1)
+				var new_cost_info: Dictionary = ConfigManager.get_stat_points_cost_for_steps(start_base, steps)
+				var new_spent: int = int(new_cost_info.get("total_cost", steps))
+				if old_spent > new_spent:
+					total_refunded += (old_spent - new_spent)
+				spent_map[skey] = new_spent
+		state["allocated_stat_points_spent"] = spent_map
+		if total_refunded > 0:
+			state["stat_points"] = get_stat_points() + total_refunded
+		if had_any_alloc:
+			state["free_stat_reset_tokens"] = maxi(int(state.get("free_stat_reset_tokens", 0)), 1)
+		save_game()
 
 
 func complete_onboarding(gender: String, player_name: String, province: String, selected_parts: Dictionary) -> Dictionary:
@@ -614,9 +694,9 @@ func recalculate_stats() -> Dictionary:
 
 	var stats: Dictionary = {
 		"PWR": 0.0,
+		"DEF": 0.0,
 		"DEX": 0.0,
 		"AGI": 0.0,
-		"CHA": 0.0,
 		"LCK": 0.0,
 		"AURA": 0.0,
 		"soi_atk_pct": 0.0,
@@ -655,13 +735,14 @@ func recalculate_stats() -> Dictionary:
 		var part_entry: Variant = body_parts_dict.get(slot_id, null)
 		if part_entry != null and part_entry is Dictionary:
 			var part_dict: Dictionary = part_entry
-			var stat_key: String = ConfigManager.get_body_part_stat_key(slot_id)
+			var raw_stat_key: String = ConfigManager.get_body_part_stat_key(slot_id)
+			var stat_key: String = "DEF" if raw_stat_key == "CHA" else raw_stat_key
 			var bonus_pct: float = float(part_dict.get("bonus_pct", 0.0))
 			if not stat_key.is_empty() and stats.has(stat_key):
 				stats[stat_key] = float(stats[stat_key]) + bonus_pct
 
 	# 2. Equipment bonuses (4 categories: weapon, amulet, drip, flex; max 3 active slots)
-	# Patch G: Apply 1★–5★ Star Aura & +1..+10 Enhance stat multipliers; broken items grant ZERO stats/passives!
+	# Patch G/N: Apply 1★–5★ Star Aura (5★ doubles special passive!) & +1..+10 Enhance (+22%/Lv); broken items grant ZERO stats/passives!
 	var equip_all_stats_pct: float = 0.0
 	var equip_anti_steal_pct: float = 0.0
 	var equip_dict: Dictionary = state.get("equipment", {})
@@ -675,8 +756,9 @@ func recalculate_stats() -> Dictionary:
 			var eff_mods: Dictionary = ConfigManager.compute_equipment_effective_stats(item_dict)
 			if not eff_mods.is_empty():
 				_apply_mod_dict(stats, eff_mods)
+			var star_lv_it: int = clampi(int(item_dict.get("star", 1)), 1, 5)
 			var ptype: String = str(item_dict.get("passive_type", "none"))
-			var pval: float = float(item_dict.get("passive_value", 0.0))
+			var pval: float = float(ConfigManager.get_effective_passive_value(ptype, float(item_dict.get("passive_value", 0.0)), star_lv_it))
 			match ptype:
 				"steal_cd_reduce":
 					stats["cooldown_reduce_pct"] = float(stats["cooldown_reduce_pct"]) + pval
@@ -693,9 +775,11 @@ func recalculate_stats() -> Dictionary:
 			var extra_p: Variant = item_dict.get("extra_passives", {})
 			if extra_p is Dictionary:
 				if (extra_p as Dictionary).has("anti_steal"):
-					equip_anti_steal_pct += float((extra_p as Dictionary).get("anti_steal", 0.0))
+					var ex_as: float = float(ConfigManager.get_effective_passive_value("anti_steal", float((extra_p as Dictionary).get("anti_steal", 0.0)), star_lv_it))
+					equip_anti_steal_pct += ex_as
 				if (extra_p as Dictionary).has("turf_income_pct"):
-					stats["idle_cash_pct"] = float(stats["idle_cash_pct"]) + float((extra_p as Dictionary).get("turf_income_pct", 0.0))
+					var ex_ti: float = float(ConfigManager.get_effective_passive_value("turf_income_pct", float((extra_p as Dictionary).get("turf_income_pct", 0.0)), star_lv_it))
+					stats["idle_cash_pct"] = float(stats["idle_cash_pct"]) + ex_ti
 	stats["anti_steal_pct"] = clampf(equip_anti_steal_pct, 0.0, 0.75)
 
 	# 3. Occupation bonuses (regular 10 lines evolved by tier + 4 gender-specific secret jobs)
@@ -724,7 +808,7 @@ func recalculate_stats() -> Dictionary:
 					stats["LCK"] = float(stats["LCK"]) + (6.0 * stage_mult)
 					stats["duel_loot_pct"] = float(stats["duel_loot_pct"]) + (0.25 * stage_mult)
 				"secret_female_heartbreaker":
-					stats["CHA"] = float(stats["CHA"]) + (6.0 * stage_mult)
+					stats["DEF"] = float(stats["DEF"]) + (6.0 * stage_mult)
 					stats["bid_value_pct"] = float(stats["bid_value_pct"]) + 0.45
 					stats["counter_reclaim_pct"] = float(stats["counter_reclaim_pct"]) + 0.60
 				"secret_queen_empress":
@@ -751,7 +835,7 @@ func recalculate_stats() -> Dictionary:
 					stats["PWR"] = float(stats["PWR"]) + (4.0 * stage_mult)
 					stats["duel_loot_pct"] = float(stats["duel_loot_pct"]) + (0.10 * stage_mult)
 				"diva_line":
-					stats["CHA"] = float(stats["CHA"]) + (4.0 * stage_mult)
+					stats["DEF"] = float(stats["DEF"]) + (4.0 * stage_mult)
 					stats["bid_value_pct"] = float(stats["bid_value_pct"]) + (0.12 * stage_mult)
 				"vespa_line":
 					stats["AGI"] = float(stats["AGI"]) + (4.0 * stage_mult)
@@ -798,12 +882,12 @@ func recalculate_stats() -> Dictionary:
 
 	stats["active_combo_count"] = resolved_combos.size()
 
-	# 5b. Patch K: RO-style Base Stat (1..99) vs Gear/Body/Crew Bonus separation
+	# 5b. Patch K/N: RO-style Base Stat (1..99) vs Gear/Body/Crew Bonus separation
 	_ensure_stat_mastery_initialized()
 	var mastery_dict: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var stat_base_max: int = ConfigManager.get_stat_base_max()
 	var base_stats_map: Dictionary = {}
-	for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+	for skey in BASE_STAT_KEYS:
 		var entry: Dictionary = mastery_dict.get(skey, {"level": 1, "exp": 0}) as Dictionary
 		var mlv: int = clampi(int(entry.get("level", 1)), 1, stat_base_max)
 		base_stats_map[skey] = mlv
@@ -822,12 +906,13 @@ func recalculate_stats() -> Dictionary:
 					var bonus_map: Variant = biz_def.get("stat_every_10_lv", {})
 					if bonus_map is Dictionary:
 						for stat_k in (bonus_map as Dictionary).keys():
-							var ks: String = str(stat_k)
+							var raw_ks: String = str(stat_k)
+							var ks: String = "DEF" if raw_ks == "CHA" else raw_ks
 							var per_10: float = float((bonus_map as Dictionary)[stat_k]) * 100.0
 							if stats.has(ks):
 								stats[ks] = float(stats[ks]) + (float(milestones) * per_10)
 
-	# 5d. Patch B/L: Codex permanent account-wide stat bonuses (balanced so Base Stats remain 50%-65% of total)
+	# 5d. Patch B/L/N: Codex permanent account-wide stat bonuses
 	var codex_var: Variant = state.get("codex_unlocked", {})
 	if codex_var is Dictionary:
 		var c_items: int = ((codex_var as Dictionary).get("items", []) as Array).size()
@@ -837,7 +922,7 @@ func recalculate_stats() -> Dictionary:
 			stats["PWR"] = float(stats["PWR"]) + minf(float(c_items) * 0.25, 10.0)
 			stats["DEX"] = float(stats["DEX"]) + minf(float(c_items) * 0.15, 6.0)
 		if c_parts > 0:
-			stats["CHA"] = float(stats["CHA"]) + minf(float(c_parts) * 0.25, 8.0)
+			stats["DEF"] = float(stats["DEF"]) + minf(float(c_parts) * 0.25, 8.0)
 			stats["AGI"] = float(stats["AGI"]) + minf(float(c_parts) * 0.15, 6.0)
 		if c_occs > 0:
 			stats["AURA"] = float(stats["AURA"]) + minf(float(c_occs) * 0.5, 8.0)
@@ -858,15 +943,14 @@ func recalculate_stats() -> Dictionary:
 		var chat_cfg: Dictionary = ConfigManager.get_daily_chat_reward_config()
 		stats["active_exp_pct"] = float(stats["active_exp_pct"]) + float(chat_cfg.get("exp_buff_pct", 0.10))
 
-	# 5f. Patch L: RO-Balanced Base (50%-65%) vs Gear/Body/Bonus (35%-50%) scaling!
-	# Replace runaway x2/x4/x8 total multipliers with a clean Base Milestone Bonus (+8%/+15%/+25% of Base).
+	# 5f. Patch L/N: Base (1..99) + Gear/Body/Milestone Bonus cleanly separated
 	var altar_bonus_pct: float = get_amulet_altar_bonus_pct()
 	stats["amulet_altar_bonus_pct"] = altar_bonus_pct
 	var total_all_stat_mult: float = 1.0 + (altar_bonus_pct * 0.5) + (equip_all_stats_pct * 0.5)
 	var stat_milestone_mults: Dictionary = {}
 	var stat_milestone_bonus_pcts: Dictionary = {}
 	var bonus_stats_map: Dictionary = {}
-	for base_k in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+	for base_k in BASE_STAT_KEYS:
 		var base_v: int = int(base_stats_map.get(base_k, 1))
 		var flat_gear_bonus: float = maxf(float(stats[base_k]) - float(base_v), 0.0)
 		var m_bonus_pct: float = ConfigManager.compute_stat_milestone_bonus_pct(base_v)
@@ -874,7 +958,6 @@ func recalculate_stats() -> Dictionary:
 		stat_milestone_mults[base_k] = ConfigManager.compute_milestone_multiplier(base_v)
 		var milestone_add: float = float(base_v) * m_bonus_pct
 		var bonus_val: float = (flat_gear_bonus + milestone_add) * total_all_stat_mult
-		# Patch E/K/L: All 6 stats are strictly flat integers; Base (1..99) stays dominant for RO build diversity
 		var bonus_int: int = maxi(int(round(bonus_val)), 0)
 		var final_int: int = base_v + bonus_int
 		stats[base_k] = final_int
@@ -884,7 +967,7 @@ func recalculate_stats() -> Dictionary:
 	stats["stat_milestone_mults"] = stat_milestone_mults
 	stats["stat_milestone_bonus_pcts"] = stat_milestone_bonus_pcts
 
-	# 5f-2. Patch F/J: Gang Crew passive contributions (only from actively deployed 3/5 NPC crew)
+	# 5f-2. Patch F/J/N: Gang Crew passive contributions (only from actively deployed 3/5 NPC crew)
 	var win_power: Dictionary = get_crew_power("crew_win_moto")
 	var fortune_power: Dictionary = get_crew_power("crew_fortune_teller")
 	var win_active: bool = bool(win_power.get("deployed", false))
@@ -893,57 +976,92 @@ func recalculate_stats() -> Dictionary:
 	stats["crew_crit_bonus"] = float(fortune_power.get("effective_value", 0.0)) if fortune_active else 0.0
 	stats["crew_shard_bonus"] = float(fortune_power.get("secondary_value", 0.0)) if fortune_active else 0.0
 
-	# 5g. Patch E/K/L: Concrete combat conversions, ASPD Cap (3.5/s) + Excess AGI->Evade% (cap 45%), AURA DEF/CDR curve
+	# 5g. Patch N: 6 Combat-Focused Stat Conversions (PWR / DEF / DEX / AGI / LCK / AURA)
 	var player_lv: int = maxi(int(state.get("level", 1)), 1)
 	var total_pwr: int = int(stats["PWR"])
+	var total_def: int = int(stats["DEF"])
 	var total_dex: int = int(stats["DEX"])
 	var total_agi: int = int(stats["AGI"])
-	var total_cha: int = int(stats["CHA"])
 	var total_lck: int = int(stats["LCK"])
 	var total_aura: int = int(stats["AURA"])
 
-	var aura_cfg: Dictionary = ConfigManager.get_aura_tank_config()
-	var aura_def_per_pt: float = float(aura_cfg.get("def_per_point", 1.5))
-	var aura_dr_cap: float = float(aura_cfg.get("def_dr_cap", 0.55))
-	var aura_dr_denom: float = maxf(float(aura_cfg.get("dr_denom", 150.0)), 1.0)
-	var aura_cdr_per_pt: float = float(aura_cfg.get("skill_cdr_per_point", 0.0022))
-	var aura_cdr_cap: float = float(aura_cfg.get("skill_cdr_cap", 0.40))
-	var aura_hp_per_pt: float = float(aura_cfg.get("hp_per_point", 6.0))
+	var pwr_atk_per: float = float(ConfigManager.get_constant("pwr_atk_per_point", 8.0))
+	var pwr_hp_per: float = float(ConfigManager.get_constant("pwr_hp_per_point", 18.0))
+	var pwr_skill_per: float = float(ConfigManager.get_constant("pwr_skill_dmg_per_point", 0.005))
 
-	# Patch L AURA curve: reaching 55% DR or -40% CDR requires genuine ~180-200 total AURA investment
-	var def_flat: float = snappedf(float(total_aura) * aura_def_per_pt, 0.1)
-	var def_dr_pct: float = clampf(float(total_aura) / (float(total_aura) + aura_dr_denom), 0.0, aura_dr_cap)
-	var skill_cdr_pct: float = clampf(float(total_aura) * aura_cdr_per_pt, 0.0, aura_cdr_cap)
+	var def_cfg: Dictionary = ConfigManager.get_def_tank_config()
+	var def_flat_per: float = float(def_cfg.get("def_per_point", 4.0))
+	var def_hp_per: float = float(def_cfg.get("hp_per_point", 28.0))
+	var def_dr_cap: float = float(def_cfg.get("def_dr_cap", 0.65))
+	var def_dr_denom: float = maxf(float(def_cfg.get("dr_denom", 180.0)), 1.0)
+	var def_thorns_per: float = float(def_cfg.get("thorns_per_point", 0.0015))
+	var def_thorns_cap: float = float(def_cfg.get("thorns_cap", 0.18))
 
-	# Patch L ASPD cap (3.5 attacks/sec) + excess AGI converted into Evade % (capped at 45%)
+	var dex_acc_per: float = float(ConfigManager.get_constant("dex_acc_per_point", 0.01))
+	var dex_min_dmg_per: float = float(ConfigManager.get_constant("dex_min_dmg_per_point", 3.0))
+	var dex_armor_pen_per: float = float(ConfigManager.get_constant("dex_armor_pen_per_point", 0.005))
+
 	var aspd_cfg: Dictionary = ConfigManager.get_aspd_config()
 	var aspd_base: float = float(aspd_cfg.get("base_aps", 0.95))
-	var aspd_per_agi: float = float(aspd_cfg.get("per_agi", 0.03))
+	var aspd_per_agi: float = float(aspd_cfg.get("per_agi", 0.04))
 	var aspd_cap: float = float(aspd_cfg.get("aspd_cap", 3.5))
-	var evade_per_excess: float = float(aspd_cfg.get("excess_agi_evade_per_pt", 0.006))
-	var evade_cap: float = float(aspd_cfg.get("evade_cap", 0.45))
+	var evade_per_agi: float = float(aspd_cfg.get("evade_per_agi", 0.007))
+	var evade_cap: float = float(aspd_cfg.get("evade_cap", 0.50))
+
+	var lck_crit_rate_per: float = float(ConfigManager.get_constant("lck_crit_rate_per_point", 0.007))
+	var lck_crit_dmg_per: float = float(ConfigManager.get_constant("lck_crit_dmg_per_point", 0.015))
+	var lck_cash_per: float = float(ConfigManager.get_constant("lck_cash_drop_per_point", 0.03))
+
+	var aura_cfg: Dictionary = ConfigManager.get_aura_tank_config()
+	var aura_skill_dmg_per: float = float(aura_cfg.get("skill_dmg_per_point", 0.025))
+	var aura_cdr_per_pt: float = float(aura_cfg.get("skill_cdr_per_point", 0.005))
+	var aura_cdr_cap: float = float(aura_cfg.get("skill_cdr_cap", 0.45))
+	var aura_gauge_per: float = float(aura_cfg.get("gauge_per_point", 0.02))
+	var aura_crew_merc_per: float = float(aura_cfg.get("crew_merc_dmg_per_point", 0.008))
+
+	# DEF: +4 Flat DEF, +28 Max HP, DR% = min(0.65, total_def / (total_def + 180)), +0.15% Thorns (cap 18%)
+	var def_flat: float = snappedf(float(total_def) * def_flat_per, 0.1)
+	var def_dr_pct: float = clampf(float(total_def) / (float(total_def) + def_dr_denom), 0.0, def_dr_cap)
+	var thorns_reflect_pct: float = clampf(float(total_def) * def_thorns_per, 0.0, def_thorns_cap)
+
+	# AGI: +0.04 ASPD (cap 3.5/s), +0.7% Evade % (cap 50%)
 	var agi_for_cap: float = (aspd_cap - aspd_base) / maxf(aspd_per_agi, 0.001)
 	var raw_aps: float = aspd_base + float(total_agi) * aspd_per_agi
 	var effective_aps: float = minf(raw_aps, aspd_cap)
 	var excess_agi: float = maxf(float(total_agi) - agi_for_cap, 0.0)
-	var agi_evade_pct: float = clampf(excess_agi * evade_per_excess, 0.0, evade_cap)
+	var agi_evade_pct: float = clampf(float(total_agi) * evade_per_agi, 0.0, evade_cap)
 
-	var base_max_hp: float = 100.0 + 18.0 + float(maxi(player_lv - 1, 0) * 11) + float(total_pwr * 6) + float(total_aura) * aura_hp_per_pt
+	# AURA: +2.5% Skill DMG, -0.5% Skill CD (cap -45%), +2.0% Aura Gauge, +0.8% All-Crew & Mercenary DMG
+	var skill_cdr_pct: float = clampf(float(total_aura) * aura_cdr_per_pt, 0.0, aura_cdr_cap)
+	var pwr_skill_dmg_pct: float = float(total_pwr) * pwr_skill_per
+	var aura_skill_dmg_pct: float = float(total_aura) * aura_skill_dmg_per
+	var crew_merc_dmg_bonus_pct: float = float(total_aura) * aura_crew_merc_per
+
+	var base_max_hp: float = 120.0 + float(maxi(player_lv - 1, 0) * 16) + float(total_pwr) * pwr_hp_per + float(total_def) * def_hp_per
 	var hp_mult: float = 1.0 + float(stats["brawl_hp_pct"]) + altar_bonus_pct
-	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 100)
-	stats["base_dmg"] = 8 + int(round(float(total_pwr) * 2.15))
+	stats["max_hp"] = maxi(int(round(base_max_hp * hp_mult)), 120)
+	stats["base_dmg"] = 12 + int(round(float(total_pwr) * pwr_atk_per))
+	stats["min_dmg_bonus"] = int(round(float(total_dex) * dex_min_dmg_per))
+	stats["armor_pen_pct"] = clampf(float(total_dex) * dex_armor_pen_per, 0.0, 1.0)
 	stats["effective_aps"] = effective_aps
 	stats["aspd_cap"] = aspd_cap
 	stats["atk_speed_bonus"] = maxf(effective_aps - aspd_base, 0.0)
 	stats["agi_excess"] = excess_agi
 	stats["evade_pct"] = agi_evade_pct
-	stats["accuracy_bonus"] = float(total_dex) * 0.005
-	stats["crit_chance_stat"] = float(total_lck) * 0.005 + float(stats["crew_crit_bonus"])
-	stats["cash_bonus_pct"] = float(total_cha) * 0.02 + float(stats["crew_cash_mult"])
-	stats["move_gauge_bonus_pct"] = float(total_aura) * 0.015
-	stats["DEF"] = def_flat
+	stats["accuracy_bonus"] = float(total_dex) * dex_acc_per
+	stats["crit_chance_stat"] = float(total_lck) * lck_crit_rate_per + float(stats["crew_crit_bonus"])
+	stats["crit_dmg_bonus_pct"] = float(total_lck) * lck_crit_dmg_per
+	stats["cash_bonus_pct"] = float(total_lck) * lck_cash_per + float(stats["crew_cash_mult"])
+	stats["drop_luck_bonus_pct"] = clampf(float(total_lck) * 0.003, 0.0, 0.45)
+	stats["pwr_skill_dmg_pct"] = pwr_skill_dmg_pct
+	stats["aura_skill_dmg_pct"] = aura_skill_dmg_pct
+	stats["skill_dmg_bonus_pct"] = pwr_skill_dmg_pct + aura_skill_dmg_pct
+	stats["move_gauge_bonus_pct"] = float(total_aura) * aura_gauge_per
+	stats["crew_merc_dmg_bonus_pct"] = crew_merc_dmg_bonus_pct
 	stats["def_value"] = def_flat
+	stats["flat_def"] = def_flat
 	stats["def_damage_reduction_pct"] = def_dr_pct
+	stats["thorns_reflect_pct"] = thorns_reflect_pct
 	stats["skill_cdr_pct"] = skill_cdr_pct
 
 	# 6. Patch G: Stage-gated halved full-item drop rate (2.5%-5.0% hard cap to protect Black Market value)
@@ -969,7 +1087,8 @@ func recalculate_stats() -> Dictionary:
 
 func _apply_mod_dict(stats: Dictionary, mods: Dictionary) -> void:
 	for mod_key in mods.keys():
-		var k: String = str(mod_key)
+		var raw_k: String = str(mod_key)
+		var k: String = "DEF" if raw_k == "CHA" else raw_k
 		var val: float = float(mods[mod_key])
 		if stats.has(k):
 			stats[k] = float(stats[k]) + val
@@ -1537,6 +1656,8 @@ func get_equipped_passives() -> Dictionary:
 		"bleed_dot": 0.0,
 		"crit_dmg_mult": 1.75,
 		"crit_chance_bonus": 0.0,
+		"enhance_crit_dmg_bonus": 0.0,
+		"enhance_boss_dmg_bonus": 0.0,
 		"piercing_wave": 0.0,
 		"rapid_barrage_zoom": 0,
 		"accuracy_vs_fast": 0.0,
@@ -1565,18 +1686,30 @@ func get_equipped_passives() -> Dictionary:
 			continue
 		var cat_id: String = str(item.get("category", ""))
 		var rarity: String = str(item.get("rarity", "C")).to_upper()
+		var star_lv: int = clampi(int(item.get("star", 1)), 1, 5)
+		var enh_lv: int = clampi(int(item.get("enhance", 0)), 0, 10)
+
+		# Patch N: Enhance milestone perks (+5 -> +15% Crit DMG, +10 -> +25% Boss DMG)
+		var enh_perks: Dictionary = ConfigManager.get_enhance_milestone_perks(enh_lv)
+		passives["enhance_crit_dmg_bonus"] = float(passives["enhance_crit_dmg_bonus"]) + float(enh_perks.get("crit_dmg_bonus", 0.0))
+		passives["enhance_boss_dmg_bonus"] = float(passives["enhance_boss_dmg_bonus"]) + float(enh_perks.get("boss_dmg_bonus", 0.0))
+
 		if cat_id == "amulet" and rarity in ["S", "LEGEND", "MYTHIC"]:
 			var base_blk: float = 0.15 if rarity == "S" else (0.22 if rarity == "LEGEND" else 0.30)
+			if star_lv >= 5:
+				base_blk = minf(base_blk * 2.0, 0.60)
 			passives["invulnerable_block_chance"] = maxf(float(passives["invulnerable_block_chance"]), base_blk)
 
 		var ptype: String = str(item.get("passive_type", "none"))
-		var pval: float = float(item.get("passive_value", 0.0))
-		_accumulate_passive(passives, ptype, pval)
+		var pval_eff: Variant = ConfigManager.get_effective_passive_value(ptype, item.get("passive_value", 0.0), star_lv)
+		_accumulate_passive(passives, ptype, pval_eff)
 
 		var extra_var: Variant = item.get("extra_passives", {})
 		if extra_var is Dictionary:
 			for ek in (extra_var as Dictionary).keys():
-				_accumulate_passive(passives, str(ek), (extra_var as Dictionary)[ek])
+				var ek_s: String = str(ek)
+				var ev_eff: Variant = ConfigManager.get_effective_passive_value(ek_s, (extra_var as Dictionary)[ek], star_lv)
+				_accumulate_passive(passives, ek_s, ev_eff)
 	return passives
 
 
@@ -1969,7 +2102,10 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 		var shard_range_var: Variant = ConfigManager.get_constant("steal_shard_drop_range", [1, 3])
 		var sh_min: int = int((shard_range_var as Array)[0]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 1) else 1
 		var sh_max: int = int((shard_range_var as Array)[1]) if (shard_range_var is Array and (shard_range_var as Array).size() >= 2) else 3
+		var lck_drop_luck: float = clampf(float(computed_stats.get("drop_luck_bonus_pct", 0.0)), 0.0, 0.45)
 		var base_shard_cnt: int = randi_range(maxi(sh_min, 1), maxi(sh_max, sh_min))
+		if lck_drop_luck > 0.0 and randf() < lck_drop_luck:
+			base_shard_cnt += 1
 		var gold_shard_mult: int = maxi(int(ConfigManager.get_constant("steal_gold_shard_mult", 2)), 1) if clean_zone == "gold" else 1
 		var shard_amt: int = base_shard_cnt * gold_shard_mult
 		var shard_weights: Dictionary = stage_bracket.get("shard_weights", {"C": 1.0}) as Dictionary
@@ -2000,11 +2136,12 @@ func attempt_steal(target_data: Dictionary, timing_zone: String = "") -> Diction
 			"item_shards_req": item_sh_req,
 		}
 
-		# Patch H: Pickpocket drops Enhance Stones (100% on Gold sweet spot, 50% on normal/green)
-		var drop_stone_ok: bool = (clean_zone == "gold") or (randf() < 0.50)
+		# Patch H/N: Pickpocket drops Enhance Stones (100% on Gold sweet spot, 50% + LCK luck on normal/green)
+		var stone_drop_chance: float = clampf(0.50 + lck_drop_luck, 0.50, 0.95)
+		var drop_stone_ok: bool = (clean_zone == "gold") or (randf() < stone_drop_chance)
 		if drop_stone_ok:
 			var stone_grade: String = shard_rarity
-			var stone_amt: int = randi_range(1, 2) if clean_zone == "gold" else 1
+			var stone_amt: int = randi_range(1, 2) if clean_zone == "gold" else (2 if (lck_drop_luck > 0.0 and randf() < lck_drop_luck * 0.5) else 1)
 			var stone_total: int = add_enhance_stones(stone_grade, stone_amt)
 			result["enhance_stones_gained"] = {
 				"grade": stone_grade,
@@ -2447,8 +2584,8 @@ func execute_activity(activity_id: String, ignore_cooldown: bool = false, bonus_
 				stat_updated_val = increment_activity_stat("flirt_success", 1)
 				cash_delta = int(round(float(randi_range(120, 240) * tier_num) * reward_mult))
 				exp_delta = round(120.0 * reward_mult)
-				_set_active_buff("cha_buff", 1800, "CHA +15% & ค่าตัวบิดดิ้งพุ่ง")
-				summary_text = "%s หยอดมุกจีบติดกลางซอย! ค่าตัวพุ่ง + ได้บัฟ CHA (%d ครั้ง)"% [player_name, stat_updated_val]
+				_set_active_buff("def_buff", 1800, "DEF +15% & ค่าตัวบิดดิ้งพุ่ง")
+				summary_text = "%s หยอดมุกจีบติดกลางซอย! ค่าตัวพุ่ง + ได้บัฟ DEF (%d ครั้ง)"% [player_name, stat_updated_val]
 			else:
 				outcome_success = false
 				stat_updated_key = "flirt_caught"
@@ -3009,16 +3146,16 @@ func _apply_skill_bonus(stats: Dictionary, skill_id: String) -> void:
 			stats["LCK"] = float(stats.get("LCK", 0.0)) + 5.0
 		"sweet_talk":
 			stats["popup_cash_pct"] = float(stats.get("popup_cash_pct", 0.0)) + 0.18
-			stats["CHA"] = float(stats.get("CHA", 0.0)) + 5.0
+			stats["DEF"] = float(stats.get("DEF", 0.0)) + 5.0
 		"tribute_pro":
 			stats["idle_cash_pct"] = float(stats.get("idle_cash_pct", 0.0)) + 0.12
 		"scary_face":
-			stats["CHA"] = float(stats.get("CHA", 0.0)) + 15.0
+			stats["DEF"] = float(stats.get("DEF", 0.0)) + 15.0
 		"hard_to_get":
 			stats["bid_value_pct"] = float(stats.get("bid_value_pct", 0.0)) + 0.20
 		"top_star":
 			stats["transfer_dividend_pct"] = float(stats.get("transfer_dividend_pct", 0.0)) + 0.15
-			stats["CHA"] = float(stats.get("CHA", 0.0)) + 6.0
+			stats["DEF"] = float(stats.get("DEF", 0.0)) + 6.0
 		"sharp_ears":
 			stats["counter_window_bonus_sec"] = float(stats.get("counter_window_bonus_sec", 0.0)) + 120.0
 		"tattletale":
@@ -3040,7 +3177,7 @@ func _apply_combo_bonus(stats: Dictionary, combo_id: String) -> void:
 			stats["LCK"] = float(stats.get("LCK", 0.0)) + 8.0
 		"soi_superstar":
 			stats["bid_value_pct"] = float(stats.get("bid_value_pct", 0.0)) + 0.35
-			stats["CHA"] = float(stats.get("CHA", 0.0)) + 12.0
+			stats["DEF"] = float(stats.get("DEF", 0.0)) + 12.0
 			stats["AURA"] = float(stats.get("AURA", 0.0)) + 10.0
 		"avenger":
 			stats["revenge_loot_mult"] = float(stats.get("revenge_loot_mult", 1.0)) * 1.4
@@ -3370,7 +3507,7 @@ func get_player_battle_power() -> int:
 	var base_pwr: float = 120.0 + float(tier_num - 1) * 85.0
 	var stat_pwr: float = float(stats.get("PWR", 0.0)) * 3.8
 	var aura_pwr: float = float(stats.get("AURA", 0.0)) * 3.2
-	var agi_cha_pwr: float = (float(stats.get("AGI", 0.0)) + float(stats.get("CHA", 0.0))) * 1.1
+	var agi_def_pwr: float = (float(stats.get("AGI", 0.0)) + float(stats.get("DEF", 0.0))) * 1.1
 	var skill_bonus: float = float(get_owned_skills().size()) * 32.0
 	var combo_bonus: float = float(int(stats.get("active_combo_count", 0))) * 75.0
 	var equip_bonus: float = 0.0
@@ -3393,7 +3530,7 @@ func get_player_battle_power() -> int:
 				_:
 					equip_bonus += 15.0
 	var soi_mult: float = 1.0 + float(stats.get("soi_atk_pct", 0.0)) + float(stats.get("brawl_hp_pct", 0.0)) * 0.5
-	return int(round((base_pwr + stat_pwr + aura_pwr + agi_cha_pwr + skill_bonus + combo_bonus + equip_bonus) * soi_mult))
+	return int(round((base_pwr + stat_pwr + aura_pwr + agi_def_pwr + skill_bonus + combo_bonus + equip_bonus) * soi_mult))
 
 
 func record_battle_replay_result(replay_data: Dictionary) -> Dictionary:
@@ -4785,7 +4922,14 @@ func _get_today_key() -> String:
 
 # --- 1A. Stat Training & Passive Mastery (Patch E: Integer +1 Stat Level & Stat EXP) ---
 
-const BASE_STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
+const BASE_STAT_KEYS: Array[String] = ["PWR", "DEF", "DEX", "AGI", "LCK", "AURA"]
+
+
+func _normalize_stat_key(stat_key: String) -> String:
+	var k: String = stat_key.strip_edges().to_upper()
+	if k == "CHA":
+		return "DEF"
+	return k
 
 
 func _ensure_stat_mastery_initialized() -> void:
@@ -4818,7 +4962,7 @@ func get_stat_exp_to_next(stat_level: int) -> int:
 
 
 func get_stat_mastery(stat_key: String) -> Dictionary:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	_ensure_stat_mastery_initialized()
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
@@ -4837,22 +4981,23 @@ func get_stat_mastery_level(stat_key: String) -> int:
 
 
 func get_stat_training_level(stat_key: String) -> int:
+	var clean_key: String = _normalize_stat_key(stat_key)
 	var training_var: Variant = state.get("stat_training_levels", {})
 	if training_var is Dictionary:
-		return maxi(int((training_var as Dictionary).get(stat_key, 0)), 0)
+		return maxi(int((training_var as Dictionary).get(clean_key, 0)), 0)
 	return 0
 
 
 func get_stat_training_cost(stat_key: String) -> int:
 	var cfg: Dictionary = ConfigManager.get_stat_training_config()
-	var base_cost: float = float(cfg.get("base_cost", 100.0))
-	var mult: float = float(cfg.get("cost_multiplier", 1.4))
+	var base_cost: float = float(cfg.get("base_cost", 2500.0))
+	var mult: float = float(cfg.get("cost_multiplier", 1.35))
 	var lv: int = get_stat_training_level(stat_key)
-	return maxi(int(round(base_cost * pow(mult, float(lv)))), 1)
+	return maxi(int(round(base_cost * pow(mult, float(lv)))), 100)
 
 
 func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
 	if amount <= 0:
@@ -4908,42 +5053,45 @@ func add_stat_exp(stat_key: String, amount: int) -> Dictionary:
 
 func get_player_max_hp() -> int:
 	if computed_stats.has("max_hp"):
-		return maxi(int(computed_stats["max_hp"]), 100)
+		return maxi(int(computed_stats["max_hp"]), 120)
 	var lv: int = maxi(int(state.get("level", 1)), 1)
 	var pwr: int = int(computed_stats.get("PWR", 1))
-	var aura: int = int(computed_stats.get("AURA", 1))
-	return maxi(100 + 18 + (maxi(lv - 1, 0) * 11) + (pwr * 6) + (aura * 4), 100)
+	var def_v: int = int(computed_stats.get("DEF", 1))
+	return maxi(120 + (maxi(lv - 1, 0) * 16) + (pwr * 18) + (def_v * 28), 120)
 
 
 func get_stat_effect_summary(stat_key: String) -> String:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	var val: int = int(computed_stats.get(clean_key, 0))
 	match clean_key:
 		"PWR":
-			return "DMG +%d • HP +%d" % [int(round(float(val) * 2.15)), val * 6]
+			return "ATK +%d • HP +%d • สกิล +%.1f%%" % [val * 8, val * 18, float(val) * 0.5]
+		"DEF":
+			var flat_d: float = float(computed_stats.get("def_value", float(val) * 4.0))
+			var dr_pct: float = float(computed_stats.get("def_damage_reduction_pct", 0.0)) * 100.0
+			var thorns_pct: float = float(computed_stats.get("thorns_reflect_pct", 0.0)) * 100.0
+			return "DEF +%.0f (ลด %.1f%%) • HP +%d • สะท้อน %.1f%%" % [flat_d, dr_pct, val * 28, thorns_pct]
+		"DEX":
+			var pen_pct: float = float(computed_stats.get("armor_pen_pct", float(val) * 0.005)) * 100.0
+			return "แม่น +%.0f%% • Min +%d • เจาะเกราะ %.1f%%" % [float(val) * 1.0, val * 3, pen_pct]
 		"AGI":
-			var eff_aps: float = float(computed_stats.get("effective_aps", minf(0.95 + float(val) * 0.03, 3.5)))
+			var eff_aps: float = float(computed_stats.get("effective_aps", minf(0.95 + float(val) * 0.04, 3.5)))
 			var aspd_cap_v: float = float(computed_stats.get("aspd_cap", 3.5))
 			var evade_p: float = float(computed_stats.get("evade_pct", 0.0)) * 100.0
-			if evade_p > 0.05:
-				return "ตีไว %.2f/%.1f/วิ • หลบ +%.1f%%" % [eff_aps, aspd_cap_v, evade_p]
-			return "ตีไว %.2f/%.1f/วิ • ลด CD ล้วง" % [eff_aps, aspd_cap_v]
-		"DEX":
-			return "แม่น +%.1f%% • โซนล้วงกว้าง" % (float(val) * 0.5)
+			return "ตีไว %.2f/%.1f/วิ • หลบ %.1f%% • ลด CD ล้วง" % [eff_aps, aspd_cap_v, evade_p]
 		"LCK":
-			return "คริ +%.1f%%" % (float(val) * 0.5)
-		"CHA":
-			return "Cash +%d%%" % (val * 2)
+			var cash_p: float = float(val) * 3.0
+			return "คริ +%.1f%% • คริแรง +%.1f%% • Cash +%.0f%%" % [float(val) * 0.7, float(val) * 1.5, cash_p]
 		"AURA":
-			var def_v: float = float(computed_stats.get("def_value", float(val) * 1.5))
-			var dr_pct: float = float(computed_stats.get("def_damage_reduction_pct", 0.0)) * 100.0
+			var sk_pct: float = float(val) * 2.5
 			var cdr_pct: float = float(computed_stats.get("skill_cdr_pct", 0.0)) * 100.0
-			return "DEF +%.1f (ลด %.1f%%) • CD -%.1f%% • HP +%d" % [def_v, dr_pct, cdr_pct, val * 6]
+			var crew_pct: float = float(computed_stats.get("crew_merc_dmg_bonus_pct", float(val) * 0.008)) * 100.0
+			return "สกิล +%.1f%% • CD -%.1f%% • ลูกน้อง/รับจ้าง +%.1f%%" % [sk_pct, cdr_pct, crew_pct]
 	return ""
 
 
 func train_base_stat(stat_key: String) -> Dictionary:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
 
@@ -5317,7 +5465,7 @@ func get_codex_summary() -> Dictionary:
 		"permanent_bonus": {
 			"PWR": float(items_arr.size()) * 1.0,
 			"DEX": float(items_arr.size()) * 0.5,
-			"CHA": float(parts_arr.size()) * 1.0,
+			"DEF": float(parts_arr.size()) * 1.0,
 			"AGI": float(parts_arr.size()) * 0.5,
 			"AURA": float(occs_arr.size()) * 2.0,
 			"LCK": float(occs_arr.size()) * 1.0,
@@ -6143,6 +6291,49 @@ func advance_stage() -> int:
 	return next_stage
 
 
+func has_claimed_boss_milestone(stage_num: int) -> bool:
+	var raw_v: Variant = state.get("claimed_boss_milestones", [])
+	if not (raw_v is Array):
+		return false
+	for item in (raw_v as Array):
+		if int(item) == stage_num:
+			return true
+	return false
+
+
+func claim_first_clear_boss_milestone(stage_num: int) -> Dictionary:
+	var st: int = maxi(stage_num, 1)
+	if st < 5 or (st % 5 != 0):
+		return {"ok": true, "claimed": false, "reason": "not_milestone_stage", "stage": st}
+	if has_claimed_boss_milestone(st):
+		return {"ok": true, "claimed": false, "reason": "already_claimed", "stage": st}
+
+	var raw_v: Variant = state.get("claimed_boss_milestones", [])
+	var arr: Array = (raw_v as Array).duplicate() if (raw_v is Array) else []
+	arr.append(st)
+	state["claimed_boss_milestones"] = arr
+
+	var dist_info: Dictionary = ConfigManager.get_stage_district_info(st)
+	var stone_grade: String = str(dist_info.get("enhance_stone_grade", "C")).strip_edges().to_upper()
+	var bonus_gems: int = 20
+	var bonus_stones: int = 3
+	add_gems(bonus_gems)
+	add_enhance_stones(stone_grade, bonus_stones)
+	save_game()
+	EventBus.post_auto_log(
+		"โบนัสผ่านบอสครั้งแรก Stage %d! รับ +%d Gems + %d หินตีบวกเกรด %s!" % [st, bonus_gems, bonus_stones, stone_grade],
+		"milestone"
+	)
+	return {
+		"ok": true,
+		"claimed": true,
+		"stage": st,
+		"gems": bonus_gems,
+		"stone_grade": stone_grade,
+		"stones": bonus_stones,
+	}
+
+
 func set_current_stage(stage_num: int) -> int:
 	var target: int = maxi(stage_num, 1)
 	state["current_stage"] = target
@@ -6290,12 +6481,12 @@ func ensure_mock_level_snapshots() -> Array:
 		return cur_var as Array
 
 	var samples: Array[Dictionary] = [
-		{"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": 1, "tier": 1, "base_face_id": "face_base_01", "base_hair_id": "hair_base_01", "weapon_rarity": "C", "weapon_name": "ไม้หน้าสาม", "stats": {"PWR": 12.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "CHA": 8.0, "AURA": 0.0}},
-		{"user_id": "mock_p02", "name": "เจ๊หมวย คลองถม", "province": "พระนคร", "soi_id": "ซอย 2", "gender": "female", "level": 2, "tier": 1, "base_face_id": "face_base_05", "base_hair_id": "hair_base_04", "weapon_rarity": "B", "weapon_name": "สากกะเบือทองเหลือง", "stats": {"PWR": 18.0, "AGI": 14.0, "DEX": 12.0, "LCK": 10.0, "CHA": 14.0, "AURA": 4.0}},
-		{"user_id": "mock_p03", "name": "ปุ๊ ระเบิดขวด", "province": "ธนบุรี", "soi_id": "ซอย 4", "gender": "male", "level": 5, "tier": 2, "base_face_id": "face_base_06", "base_hair_id": "hair_base_02", "weapon_rarity": "A", "weapon_name": "โซ่เหล็กชุบโครม", "stats": {"PWR": 30.0, "AGI": 22.0, "DEX": 18.0, "LCK": 15.0, "CHA": 16.0, "AURA": 12.0}},
-		{"user_id": "mock_p04", "name": "เจ๊ตัวแม่ สะพานพุทธ", "province": "พระนคร", "soi_id": "ซอย 7", "gender": "queen", "level": 10, "tier": 3, "base_face_id": "face_base_08", "base_hair_id": "hair_base_10", "weapon_rarity": "S", "weapon_name": "พัดเหล็กทองคำ", "stats": {"PWR": 55.0, "AGI": 42.0, "DEX": 35.0, "LCK": 30.0, "CHA": 48.0, "AURA": 28.0}},
-		{"user_id": "mock_p05", "name": "พี่เท่ เยาวราช", "province": "เชียงใหม่", "soi_id": "ซอย 9", "gender": "tomdee", "level": 25, "tier": 4, "base_face_id": "face_base_09", "base_hair_id": "hair_base_14", "weapon_rarity": "LEGEND", "weapon_name": "กีตาร์โปร่งทองคำ", "stats": {"PWR": 110.0, "AGI": 85.0, "DEX": 70.0, "LCK": 60.0, "CHA": 65.0, "AURA": 58.0}},
-		{"user_id": "mock_p06", "name": "เจ้าพ่อมังกร ท่าเตียน", "province": "สงขลา", "soi_id": "ซอย 8", "gender": "male", "level": 45, "tier": 5, "base_face_id": "face_base_10", "base_hair_id": "hair_base_20", "weapon_rarity": "MYTHIC", "weapon_name": "ปืนฉีดน้ำทองคำรุ่นปู่พระนคร", "stats": {"PWR": 220.0, "AGI": 160.0, "DEX": 140.0, "LCK": 130.0, "CHA": 120.0, "AURA": 150.0}},
+		{"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": 1, "tier": 1, "base_face_id": "face_base_01", "base_hair_id": "hair_base_01", "weapon_rarity": "C", "weapon_name": "ไม้หน้าสาม", "stats": {"PWR": 12.0, "DEF": 8.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "AURA": 0.0}},
+		{"user_id": "mock_p02", "name": "เจ๊หมวย คลองถม", "province": "พระนคร", "soi_id": "ซอย 2", "gender": "female", "level": 2, "tier": 1, "base_face_id": "face_base_05", "base_hair_id": "hair_base_04", "weapon_rarity": "B", "weapon_name": "สากกะเบือทองเหลือง", "stats": {"PWR": 18.0, "DEF": 14.0, "AGI": 14.0, "DEX": 12.0, "LCK": 10.0, "AURA": 4.0}},
+		{"user_id": "mock_p03", "name": "ปุ๊ ระเบิดขวด", "province": "ธนบุรี", "soi_id": "ซอย 4", "gender": "male", "level": 5, "tier": 2, "base_face_id": "face_base_06", "base_hair_id": "hair_base_02", "weapon_rarity": "A", "weapon_name": "โซ่เหล็กชุบโครม", "stats": {"PWR": 30.0, "DEF": 16.0, "AGI": 22.0, "DEX": 18.0, "LCK": 15.0, "AURA": 12.0}},
+		{"user_id": "mock_p04", "name": "เจ๊ตัวแม่ สะพานพุทธ", "province": "พระนคร", "soi_id": "ซอย 7", "gender": "queen", "level": 10, "tier": 3, "base_face_id": "face_base_08", "base_hair_id": "hair_base_10", "weapon_rarity": "S", "weapon_name": "พัดเหล็กทองคำ", "stats": {"PWR": 55.0, "DEF": 48.0, "AGI": 42.0, "DEX": 35.0, "LCK": 30.0, "AURA": 28.0}},
+		{"user_id": "mock_p05", "name": "พี่เท่ เยาวราช", "province": "เชียงใหม่", "soi_id": "ซอย 9", "gender": "tomdee", "level": 25, "tier": 4, "base_face_id": "face_base_09", "base_hair_id": "hair_base_14", "weapon_rarity": "LEGEND", "weapon_name": "กีตาร์โปร่งทองคำ", "stats": {"PWR": 110.0, "DEF": 65.0, "AGI": 85.0, "DEX": 70.0, "LCK": 60.0, "AURA": 58.0}},
+		{"user_id": "mock_p06", "name": "เจ้าพ่อมังกร ท่าเตียน", "province": "สงขลา", "soi_id": "ซอย 8", "gender": "male", "level": 45, "tier": 5, "base_face_id": "face_base_10", "base_hair_id": "hair_base_20", "weapon_rarity": "MYTHIC", "weapon_name": "ปืนฉีดน้ำทองคำรุ่นปู่พระนคร", "stats": {"PWR": 220.0, "DEF": 120.0, "AGI": 160.0, "DEX": 140.0, "LCK": 130.0, "AURA": 150.0}},
 	]
 	state["mock_level_snapshots"] = samples
 	return samples
@@ -6326,7 +6517,7 @@ func pick_wave9_rival_snapshot(target_level: int = -1, is_retry: bool = false) -
 	elif not best_near.is_empty():
 		chosen = best_near.duplicate(true)
 	else:
-		chosen = {"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": my_lv, "tier": 1, "weapon_rarity": "C", "stats": {"PWR": 12.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "CHA": 8.0, "AURA": 0.0}}
+		chosen = {"user_id": "mock_p01", "name": "แดง ไบเล่ย์", "province": "พระนคร", "soi_id": "ซอย 1", "gender": "male", "level": my_lv, "tier": 1, "weapon_rarity": "C", "stats": {"PWR": 12.0, "DEF": 8.0, "AGI": 8.0, "DEX": 7.0, "LCK": 6.0, "AURA": 0.0}}
 
 	chosen["level"] = my_lv
 	chosen["computed_rival_stats"] = compute_wave9_rival_stats(chosen, is_retry)
@@ -6354,7 +6545,7 @@ func compute_wave9_rival_stats(snapshot: Dictionary, is_retry: bool = false) -> 
 	var cap_mult: float = float(cfg.get("retry_cap_mult", 0.85)) if is_retry else float(cfg.get("hard_cap_mult", 0.95))
 	var snap_stats: Dictionary = snapshot.get("stats", {}) as Dictionary
 	var out: Dictionary = {}
-	for skey in ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]:
+	for skey in BASE_STAT_KEYS:
 		var my_val: float = maxf(float(computed_stats.get(skey, 10.0)), 1.0)
 		var snap_val: float = maxf(float(snap_stats.get(skey, my_val)), 1.0)
 		var scaled: float = snap_val * base_scale * gear_handicap
@@ -6389,8 +6580,10 @@ func get_stat_milestone_multiplier(stat_key: String) -> int:
 
 const MAX_DEPLOYED_NPC_CREW := 3
 const MAX_HIRED_MERCENARIES := 2
-const MERCENARY_CONTRACT_SEC := 7200
+const MERCENARY_CONTRACT_SEC := 21600
 const MERCENARY_BID_STEP_MULT := 1.20
+const CREW_RESPEC_GEM_COST := 20
+const CREW_RESPEC_REFUND_PCT := 0.80
 
 
 func _ensure_gang_crew_initialized() -> void:
@@ -6531,7 +6724,7 @@ func get_crew_upgrade_cost_for_level(crew_id: String, target_level: int) -> int:
 	var base_cost: float = float(def.get("hire_cost", 1500))
 	var cfg: Dictionary = ConfigManager.get_gang_crew_config()
 	var up_cfg: Dictionary = cfg.get("upgrade_formula", {}) as Dictionary
-	var cost_mult: float = float(up_cfg.get("cost_multiplier", 1.42))
+	var cost_mult: float = float(up_cfg.get("cost_multiplier", 1.26))
 	var bt_mult: float = float(up_cfg.get("breakthrough_cost_mult", 3.0))
 	var lv_idx: int = maxi(target_level, 1)
 	var normal_cost: float = round(base_cost * pow(cost_mult, float(lv_idx - 1)))
@@ -6558,6 +6751,7 @@ func _compute_crew_metrics_at_level(def: Dictionary, lv: int) -> Dictionary:
 	var poison_pct: float = 0.0
 	var burn_dps: float = 0.0
 	var armor_break_pct: float = 0.0
+	var heal_max_hp_pct: float = 0.0
 	var slow_pct: float = 0.0
 	var freeze_chance: float = 0.0
 	var stun_chance: float = 0.0
@@ -6567,34 +6761,63 @@ func _compute_crew_metrics_at_level(def: Dictionary, lv: int) -> Dictionary:
 	var cid: String = str(def.get("id", ""))
 
 	if lv > 0:
-		eff_val = (base_val + per_lv * float(lv - 1)) * float(m_mult)
+		var lv_steps: float = float(lv - 1)
+		eff_val = (base_val + per_lv * lv_steps) * float(m_mult)
 		match cid:
 			"crew_somtum_auntie":
-				var p_base: float = float(def.get("poison_pct_base", 0.020))
-				var p_per: float = float(def.get("poison_pct_per_level", 0.002))
-				var p_cap: float = float(def.get("poison_pct_cap", 0.050))
-				poison_pct = minf((p_base + p_per * float(lv - 1)) * (1.0 + float(bt_count) * 0.5), p_cap)
+				# Patch N: Poison % Max HP/sec scales every level: 2.0% + 0.25% * (lv - 1), cap 8.0% per stack (up to 5 stacks)
+				var p_base: float = float(def.get("poison_pct_base", 0.02))
+				var p_per: float = float(def.get("poison_pct_per_level", 0.0025))
+				var p_cap: float = float(def.get("poison_pct_cap", 0.08))
+				poison_pct = minf(p_base + p_per * lv_steps, p_cap)
 				sec_val = poison_pct
 			"crew_tech_student":
-				var b_base: float = float(def.get("burn_dps_base", 14.0))
-				var b_per: float = float(def.get("burn_dps_per_level", 5.5))
-				burn_dps = (b_base + b_per * float(lv - 1)) * float(m_mult)
-				armor_break_pct = minf(float(def.get("armor_break_pct", 0.35)) * float(m_mult), 1.40)
+				# Patch N: Burn DoT + Armor Melt (+20% + 2.0% * (lv - 1), cap +100%) scale every single level
+				var b_base: float = float(def.get("burn_dps_base", 16.0))
+				var b_per: float = float(def.get("burn_dps_per_level", 6.5))
+				burn_dps = (b_base + b_per * lv_steps) * float(m_mult)
+				var ab_base: float = float(def.get("armor_break_pct", 0.20))
+				var ab_per: float = float(def.get("armor_break_per_level", 0.02))
+				var ab_cap: float = float(def.get("armor_break_cap", 1.00))
+				armor_break_pct = minf(ab_base + ab_per * lv_steps, ab_cap)
 				sec_val = armor_break_pct
 			"crew_oliang_kid":
-				slow_pct = minf(float(def.get("slow_pct", 0.40)) * (1.0 + float(bt_count) * 0.20), 0.72)
-				freeze_chance = minf(float(def.get("freeze_chance", 0.20)) * float(m_mult), 0.75)
-				sec_val = freeze_chance
+				# Patch N: % of Player Max HP heal (6% + 0.5% * (lv - 1), cap 20%) + Freeze & Slow scale every level
+				var h_base: float = float(def.get("heal_pct_base", 0.06))
+				var h_per: float = float(def.get("heal_pct_per_level", 0.005))
+				var h_cap: float = float(def.get("heal_pct_cap", 0.20))
+				heal_max_hp_pct = minf(h_base + h_per * lv_steps, h_cap)
+				var sl_base: float = float(def.get("slow_pct", 0.30))
+				var sl_per: float = float(def.get("slow_pct_per_level", 0.01))
+				var sl_cap: float = float(def.get("slow_pct_cap", 0.65))
+				slow_pct = minf(sl_base + sl_per * lv_steps, sl_cap)
+				var fr_base: float = float(def.get("freeze_chance", 0.18))
+				var fr_per: float = float(def.get("freeze_chance_per_level", 0.01))
+				var fr_cap: float = float(def.get("freeze_chance_cap", 0.50))
+				freeze_chance = minf(fr_base + fr_per * lv_steps, fr_cap)
+				sec_val = heal_max_hp_pct
 			"crew_win_moto":
+				# Patch N: AoE DMG, Stun (+1%/Lv up to 45%), Cash bonus (+3%/Lv) scale every level
 				var c_base: float = float(def.get("cash_bonus_base", 0.12))
-				var c_per: float = float(def.get("cash_bonus_per_level", 0.025))
-				cash_bonus_pct = (c_base + c_per * float(lv - 1)) * float(m_mult)
-				stun_chance = minf(float(def.get("stun_chance", 0.25)) * float(m_mult), 0.75)
+				var c_per: float = float(def.get("cash_bonus_per_level", 0.03))
+				cash_bonus_pct = c_base + c_per * lv_steps
+				var st_base: float = float(def.get("stun_chance", 0.15))
+				var st_per: float = float(def.get("stun_chance_per_level", 0.01))
+				var st_cap: float = float(def.get("stun_chance_cap", 0.45))
+				stun_chance = minf(st_base + st_per * lv_steps, st_cap)
 				sec_val = cash_bonus_pct
 			"crew_fortune_teller":
-				sec_val = (float(def.get("shard_base", 0.04)) + float(def.get("shard_per_level", 0.008)) * float(lv - 1)) * float(m_mult)
-				hex_miss_chance = minf(float(def.get("hex_miss_chance", 0.30)) * (1.0 + float(bt_count) * 0.25), 0.65)
-				hex_crit_dmg_bonus = float(def.get("hex_crit_dmg_bonus", 0.50)) * float(m_mult)
+				# Patch N: Enemy Miss (+1%/Lv up to 45%), Crit DMG (+3%/Lv), Shard/Stone drop luck scale every level
+				var sh_base: float = float(def.get("shard_base", 0.04))
+				var sh_per: float = float(def.get("shard_per_level", 0.01))
+				sec_val = sh_base + sh_per * lv_steps
+				var hm_base: float = float(def.get("hex_miss_chance", 0.18))
+				var hm_per: float = float(def.get("hex_miss_per_level", 0.01))
+				var hm_cap: float = float(def.get("hex_miss_cap", 0.45))
+				hex_miss_chance = minf(hm_base + hm_per * lv_steps, hm_cap)
+				var hc_base: float = float(def.get("hex_crit_dmg_bonus", 0.35))
+				var hc_per: float = float(def.get("hex_crit_dmg_per_level", 0.03))
+				hex_crit_dmg_bonus = hc_base + hc_per * lv_steps
 
 	return {
 		"milestone_mult": m_mult,
@@ -6605,6 +6828,7 @@ func _compute_crew_metrics_at_level(def: Dictionary, lv: int) -> Dictionary:
 		"poison_pct": poison_pct,
 		"burn_dps": burn_dps,
 		"armor_break_pct": armor_break_pct,
+		"heal_max_hp_pct": heal_max_hp_pct,
 		"slow_pct": slow_pct,
 		"freeze_chance": freeze_chance,
 		"stun_chance": stun_chance,
@@ -6652,6 +6876,7 @@ func get_crew_power(crew_id: String) -> Dictionary:
 		"burn_dps": float(cur_m["burn_dps"]),
 		"burn_duration": float(def.get("burn_duration", 5.0)),
 		"armor_break_pct": float(cur_m["armor_break_pct"]),
+		"heal_max_hp_pct": float(cur_m["heal_max_hp_pct"]),
 		"slow_pct": float(cur_m["slow_pct"]),
 		"slow_duration": float(def.get("slow_duration", 4.0)),
 		"freeze_chance": float(cur_m["freeze_chance"]),
@@ -6685,6 +6910,85 @@ func get_hired_crew_members() -> Array[Dictionary]:
 	return result
 
 
+func _compute_crew_invested_cash(crew_id: String) -> int:
+	_ensure_gang_crew_initialized()
+	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
+	var entry_v: Variant = crew_dict.get(crew_id, {})
+	if not (entry_v is Dictionary):
+		return 0
+	var entry: Dictionary = entry_v as Dictionary
+	var lv: int = maxi(int(entry.get("level", 0)), 0)
+	if lv <= 0:
+		return 0
+	var tracked: int = maxi(int(entry.get("spent_cash", 0)), 0)
+	if tracked > 0:
+		return tracked
+	var calc_total: int = 0
+	for lv_i in range(1, lv + 1):
+		calc_total += get_crew_upgrade_cost_for_level(crew_id, lv_i)
+	return calc_total
+
+
+func get_crew_respec_preview() -> Dictionary:
+	_ensure_gang_crew_initialized()
+	var cfg: Dictionary = ConfigManager.get_gang_crew_config()
+	var gem_cost: int = maxi(int(cfg.get("respec_gem_cost", CREW_RESPEC_GEM_COST)), 1)
+	var refund_pct: float = clampf(float(cfg.get("respec_refund_pct", CREW_RESPEC_REFUND_PCT)), 0.1, 1.0)
+	var total_invested: int = 0
+	var hired_count: int = 0
+	for member in ConfigManager.get_gang_crew_members():
+		var cid: String = str(member.get("id", ""))
+		if cid.is_empty():
+			continue
+		if get_crew_level(cid) > 0:
+			hired_count += 1
+			total_invested += _compute_crew_invested_cash(cid)
+	var refund_cash: int = int(round(float(total_invested) * refund_pct))
+	return {
+		"hired_count": hired_count,
+		"total_invested_cash": total_invested,
+		"refund_cash": refund_cash,
+		"refund_pct": refund_pct,
+		"gem_cost": gem_cost,
+		"can_respec": total_invested > 0 and int(state.get("gems", 0)) >= gem_cost,
+	}
+
+
+func respec_all_gang_crew() -> Dictionary:
+	var preview: Dictionary = get_crew_respec_preview()
+	var total_invested: int = int(preview["total_invested_cash"])
+	var gem_cost: int = int(preview["gem_cost"])
+	var refund_cash: int = int(preview["refund_cash"])
+	if total_invested <= 0:
+		return {"ok": false, "reason": "no_crew_invested", "message_th": "ยังไม่มีลูกน้องที่อัปเกรดไว้ให้คืนเงิน"}
+	var cur_gems: int = int(state.get("gems", 0))
+	if cur_gems < gem_cost:
+		return {"ok": false, "reason": "not_enough_gems", "gem_cost": gem_cost, "gems": cur_gems, "message_th": "Gems ไม่พอ! ต้องใช้ %d Gems" % gem_cost}
+
+	_ensure_gang_crew_initialized()
+	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
+	for member in ConfigManager.get_gang_crew_members():
+		var cid: String = str(member.get("id", ""))
+		if not cid.is_empty():
+			crew_dict[cid] = {"level": 0, "spent_cash": 0}
+	state["gang_crew"] = crew_dict
+	state["deployed_crew_ids"] = []
+
+	add_gems(-gem_cost)
+	add_cash(refund_cash)
+	recalculate_stats()
+	save_game()
+	EventBus.gang_crew_changed.emit(crew_dict.duplicate(true))
+	EventBus.cash_sinks_updated.emit()
+	EventBus.post_auto_log("รีเซ็ตลูกน้องแก๊งสำเร็จ! คืนเงิน 80%% (+%d Cash • ใช้ %d Gems)" % [refund_cash, gem_cost], "crew")
+	return {
+		"ok": true,
+		"total_invested_cash": total_invested,
+		"refund_cash": refund_cash,
+		"gems_spent": gem_cost,
+	}
+
+
 func upgrade_crew_member(crew_id: String) -> Dictionary:
 	var def: Dictionary = ConfigManager.get_gang_crew_member(crew_id)
 	if def.is_empty():
@@ -6696,8 +7000,9 @@ func upgrade_crew_member(crew_id: String) -> Dictionary:
 	_ensure_gang_crew_initialized()
 	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
 	var prev_lv: int = get_crew_level(crew_id)
+	var prev_spent: int = _compute_crew_invested_cash(crew_id)
 	var new_lv: int = prev_lv + 1
-	crew_dict[crew_id] = {"level": new_lv}
+	crew_dict[crew_id] = {"level": new_lv, "spent_cash": prev_spent + cost}
 	state["gang_crew"] = crew_dict
 
 	# Auto-deploy newly hired crew if an active slot (< 3) is open
@@ -6750,7 +7055,10 @@ func set_crew_level_for_test(crew_id: String, target_level: int) -> Dictionary:
 	var crew_dict: Dictionary = state.get("gang_crew", {}) as Dictionary
 	var prev_lv: int = get_crew_level(crew_id)
 	var clamped_lv: int = maxi(target_level, 0)
-	crew_dict[crew_id] = {"level": clamped_lv}
+	var spent_sum: int = 0
+	for lv_i in range(1, clamped_lv + 1):
+		spent_sum += get_crew_upgrade_cost_for_level(crew_id, lv_i)
+	crew_dict[crew_id] = {"level": clamped_lv, "spent_cash": spent_sum}
 	state["gang_crew"] = crew_dict
 	var dep_ids: Array[String] = get_deployed_crew_ids()
 	if clamped_lv > 0 and prev_lv == 0 and not dep_ids.has(crew_id) and dep_ids.size() < MAX_DEPLOYED_NPC_CREW:
@@ -6959,12 +7267,71 @@ func _prune_expired_mercenaries() -> void:
 		state["hired_mercenary_ids"] = clean_hired
 
 
+func _get_mercenary_tier_mult(entry: Dictionary) -> float:
+	var mid: String = str(entry.get("id", ""))
+	match mid:
+		"merc_dao_saphanphut":
+			return 0.35
+		"merc_pu_bottlebomb":
+			return 0.45
+		"merc_dam_esso":
+			return 0.55
+		"merc_daeng_bireley":
+			return 0.72
+		"merc_je_muay":
+			return 0.85
+		"merc_suea_banglamphu":
+			return 1.05
+	var tier_n: int = clampi(int(entry.get("tier", 3)), 1, 6)
+	return 0.25 + float(tier_n - 1) * 0.20
+
+
+func compute_mercenary_scaled_base_bid(entry: Dictionary) -> int:
+	var player_lv: int = maxi(int(state.get("level", 1)), 1)
+	var tier_mult: float = _get_mercenary_tier_mult(entry)
+	var scaled: float = round(1200.0 * pow(1.065, float(player_lv)) * tier_mult)
+	return maxi(int(scaled), 300)
+
+
+func compute_mercenary_scaled_combat_stats(entry: Dictionary) -> Dictionary:
+	var player_lv: int = maxi(int(state.get("level", 1)), 1)
+	var cur_stage: int = maxi(get_current_stage(), 1)
+	var tier_mult: float = _get_mercenary_tier_mult(entry)
+	var base_dps: float = maxf(float(entry.get("dps", 50.0)), 25.0)
+	var player_base_dmg: float = maxf(float(computed_stats.get("base_dmg", 20.0)), 12.0)
+	var eff_aps: float = maxf(float(computed_stats.get("effective_aps", 1.0)), 0.95)
+	var aura_mult: float = 1.0 + maxf(float(computed_stats.get("crew_merc_dmg_bonus_pct", 0.0)), 0.0)
+	var stage_diff: Dictionary = ConfigManager.get_stage_difficulty_multipliers(cur_stage)
+	var stage_hp_mult: float = maxf(float(stage_diff.get("hp_mult", 1.0)), 1.0)
+	var stage_ref_dps: float = 28.0 * stage_hp_mult * tier_mult
+	var player_ref_dps: float = (player_base_dmg * eff_aps) * (0.45 + 0.30 * tier_mult)
+	var lv_ref_dps: float = base_dps * (1.0 + float(maxi(player_lv - 1, 0)) * 0.14) * tier_mult
+	var eff_dps: int = maxi(int(round(maxf(maxf(stage_ref_dps, player_ref_dps), lv_ref_dps) * aura_mult)), 25)
+	var player_max_hp: int = get_player_max_hp()
+	var eff_hp: int = maxi(int(round(float(player_max_hp) * (0.85 + 0.45 * tier_mult))), 200)
+	var eff_power: int = maxi(int(round(float(eff_dps) * 22.0 + float(eff_hp) * 0.25)), 500)
+	return {
+		"dps": eff_dps,
+		"hp": eff_hp,
+		"power": eff_power,
+		"tier_mult": tier_mult,
+	}
+
+
+func _get_mercenary_effective_current_bid(entry: Dictionary) -> int:
+	var scaled_base: int = compute_mercenary_scaled_base_bid(entry)
+	var stored_bid: int = maxi(int(entry.get("current_bid", scaled_base)), 100)
+	if str(entry.get("employer_id", "")) == "player":
+		return maxi(stored_bid, 100)
+	return maxi(stored_bid, scaled_base)
+
+
 func get_mercenary_next_bid_cost(merc_id: String) -> int:
 	_ensure_soi_mercenaries_initialized()
 	var pool: Array = state.get("soi_mercenary_pool", []) as Array
 	for entry_v in pool:
 		if entry_v is Dictionary and str((entry_v as Dictionary).get("id", "")) == merc_id:
-			var cur_bid: int = maxi(int((entry_v as Dictionary).get("current_bid", 1000)), 100)
+			var cur_bid: int = _get_mercenary_effective_current_bid(entry_v as Dictionary)
 			return maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
 	return 0
 
@@ -6978,8 +7345,14 @@ func get_soi_mercenary_pool() -> Array[Dictionary]:
 		if not (entry_v is Dictionary):
 			continue
 		var d: Dictionary = (entry_v as Dictionary).duplicate(true)
-		var cur_bid: int = maxi(int(d.get("current_bid", 1000)), 100)
-		d["next_bid_cost"] = maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
+		var eff_cur_bid: int = _get_mercenary_effective_current_bid(d)
+		var scaled_combat: Dictionary = compute_mercenary_scaled_combat_stats(d)
+		d["current_bid"] = eff_cur_bid
+		d["scaled_base_bid"] = compute_mercenary_scaled_base_bid(d)
+		d["dps"] = int(scaled_combat["dps"])
+		d["hp"] = int(scaled_combat["hp"])
+		d["power"] = int(scaled_combat["power"])
+		d["next_bid_cost"] = maxi(int(ceil(float(eff_cur_bid) * MERCENARY_BID_STEP_MULT)), eff_cur_bid + 100)
 		d["is_hired_by_player"] = (str(d.get("employer_id", "")) == "player")
 		var exp_ts: int = int(d.get("contract_expires_ts", 0))
 		d["remaining_sec"] = maxi(exp_ts - now_ts, 0) if d["is_hired_by_player"] else 0
@@ -7025,7 +7398,7 @@ func bid_hire_mercenary(merc_id: String) -> Dictionary:
 			"message_th": "ช่องมือปืนรับจ้างเต็ม %d/%d แล้ว! ปลดสัญญาคนเก่าก่อนประมูลใหม่" % [hired_ids.size(), MAX_HIRED_MERCENARIES],
 		}
 
-	var cur_bid: int = maxi(int(entry.get("current_bid", 1000)), 100)
+	var cur_bid: int = _get_mercenary_effective_current_bid(entry)
 	var bid_cost: int = maxi(int(ceil(float(cur_bid) * MERCENARY_BID_STEP_MULT)), cur_bid + 100)
 	var cur_cash: int = int(state.get("cash", 0))
 	if cur_cash < bid_cost:
@@ -7057,7 +7430,7 @@ func bid_hire_mercenary(merc_id: String) -> Dictionary:
 	save_game()
 
 	var mname: String = str(entry.get("name", merc_id))
-	var drama_msg: String = "🔥 %s ทุ่มเงิน %d Cash แย่งตัว [%s] มาช่วยตีซอย!" % [player_name, bid_cost, mname]
+	var drama_msg: String = "🔥 %s ทุ่มเงิน %d Cash แย่งตัว [%s] มาช่วยตีซอย (สัญญา 6 ชม.)!" % [player_name, bid_cost, mname]
 	EventBus.post_auto_log(drama_msg, "bidding")
 	EventBus.mercenaries_changed.emit(get_hired_mercenaries())
 	EventBus.gang_crew_changed.emit((state.get("gang_crew", {}) as Dictionary).duplicate(true))
@@ -7070,6 +7443,7 @@ func bid_hire_mercenary(merc_id: String) -> Dictionary:
 		"bid_paid": bid_cost,
 		"prev_employer": prev_boss,
 		"contract_expires_ts": int(entry["contract_expires_ts"]),
+		"contract_duration_sec": MERCENARY_CONTRACT_SEC,
 		"hired_count": hired_ids.size(),
 		"max_slots": MAX_HIRED_MERCENARIES,
 		"drama_message": drama_msg,
@@ -7118,7 +7492,7 @@ func simulate_rival_mercenary_outbid(force_merc_id: String = "") -> Dictionary:
 		return {"ok": false, "reason": "unknown_mercenary"}
 
 	var entry: Dictionary = pool[target_idx] as Dictionary
-	var prev_bid: int = maxi(int(entry.get("current_bid", 1000)), 100)
+	var prev_bid: int = _get_mercenary_effective_current_bid(entry)
 	var refund_cash: int = maxi(int(entry.get("player_paid_cash", prev_bid)), prev_bid)
 	var rival_bid: int = maxi(int(ceil(float(prev_bid) * MERCENARY_BID_STEP_MULT)), prev_bid + 100)
 	var rival_boss: String = RIVAL_BOSS_NAMES_2499[randi() % RIVAL_BOSS_NAMES_2499.size()]
@@ -7157,9 +7531,9 @@ func simulate_rival_mercenary_outbid(force_merc_id: String = "") -> Dictionary:
 
 
 func set_stat_level_for_test(stat_key: String, target_level: int) -> int:
+	var clean_key: String = _normalize_stat_key(stat_key)
 	if not (OS.has_feature("debug") or DisplayServer.get_name() == "headless"):
-		return int(computed_stats.get(stat_key.strip_edges().to_upper(), 0))
-	var clean_key: String = stat_key.strip_edges().to_upper()
+		return int(computed_stats.get(clean_key, 0))
 	if not (clean_key in BASE_STAT_KEYS):
 		return 0
 	_ensure_stat_mastery_initialized()
@@ -7474,6 +7848,15 @@ func normalize_equipment_instance(item_data: Dictionary) -> Dictionary:
 		var cur_rng: String = str(d.get("attack_range", "")).strip_edges().to_lower()
 		if cur_rng != "ranged" and cur_rng != "melee":
 			d["attack_range"] = ConfigManager.get_weapon_attack_range(iid)
+	# Patch N migration: rename any legacy CHA stat key inside saved items -> DEF
+	for st_field in ["stats", "mod"]:
+		var st_v: Variant = d.get(st_field, null)
+		if st_v is Dictionary and (st_v as Dictionary).has("CHA"):
+			var st_d: Dictionary = (st_v as Dictionary).duplicate(true)
+			var cha_val: Variant = st_d["CHA"]
+			st_d.erase("CHA")
+			st_d["DEF"] = float(st_d.get("DEF", 0.0)) + float(cha_val)
+			d[st_field] = st_d
 	return d
 
 
@@ -8333,7 +8716,7 @@ func add_stat_points(amount: int) -> int:
 
 
 func get_base_stat(stat_key: String) -> int:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	_ensure_stat_mastery_initialized()
 	var mastery: Dictionary = state.get("stat_mastery", {}) as Dictionary
 	var entry: Dictionary = mastery.get(clean_key, {"level": 1, "exp": 0}) as Dictionary
@@ -8341,7 +8724,7 @@ func get_base_stat(stat_key: String) -> int:
 
 
 func get_bonus_stat(stat_key: String) -> int:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	var bmap_v: Variant = computed_stats.get("bonus_stats", {})
 	if bmap_v is Dictionary and (bmap_v as Dictionary).has(clean_key):
 		return maxi(int((bmap_v as Dictionary).get(clean_key, 0)), 0)
@@ -8372,7 +8755,7 @@ func get_total_allocated_stat_points() -> int:
 
 
 func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
-	var clean_key: String = stat_key.strip_edges().to_upper()
+	var clean_key: String = _normalize_stat_key(stat_key)
 	if not (clean_key in BASE_STAT_KEYS):
 		return {"ok": false, "reason": "invalid_stat"}
 
@@ -8441,13 +8824,19 @@ func allocate_stat_points(stat_key: String, amount: int = 1) -> Dictionary:
 	}
 
 
+func get_free_stat_reset_tokens() -> int:
+	return maxi(int(state.get("free_stat_reset_tokens", 0)), 0)
+
+
 func reset_stat_points() -> Dictionary:
-	var gem_cost: int = ConfigManager.get_stat_points_reset_gems()
+	var free_tokens: int = get_free_stat_reset_tokens()
+	var use_free: bool = free_tokens > 0
+	var gem_cost: int = 0 if use_free else ConfigManager.get_stat_points_reset_gems()
 	var total_alloc: int = get_total_allocated_stat_points()
 	if total_alloc <= 0:
 		return {"ok": false, "reason": "no_allocated_points", "gem_cost": gem_cost}
 	var cur_gems: int = int(state.get("gems", 0))
-	if cur_gems < gem_cost:
+	if not use_free and cur_gems < gem_cost:
 		return {"ok": false, "reason": "not_enough_gems", "gem_cost": gem_cost, "gems": cur_gems}
 
 	_ensure_stat_mastery_initialized()
@@ -8468,7 +8857,10 @@ func reset_stat_points() -> Dictionary:
 			spent_map[skey] = 0
 			refunded += pts_spent
 
-	state["gems"] = cur_gems - gem_cost
+	if use_free:
+		state["free_stat_reset_tokens"] = maxi(free_tokens - 1, 0)
+	else:
+		state["gems"] = cur_gems - gem_cost
 	state["stat_mastery"] = mastery
 	state["allocated_stat_points"] = alloc
 	state["allocated_stat_points_spent"] = spent_map
@@ -8478,12 +8870,16 @@ func reset_stat_points() -> Dictionary:
 	EventBus.currency_changed.emit(int(state.get("cash", 0)), int(state["gems"]))
 	EventBus.stat_points_changed.emit(int(state["stat_points"]))
 	EventBus.badges_refresh_requested.emit()
-	EventBus.post_auto_log("รีเซ็ตแต้ม Stat สำเร็จ! คืน +%d แต้ม (ใช้ %d Gems)" % [refunded, gem_cost], "stat")
+	if use_free:
+		EventBus.post_auto_log("รีเซ็ตแต้ม Stat ฟรี! คืน +%d แต้ม (สิทธิ์ฟรี Patch N)" % refunded, "stat")
+	else:
+		EventBus.post_auto_log("รีเซ็ตแต้ม Stat สำเร็จ! คืน +%d แต้ม (ใช้ %d Gems)" % [refunded, gem_cost], "stat")
 	return {
 		"ok": true,
 		"refunded_points": refunded,
 		"stat_points": int(state["stat_points"]),
 		"gems_spent": gem_cost,
+		"used_free_token": use_free,
 	}
 
 
@@ -8543,7 +8939,7 @@ func check_and_emit_new_feature_unlocks() -> Array[Dictionary]:
 
 
 # ==============================================================================
-# PATCH H: Daily Cash Shop (Enhance Stones C/B/A + Escalating Cash Steal Refill)
+# PATCH H / N: Stone & Steal Shop (Cash C/B/A + Gem Grade S + Cash Steal Refill)
 # ==============================================================================
 
 
@@ -8562,6 +8958,8 @@ func _ensure_daily_cash_shop_state() -> Dictionary:
 
 
 func get_daily_cash_shop_item_price(item_cfg: Dictionary, bought_today: int) -> int:
+	if str(item_cfg.get("currency", "cash")).strip_edges().to_lower() == "gems":
+		return maxi(int(item_cfg.get("gem_cost", 15)), 1)
 	var esc_v: Variant = item_cfg.get("escalating_cash_costs", [])
 	if esc_v is Array and not (esc_v as Array).is_empty():
 		var arr: Array = esc_v as Array
@@ -8574,20 +8972,30 @@ func get_daily_cash_shop_status() -> Array[Dictionary]:
 	var d: Dictionary = _ensure_daily_cash_shop_state()
 	var counts: Dictionary = d.get("counts", {}) as Dictionary
 	var cur_cash: int = int(state.get("cash", 0))
+	var cur_gems: int = int(state.get("gems", 0))
 	var out: Array[Dictionary] = []
 	for cfg in ConfigManager.get_daily_cash_shop_items():
 		var iid: String = str(cfg.get("id", ""))
-		var limit: int = maxi(int(cfg.get("daily_limit", 1)), 1)
-		var bought: int = clampi(int(counts.get(iid, 0)), 0, limit)
-		var rem: int = maxi(limit - bought, 0)
+		var currency: String = str(cfg.get("currency", "cash")).strip_edges().to_lower()
+		var raw_limit: int = int(cfg.get("daily_limit", 1))
+		var unlimited: bool = raw_limit <= 0
+		var limit: int = 0 if unlimited else maxi(raw_limit, 1)
+		var bought: int = maxi(int(counts.get(iid, 0)), 0)
+		if not unlimited:
+			bought = clampi(bought, 0, limit)
+		var rem: int = 9999 if unlimited else maxi(limit - bought, 0)
 		var price: int = get_daily_cash_shop_item_price(cfg, bought)
 		var row: Dictionary = cfg.duplicate(true)
+		row["currency"] = currency
+		row["unlimited"] = unlimited
 		row["bought_today"] = bought
 		row["remaining_today"] = rem
 		row["daily_limit"] = limit
-		row["current_cash_cost"] = price
-		row["sold_out"] = rem <= 0
-		row["can_afford"] = (rem > 0) and (cur_cash >= price)
+		row["current_cash_cost"] = 0 if currency == "gems" else price
+		row["current_gem_cost"] = price if currency == "gems" else 0
+		row["sold_out"] = (not unlimited) and (rem <= 0)
+		var has_funds: bool = (cur_gems >= price) if currency == "gems" else (cur_cash >= price)
+		row["can_afford"] = (not bool(row["sold_out"])) and has_funds
 		out.append(row)
 	return out
 
@@ -8606,9 +9014,12 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 
 	var d: Dictionary = _ensure_daily_cash_shop_state()
 	var counts: Dictionary = d.get("counts", {}) as Dictionary
-	var limit: int = maxi(int(cfg.get("daily_limit", 1)), 1)
+	var currency: String = str(cfg.get("currency", "cash")).strip_edges().to_lower()
+	var raw_limit: int = int(cfg.get("daily_limit", 1))
+	var unlimited: bool = raw_limit <= 0
+	var limit: int = 0 if unlimited else maxi(raw_limit, 1)
 	var bought: int = maxi(int(counts.get(item_id, 0)), 0)
-	if bought >= limit:
+	if not unlimited and bought >= limit:
 		return {
 			"ok": false,
 			"reason": "daily_limit_reached",
@@ -8618,13 +9029,22 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 		}
 
 	var price: int = get_daily_cash_shop_item_price(cfg, bought)
-	if int(state.get("cash", 0)) < price:
-		return {
-			"ok": false,
-			"reason": "not_enough_cash",
-			"cash_cost": price,
-			"message_th": "Cash ไม่พอ! ต้องการ %d Cash" % price,
-		}
+	if currency == "gems":
+		if int(state.get("gems", 0)) < price:
+			return {
+				"ok": false,
+				"reason": "not_enough_gems",
+				"gem_cost": price,
+				"message_th": "Gems ไม่พอ! ต้องการ %d Gems" % price,
+			}
+	else:
+		if int(state.get("cash", 0)) < price:
+			return {
+				"ok": false,
+				"reason": "not_enough_cash",
+				"cash_cost": price,
+				"message_th": "Cash ไม่พอ! ต้องการ %d Cash" % price,
+			}
 
 	var reward_type: String = str(cfg.get("reward_type", ""))
 	if reward_type == "steal_refill":
@@ -8637,7 +9057,10 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 				"message_th": "พลังล้วงกระเป๋าเต็มและพร้อมใช้งานอยู่แล้ว!",
 			}
 
-	add_cash(-price)
+	if currency == "gems":
+		add_gems(-price)
+	else:
+		add_cash(-price)
 	counts[item_id] = bought + 1
 	d["counts"] = counts
 	state["daily_cash_shop"] = d
@@ -8647,10 +9070,13 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 		"item_id": item_id,
 		"name_th": str(cfg.get("name_th", item_id)),
 		"reward_type": reward_type,
-		"cash_spent": price,
+		"currency": currency,
+		"unlimited": unlimited,
+		"cash_spent": 0 if currency == "gems" else price,
+		"gems_spent": price if currency == "gems" else 0,
 		"bought_today": bought + 1,
 		"daily_limit": limit,
-		"remaining_today": maxi(limit - (bought + 1), 0),
+		"remaining_today": 9999 if unlimited else maxi(limit - (bought + 1), 0),
 	}
 
 	if reward_type == "enhance_stone":
@@ -8660,10 +9086,16 @@ func buy_daily_cash_shop_item(item_id: String) -> Dictionary:
 		res["grade"] = grade
 		res["amount"] = amt
 		res["total_stones"] = new_total
-		EventBus.post_auto_log(
-			"ซื้อ %s x%d (-%d Cash • คงเหลือ %d/%d วันนี้)" % [str(res["name_th"]), amt, price, int(res["remaining_today"]), limit],
-			"shop"
-		)
+		if currency == "gems":
+			EventBus.post_auto_log(
+				"ซื้อ %s (+%d หิน %s • -%d Gems • คงเหลือ %d ก้อน)" % [str(res["name_th"]), amt, grade, price, new_total],
+				"shop"
+			)
+		else:
+			EventBus.post_auto_log(
+				"ซื้อ %s x%d (-%d Cash • คงเหลือ %d/%d วันนี้)" % [str(res["name_th"]), amt, price, int(res["remaining_today"]), limit],
+				"shop"
+			)
 	elif reward_type == "steal_refill":
 		var stamina_cfg: Dictionary = ConfigManager.get_stamina_config()
 		var steal_max: int = int(stamina_cfg.get("steal_max", 10))

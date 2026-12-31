@@ -559,8 +559,8 @@ func get_equipment_categories() -> Array[Dictionary]:
 		return [
 			{"id": "weapon", "name": "อาวุธ", "icon": "[W]", "focus_stats": ["PWR", "DEX"]},
 			{"id": "amulet", "name": "พระเครื่อง", "icon": "[A]", "focus_stats": ["AURA", "LCK"]},
-			{"id": "drip", "name": "แต่งกาย", "icon": "[D]", "focus_stats": ["AGI", "CHA"], "allow_hats": false},
-			{"id": "flex", "name": "ของขิง", "icon": "[F]", "focus_stats": ["CHA", "AURA"]},
+			{"id": "drip", "name": "แต่งกาย", "icon": "[D]", "focus_stats": ["AGI", "DEF"], "allow_hats": false},
+			{"id": "flex", "name": "ของขิง", "icon": "[F]", "focus_stats": ["DEF", "AURA"]},
 		]
 	return result
 
@@ -1487,7 +1487,7 @@ func get_reward_scaling_config() -> Dictionary:
 		"exp_stage_mult": 1.22,
 		"exp_wave_step": 0.08,
 		"cash_base": 25.0,
-		"cash_stage_mult": 1.25,
+		"cash_stage_mult": 1.27,
 		"cash_wave_step": 0.10,
 		"wave9_exp_mult": 2.5,
 		"wave9_cash_mult": 2.0,
@@ -1512,7 +1512,7 @@ func compute_enemy_cash_reward(stage_num: int, wave_num: int) -> int:
 	var st: int = maxi(stage_num, 1)
 	var wv: int = clampi(wave_num, 1, 10)
 	var rs: Dictionary = get_reward_scaling_config()
-	var base_cash: float = float(rs.get("cash_base", 25.0)) * pow(float(rs.get("cash_stage_mult", 1.25)), float(st - 1)) * (1.0 + float(rs.get("cash_wave_step", 0.10)) * float(wv - 1))
+	var base_cash: float = float(rs.get("cash_base", 25.0)) * pow(float(rs.get("cash_stage_mult", 1.27)), float(st - 1)) * (1.0 + float(rs.get("cash_wave_step", 0.10)) * float(wv - 1))
 	if wv == 9:
 		return maxi(int(round(base_cash * float(rs.get("wave9_cash_mult", 2.0)))), 1)
 	elif wv == 10:
@@ -1534,7 +1534,9 @@ func get_gang_crew_config() -> Dictionary:
 	return {
 		"milestones": [10, 25, 50],
 		"milestone_mult": 2,
-		"upgrade_formula": {"cost_multiplier": 1.42, "breakthrough_cost_mult": 3.0},
+		"respec_gem_cost": 20,
+		"respec_refund_pct": 0.80,
+		"upgrade_formula": {"cost_multiplier": 1.26, "breakthrough_cost_mult": 3.0},
 		"members": [],
 	}
 
@@ -1606,10 +1608,10 @@ func get_star_merge_config() -> Dictionary:
 		"cash_fee_by_target_star": {"2": 1500, "3": 6000, "4": 25000, "5": 100000},
 		"auras": {
 			"1": {"star": 1, "name_th": "1★ ธรรมดา", "stat_bonus_pct": 0.0, "color": "#9CA3AF", "has_aura": false, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false},
-			"2": {"star": 2, "name_th": "2★ ออร่ามรกต", "stat_bonus_pct": 0.2, "color": "#22C55E", "has_aura": true, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false},
-			"3": {"star": 3, "name_th": "3★ สายฟ้าคราม", "stat_bonus_pct": 0.45, "color": "#38BDF8", "has_aura": true, "spark_particles": true, "pulsing_glow": false, "radiant_rainbow": false},
-			"4": {"star": 4, "name_th": "4★ ม่วงนักเลง", "stat_bonus_pct": 0.8, "color": "#A855F7", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": false},
-			"5": {"star": 5, "name_th": "5★ ออร่าจักรพรรดิ", "stat_bonus_pct": 1.3, "color": "#FACC15", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": true},
+			"2": {"star": 2, "name_th": "2★ ออร่ามรกต", "stat_bonus_pct": 0.45, "color": "#22C55E", "has_aura": true, "spark_particles": false, "pulsing_glow": false, "radiant_rainbow": false},
+			"3": {"star": 3, "name_th": "3★ สายฟ้าคราม", "stat_bonus_pct": 1.10, "color": "#38BDF8", "has_aura": true, "spark_particles": true, "pulsing_glow": false, "radiant_rainbow": false},
+			"4": {"star": 4, "name_th": "4★ ม่วงนักเลง", "stat_bonus_pct": 2.00, "color": "#A855F7", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": false},
+			"5": {"star": 5, "name_th": "5★ ออร่าจักรพรรดิ", "stat_bonus_pct": 3.50, "double_passive": true, "color": "#FACC15", "has_aura": true, "spark_particles": true, "pulsing_glow": true, "radiant_rainbow": true},
 		},
 	}
 
@@ -1656,13 +1658,17 @@ func get_enhancement_config() -> Dictionary:
 		return (enh as Dictionary).duplicate(true)
 	return {
 		"max_enhance": 10,
-		"stat_bonus_per_level": 0.12,
+		"stat_bonus_per_level": 0.22,
 		"break_min_target_level": 6,
 		"broadcast_levels": [7, 10],
 		"success_rates": {"1": 1.0, "2": 1.0, "3": 1.0, "4": 0.75, "5": 0.6, "6": 0.45, "7": 0.35, "8": 0.25, "9": 0.15, "10": 0.1},
-		"base_cash_by_target_level": {"1": 300, "2": 600, "3": 1200, "4": 2500, "5": 5000, "6": 10000, "7": 20000, "8": 40000, "9": 80000, "10": 150000},
+		"base_cash_by_target_level": {"1": 135, "2": 270, "3": 540, "4": 1125, "5": 2250, "6": 4500, "7": 9000, "8": 18000, "9": 36000, "10": 67500},
 		"rarity_cash_mult": {"C": 1.0, "B": 1.5, "A": 2.5, "S": 4.0, "LEGEND": 7.0, "MYTHIC": 12.0},
 		"shards_by_target_level": {"1": 1, "2": 1, "3": 2, "4": 2, "5": 3, "6": 4, "7": 5, "8": 6, "9": 8, "10": 10},
+		"milestone_perks": {
+			"5": {"crit_dmg_bonus": 0.15, "label_th": "+5 ปลดล็อก: +15% Crit DMG"},
+			"10": {"boss_dmg_bonus": 0.25, "label_th": "+10 ปลดล็อก: +25% Boss DMG"},
+		},
 		"break_by_rarity": {
 			"C": {"duration_sec": 3600, "repair_gems": 10},
 			"B": {"duration_sec": 7200, "repair_gems": 20},
@@ -1672,6 +1678,36 @@ func get_enhancement_config() -> Dictionary:
 			"MYTHIC": {"duration_sec": 86400, "repair_gems": 150},
 		},
 	}
+
+
+func get_enhance_milestone_perks(enhance_level: int) -> Dictionary:
+	var lv: int = clampi(enhance_level, 0, 10)
+	var crit_dmg_bonus: float = 0.15 if lv >= 5 else 0.0
+	var boss_dmg_bonus: float = 0.25 if lv >= 10 else 0.0
+	return {
+		"crit_dmg_bonus": crit_dmg_bonus,
+		"boss_dmg_bonus": boss_dmg_bonus,
+	}
+
+
+func get_effective_passive_value(ptype: String, raw_val: Variant, star_lv: int) -> Variant:
+	if star_lv < 5:
+		return raw_val
+	if raw_val is bool:
+		return raw_val
+	var fval: float = float(raw_val)
+	if fval <= 0.0:
+		return raw_val
+	match ptype:
+		"move_gauge_mult", "crit_dmg_mult", "piercing_wave", "flirt_mult":
+			# Multiplier > 1.0: double the bonus above 1.0
+			return 1.0 + maxf(fval - 1.0, 0.0) * 2.0
+		"aoe_every_n_hits":
+			return maxi(int(floor(fval * 0.5)), 1)
+		"bounce_hit", "rapid_barrage_zoom", "bodyguards":
+			return maxi(int(round(fval * 2.0)), 1)
+		_:
+			return fval * 2.0
 
 
 func get_enhance_success_rate(target_level: int) -> float:
@@ -1692,13 +1728,13 @@ func get_enhance_cost(rarity: String, target_level: int) -> Dictionary:
 	var cash_map: Variant = cfg.get("base_cash_by_target_level", {})
 	var mult_map: Variant = cfg.get("rarity_cash_mult", {})
 	var shard_map: Variant = cfg.get("shards_by_target_level", {})
-	var base_cash: float = float((cash_map as Dictionary).get(str(lv), 300)) if cash_map is Dictionary else 300.0
+	var base_cash: float = float((cash_map as Dictionary).get(str(lv), 135)) if cash_map is Dictionary else 135.0
 	var r_mult: float = float((mult_map as Dictionary).get(r_key, 1.0)) if mult_map is Dictionary else 1.0
 	var shards_req: int = int((shard_map as Dictionary).get(str(lv), 1)) if shard_map is Dictionary else 1
 	var stones_req: int = maxi(shards_req, 1)
 	return {
 		"target_level": lv,
-		"cash_cost": maxi(int(round(base_cash * r_mult)), 100),
+		"cash_cost": maxi(int(round(base_cash * r_mult)), 50),
 		"stone_grade": r_key,
 		"stones_cost": stones_req,
 		"shard_type": r_key,
@@ -1720,7 +1756,7 @@ func get_break_repair_info(rarity: String) -> Dictionary:
 func compute_equipment_stat_multiplier(star_level: int, enhance_level: int) -> float:
 	var star_bonus: float = get_star_stat_bonus_pct(star_level)
 	var enh_cfg: Dictionary = get_enhancement_config()
-	var enh_per: float = float(enh_cfg.get("stat_bonus_per_level", 0.12))
+	var enh_per: float = float(enh_cfg.get("stat_bonus_per_level", 0.22))
 	var enh_bonus: float = float(clampi(enhance_level, 0, int(enh_cfg.get("max_enhance", 10)))) * enh_per
 	return (1.0 + star_bonus) * (1.0 + enh_bonus)
 
@@ -1734,12 +1770,14 @@ func compute_equipment_effective_stats(item_dict: Dictionary) -> Dictionary:
 	var mult: float = compute_equipment_stat_multiplier(star_lv, enh_lv)
 	var out: Dictionary = {}
 	for k in (base_mods as Dictionary).keys():
-		var ks: String = str(k)
+		var raw_k: String = str(k)
+		var ks: String = "DEF" if raw_k == "CHA" else raw_k
 		var base_val: float = float((base_mods as Dictionary)[k])
 		if ks.ends_with("_pct"):
-			out[ks] = base_val * mult
+			out[ks] = float(out.get(ks, 0.0)) + base_val * mult
 		else:
-			out[ks] = maxi(int(round(base_val * mult)), 1) if base_val > 0.0 else 0
+			var scaled_i: int = maxi(int(round(base_val * mult)), 1) if base_val > 0.0 else 0
+			out[ks] = int(out.get(ks, 0)) + scaled_i
 	return out
 
 
@@ -1937,23 +1975,19 @@ func get_stat_point_cost_for_base(current_base: int) -> int:
 				var e: Dictionary = entry_v as Dictionary
 				if b >= int(e.get("min_base", 1)) and b <= int(e.get("max_base", max_b)):
 					return maxi(int(e.get("cost", 1)), 1)
-	if b <= 10:
+	if b <= 15:
 		return 1
-	if b <= 20:
-		return 2
 	if b <= 30:
-		return 4
-	if b <= 40:
-		return 8
-	if b <= 50:
-		return 16
+		return 2
+	if b <= 45:
+		return 3
 	if b <= 60:
-		return 24
-	if b <= 70:
-		return 32
-	if b <= 80:
-		return 40
-	return 50
+		return 4
+	if b <= 75:
+		return 6
+	if b <= 90:
+		return 8
+	return 10
 
 
 func get_stat_points_cost_for_steps(current_base: int, steps: int) -> Dictionary:
@@ -1987,24 +2021,39 @@ func get_tier_evo_stat_points_bonus(new_tier: int) -> int:
 	return 10
 
 
+func get_def_tank_config() -> Dictionary:
+	return {
+		"def_per_point": float(get_constant("def_flat_per_point", 4.0)),
+		"hp_per_point": float(get_constant("def_hp_per_point", 28.0)),
+		"def_dr_cap": clampf(float(get_constant("def_dr_cap", 0.65)), 0.0, 0.90),
+		"dr_denom": maxf(float(get_constant("def_dr_denom", 180.0)), 1.0),
+		"thorns_per_point": float(get_constant("def_thorns_per_point", 0.0015)),
+		"thorns_cap": clampf(float(get_constant("def_thorns_cap", 0.18)), 0.0, 0.50),
+	}
+
+
 func get_aura_tank_config() -> Dictionary:
 	return {
-		"def_per_point": float(get_constant("aura_def_per_point", 1.5)),
-		"def_dr_cap": clampf(float(get_constant("aura_def_dr_cap", 0.55)), 0.0, 0.90),
-		"dr_denom": maxf(float(get_constant("aura_dr_denom", 150.0)), 1.0),
-		"skill_cdr_per_point": float(get_constant("aura_skill_cdr_per_point", 0.0022)),
-		"skill_cdr_cap": clampf(float(get_constant("aura_skill_cdr_cap", 0.40)), 0.0, 0.80),
-		"hp_per_point": float(get_constant("aura_hp_per_point", 6.0)),
+		"def_per_point": float(get_constant("def_flat_per_point", 4.0)),
+		"def_dr_cap": clampf(float(get_constant("def_dr_cap", 0.65)), 0.0, 0.90),
+		"dr_denom": maxf(float(get_constant("def_dr_denom", 180.0)), 1.0),
+		"skill_dmg_per_point": float(get_constant("aura_skill_dmg_per_point", 0.025)),
+		"skill_cdr_per_point": float(get_constant("aura_skill_cdr_per_point", 0.005)),
+		"skill_cdr_cap": clampf(float(get_constant("aura_skill_cdr_cap", 0.45)), 0.0, 0.80),
+		"gauge_per_point": float(get_constant("aura_gauge_per_point", 0.02)),
+		"crew_merc_dmg_per_point": float(get_constant("aura_crew_merc_dmg_per_point", 0.008)),
+		"hp_per_point": 0.0,
 	}
 
 
 func get_aspd_config() -> Dictionary:
 	return {
 		"base_aps": float(get_constant("aspd_base", 0.95)),
-		"per_agi": float(get_constant("aspd_per_agi", 0.03)),
+		"per_agi": float(get_constant("aspd_per_agi", 0.04)),
 		"aspd_cap": float(get_constant("aspd_cap", 3.5)),
-		"excess_agi_evade_per_pt": float(get_constant("agi_excess_evade_per_pt", 0.006)),
-		"evade_cap": clampf(float(get_constant("evade_cap", 0.45)), 0.0, 0.75),
+		"evade_per_agi": float(get_constant("agi_evade_per_pt", 0.007)),
+		"excess_agi_evade_per_pt": float(get_constant("agi_evade_per_pt", 0.007)),
+		"evade_cap": clampf(float(get_constant("evade_cap", 0.50)), 0.0, 0.75),
 	}
 
 
@@ -2034,14 +2083,14 @@ func get_stage_difficulty_multipliers(stage_num: int) -> Dictionary:
 			"boss_hp_mult": float(entry.get("boss_hp_mult", 4.2)),
 			"label": str(entry.get("label", "")),
 		}
-	# Stage 6+: Patch H exponential curve pow(1.38, st - 1) / pow(1.26, st - 1)
-	var hp_base: float = float(curve.get("post_stage5_hp_base", curve.get("post_stage6_hp_growth", 1.38)))
-	var atk_base: float = float(curve.get("post_stage5_atk_base", curve.get("post_stage6_atk_growth", 1.26)))
+	# Stage 6+: Patch N fairer exponential curve pow(1.24, st - 1) / pow(1.17, st - 1)
+	var hp_base: float = float(curve.get("post_stage5_hp_base", curve.get("post_stage6_hp_growth", 1.24)))
+	var atk_base: float = float(curve.get("post_stage5_atk_base", curve.get("post_stage6_atk_growth", 1.17)))
 	return {
 		"stage": st,
 		"hp_mult": pow(hp_base, float(st - 1)),
 		"atk_mult": pow(atk_base, float(st - 1)),
-		"boss_hp_mult": float(curve.get("post_stage6_boss_hp_mult", 6.6)),
+		"boss_hp_mult": float(curve.get("post_stage6_boss_hp_mult", 5.2)),
 		"label": "Stage %d เขตอิทธิพลสูง" % st,
 	}
 

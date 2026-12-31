@@ -96,17 +96,17 @@ func refresh() -> void:
 	var altar_bonus_pct: float = float(summary.get("amulet_altar_bonus_pct", 0.0)) * 100.0
 	var amulets_total: int = int(summary.get("amulets_total", ConfigManager.get_amulet_catalog().size()))
 
-	bonus_label.text = "โบนัสถาวรทั้งไอดี (ทำงานแม้ไม่ได้สวมใส่):\nPWR +%d | DEX +%d | CHA +%d | AGI +%d | AURA +%d | LCK +%d\n โบนัสหิ้งพระ 2499: +%.0f%% All-Stat (สูงสุด +25%%)"% [
+	bonus_label.text = "โบนัสถาวรทั้งไอดี (ทำงานแม้ไม่ได้สวมใส่):\nPWR +%d | DEF +%d | DEX +%d | AGI +%d | AURA +%d | LCK +%d\n โบนัสหิ้งพระ 2499: +%.0f%% All-Stat (สูงสุด +25%%)"% [
 		roundi(float(bonus.get("PWR", 0.0))),
+		roundi(float(bonus.get("DEF", 0.0))),
 		roundi(float(bonus.get("DEX", 0.0))),
-		roundi(float(bonus.get("CHA", 0.0))),
 		roundi(float(bonus.get("AGI", 0.0))),
 		roundi(float(bonus.get("AURA", 0.0))),
 		roundi(float(bonus.get("LCK", 0.0))),
 		altar_bonus_pct,
 	]
 	items_list_label.text = "ไอเทมสวมใส่: %d / %d ชิ้น\n(+1 PWR ต่อชิ้น, +1 DEX ทุก 2 ชิ้น)"% [items_arr.size(), int(summary.get("items_total", 52))]
-	parts_list_label.text = "อวัยวะ/รอยสัก: %d / %d ชิ้น\n(+1 CHA ต่อชิ้น, +1 AGI ทุก 2 ชิ้น)"% [parts_arr.size(), int(summary.get("body_parts_total", 66))]
+	parts_list_label.text = "อวัยวะ/รอยสัก: %d / %d ชิ้น\n(+1 DEF ต่อชิ้น, +1 AGI ทุก 2 ชิ้น)"% [parts_arr.size(), int(summary.get("body_parts_total", 66))]
 	occs_list_label.text = "อาชีพหลัก & อาชีพลับ: %d / %d อาชีพ\n(+2 AURA, +1 LCK ต่ออาชีพ)"% [occs_arr.size(), int(summary.get("occupations_total", 14))]
 
 	altar_bonus_label.text = "หิ้งพระ 2499: ค้นพบ %d / %d องค์ — โบนัสถาวร +%.0f%% All-Stat (1%% ต่อองค์, สูงสุด 25%%)"% [

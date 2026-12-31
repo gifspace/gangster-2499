@@ -188,48 +188,38 @@
     "stat_point_cost_curve": [
       {
         "min_base": 1,
-        "max_base": 10,
+        "max_base": 15,
         "cost": 1
       },
       {
-        "min_base": 11,
-        "max_base": 20,
+        "min_base": 16,
+        "max_base": 30,
         "cost": 2
       },
       {
-        "min_base": 21,
-        "max_base": 30,
+        "min_base": 31,
+        "max_base": 45,
+        "cost": 3
+      },
+      {
+        "min_base": 46,
+        "max_base": 60,
         "cost": 4
       },
       {
-        "min_base": 31,
-        "max_base": 40,
+        "min_base": 61,
+        "max_base": 75,
+        "cost": 6
+      },
+      {
+        "min_base": 76,
+        "max_base": 90,
         "cost": 8
       },
       {
-        "min_base": 41,
-        "max_base": 50,
-        "cost": 16
-      },
-      {
-        "min_base": 51,
-        "max_base": 60,
-        "cost": 24
-      },
-      {
-        "min_base": 61,
-        "max_base": 70,
-        "cost": 32
-      },
-      {
-        "min_base": 71,
-        "max_base": 80,
-        "cost": 40
-      },
-      {
-        "min_base": 81,
+        "min_base": 91,
         "max_base": 99,
-        "cost": 50
+        "cost": 10
       }
     ],
     "stat_points_reset_gems": 30,
@@ -240,17 +230,36 @@
       "5": 15,
       "6": 20
     },
-    "aura_def_per_point": 1.5,
-    "aura_def_dr_cap": 0.55,
-    "aura_skill_cdr_per_point": 0.0022,
-    "aura_skill_cdr_cap": 0.4,
-    "aura_hp_per_point": 6.0,
-    "aura_dr_denom": 150.0,
+    "aura_def_per_point": 4.0,
+    "aura_def_dr_cap": 0.65,
+    "aura_skill_cdr_per_point": 0.005,
+    "aura_skill_cdr_cap": 0.45,
+    "aura_hp_per_point": 0.0,
+    "aura_dr_denom": 180.0,
     "aspd_base": 0.95,
-    "aspd_per_agi": 0.03,
+    "aspd_per_agi": 0.04,
     "aspd_cap": 3.5,
-    "agi_excess_evade_per_pt": 0.006,
-    "evade_cap": 0.45
+    "agi_excess_evade_per_pt": 0.007,
+    "evade_cap": 0.5,
+    "pwr_atk_per_point": 8.0,
+    "pwr_hp_per_point": 18.0,
+    "pwr_skill_dmg_per_point": 0.005,
+    "def_flat_per_point": 4.0,
+    "def_hp_per_point": 28.0,
+    "def_dr_cap": 0.65,
+    "def_dr_denom": 180.0,
+    "def_thorns_per_point": 0.0015,
+    "def_thorns_cap": 0.18,
+    "dex_acc_per_point": 0.01,
+    "dex_min_dmg_per_point": 3.0,
+    "dex_armor_pen_per_point": 0.005,
+    "agi_evade_per_pt": 0.007,
+    "lck_crit_rate_per_point": 0.007,
+    "lck_crit_dmg_per_point": 0.015,
+    "lck_cash_drop_per_point": 0.03,
+    "aura_skill_dmg_per_point": 0.025,
+    "aura_gauge_per_point": 0.02,
+    "aura_crew_merc_dmg_per_point": 0.008
   },
   "genders": [
     {
@@ -481,7 +490,7 @@
       {
         "id": "face",
         "name": "ใบหน้า / ตา",
-        "stat": "CHA",
+        "stat": "DEF",
         "role": "ค่าตัวบิดดิ้ง & รายได้กิจการในซอย"
       },
       {
@@ -840,7 +849,7 @@
         "2": {
           "star": 2,
           "name_th": "2★ ออร่ามรกต",
-          "stat_bonus_pct": 0.1,
+          "stat_bonus_pct": 0.45,
           "color": "#22C55E",
           "has_aura": true,
           "spark_particles": false,
@@ -850,7 +859,7 @@
         "3": {
           "star": 3,
           "name_th": "3★ สายฟ้าคราม",
-          "stat_bonus_pct": 0.22,
+          "stat_bonus_pct": 1.1,
           "color": "#38BDF8",
           "has_aura": true,
           "spark_particles": true,
@@ -860,7 +869,7 @@
         "4": {
           "star": 4,
           "name_th": "4★ ม่วงนักเลง",
-          "stat_bonus_pct": 0.38,
+          "stat_bonus_pct": 2.0,
           "color": "#A855F7",
           "has_aura": true,
           "spark_particles": true,
@@ -870,18 +879,19 @@
         "5": {
           "star": 5,
           "name_th": "5★ ออร่าจักรพรรดิ",
-          "stat_bonus_pct": 0.6,
+          "stat_bonus_pct": 3.5,
           "color": "#FACC15",
           "has_aura": true,
           "spark_particles": true,
           "pulsing_glow": true,
-          "radiant_rainbow": true
+          "radiant_rainbow": true,
+          "double_passive": true
         }
       }
     },
     "enhancement": {
       "max_enhance": 10,
-      "stat_bonus_per_level": 0.06,
+      "stat_bonus_per_level": 0.22,
       "break_min_target_level": 6,
       "broadcast_levels": [
         7,
@@ -900,16 +910,16 @@
         "10": 0.1
       },
       "base_cash_by_target_level": {
-        "1": 300,
-        "2": 600,
-        "3": 1200,
-        "4": 2500,
-        "5": 5000,
-        "6": 10000,
-        "7": 20000,
-        "8": 40000,
-        "9": 80000,
-        "10": 150000
+        "1": 135,
+        "2": 270,
+        "3": 540,
+        "4": 1125,
+        "5": 2250,
+        "6": 4500,
+        "7": 9000,
+        "8": 18000,
+        "9": 36000,
+        "10": 67500
       },
       "rarity_cash_mult": {
         "C": 1.0,
@@ -955,6 +965,16 @@
         "MYTHIC": {
           "duration_sec": 86400,
           "repair_gems": 150
+        }
+      },
+      "milestone_perks": {
+        "5": {
+          "crit_dmg_bonus": 0.15,
+          "label_th": "+5 ปลดล็อก: +15% Crit DMG"
+        },
+        "10": {
+          "boss_dmg_bonus": 0.25,
+          "label_th": "+10 ปลดล็อก: +25% Boss DMG"
         }
       }
     },
@@ -1053,7 +1073,7 @@
         "icon": "[D]",
         "focus_stats": [
           "AGI",
-          "CHA"
+          "DEF"
         ],
         "allow_hats": false,
         "unlock_currency": "cash"
@@ -1063,7 +1083,7 @@
         "name": "ของขิง",
         "icon": "[F]",
         "focus_stats": [
-          "CHA",
+          "DEF",
           "AURA"
         ],
         "unlock_currency": "gems"
@@ -1085,13 +1105,13 @@
       {
         "slot": 3,
         "id": "drip",
-        "name": "เครื่องแต่งกาย/แว่น/รองเท้า (AGI/CHA)",
+        "name": "เครื่องแต่งกาย/แว่น/รองเท้า (AGI/DEF)",
         "unlock_currency": "cash"
       },
       {
         "slot": 4,
         "id": "flex",
-        "name": "ของขิง/พาหนะ/ลูกน้อง (CHA/AURA)",
+        "name": "ของขิง/พาหนะ/ลูกน้อง (DEF/AURA)",
         "unlock_currency": "gems"
       }
     ],
@@ -1574,7 +1594,7 @@
         "frame_style": "basic_steel",
         "stats": {
           "AGI": 6,
-          "CHA": 5
+          "DEF": 5
         },
         "passive_type": "none",
         "passive_value": 0.0,
@@ -1592,7 +1612,7 @@
         "frame_style": "basic_steel",
         "stats": {
           "AGI": 7,
-          "CHA": 4
+          "DEF": 4
         },
         "passive_type": "none",
         "passive_value": 0.0,
@@ -1610,7 +1630,7 @@
         "frame_style": "bronze_trim",
         "stats": {
           "AGI": 7,
-          "CHA": 7
+          "DEF": 7
         },
         "passive_type": "none",
         "passive_value": 0.0,
@@ -1628,7 +1648,7 @@
         "frame_style": "bronze_trim",
         "stats": {
           "AGI": 8,
-          "CHA": 6
+          "DEF": 6
         },
         "passive_type": "none",
         "passive_value": 0.0,
@@ -1646,7 +1666,7 @@
         "frame_style": "silver_enamel",
         "stats": {
           "AGI": 9,
-          "CHA": 9
+          "DEF": 9
         },
         "passive_type": "accuracy_vs_fast",
         "passive_value": 0.15,
@@ -1664,7 +1684,7 @@
         "frame_style": "silver_enamel",
         "stats": {
           "AGI": 10,
-          "CHA": 8
+          "DEF": 8
         },
         "passive_type": "evade",
         "passive_value": 0.08,
@@ -1682,7 +1702,7 @@
         "frame_style": "gold_frame",
         "stats": {
           "AGI": 11,
-          "CHA": 11,
+          "DEF": 11,
           "DEX": 8
         },
         "passive_type": "accuracy_vs_fast",
@@ -1701,7 +1721,7 @@
         "frame_style": "gold_frame",
         "stats": {
           "AGI": 13,
-          "CHA": 10
+          "DEF": 10
         },
         "passive_type": "steal_cd_reduce",
         "passive_value": 0.15,
@@ -1719,7 +1739,7 @@
         "frame_style": "diamond_gold_5baht",
         "stats": {
           "AGI": 14,
-          "CHA": 14
+          "DEF": 14
         },
         "passive_type": "evade",
         "passive_value": 0.2,
@@ -1737,7 +1757,7 @@
         "frame_style": "diamond_gold_5baht",
         "stats": {
           "AGI": 15,
-          "CHA": 13
+          "DEF": 13
         },
         "passive_type": "wave_walk_speed",
         "passive_value": 0.3,
@@ -1755,7 +1775,7 @@
         "frame_style": "ancient_gold_aura",
         "stats": {
           "AGI": 16,
-          "CHA": 17
+          "DEF": 17
         },
         "passive_type": "all_stats_pct",
         "passive_value": 0.15,
@@ -1773,7 +1793,7 @@
         "frame_style": "ancient_gold_aura",
         "stats": {
           "AGI": 18,
-          "CHA": 15
+          "DEF": 15
         },
         "passive_type": "double_sandal_max_spd",
         "passive_value": 2.0,
@@ -1790,7 +1810,7 @@
         "rarity": "C",
         "frame_style": "basic_steel",
         "stats": {
-          "CHA": 6,
+          "DEF": 6,
           "AURA": 5
         },
         "passive_type": "none",
@@ -1806,7 +1826,7 @@
         "rarity": "C",
         "frame_style": "basic_steel",
         "stats": {
-          "CHA": 7,
+          "DEF": 7,
           "AURA": 4
         },
         "passive_type": "none",
@@ -1822,7 +1842,7 @@
         "rarity": "B",
         "frame_style": "bronze_trim",
         "stats": {
-          "CHA": 7,
+          "DEF": 7,
           "AURA": 7
         },
         "passive_type": "turf_income_pct",
@@ -1838,7 +1858,7 @@
         "rarity": "B",
         "frame_style": "bronze_trim",
         "stats": {
-          "CHA": 8,
+          "DEF": 8,
           "AURA": 6
         },
         "passive_type": "team_aura_buff",
@@ -1854,7 +1874,7 @@
         "rarity": "A",
         "frame_style": "silver_enamel",
         "stats": {
-          "CHA": 9,
+          "DEF": 9,
           "AURA": 9
         },
         "passive_type": "turf_income_pct",
@@ -1870,7 +1890,7 @@
         "rarity": "A",
         "frame_style": "silver_enamel",
         "stats": {
-          "CHA": 8,
+          "DEF": 8,
           "AURA": 10
         },
         "passive_type": "anti_steal",
@@ -1886,7 +1906,7 @@
         "rarity": "S",
         "frame_style": "gold_frame",
         "stats": {
-          "CHA": 12,
+          "DEF": 12,
           "AURA": 11
         },
         "passive_type": "stage_clear_vespa",
@@ -1902,7 +1922,7 @@
         "rarity": "S",
         "frame_style": "gold_frame",
         "stats": {
-          "CHA": 11,
+          "DEF": 11,
           "AURA": 12
         },
         "passive_type": "team_aura_buff",
@@ -1918,7 +1938,7 @@
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
         "stats": {
-          "CHA": 14,
+          "DEF": 14,
           "AURA": 14
         },
         "passive_type": "wave_entry_ram",
@@ -1934,7 +1954,7 @@
         "rarity": "LEGEND",
         "frame_style": "diamond_gold_5baht",
         "stats": {
-          "CHA": 13,
+          "DEF": 13,
           "AURA": 15
         },
         "passive_type": "sidekick_assist",
@@ -1950,7 +1970,7 @@
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
         "stats": {
-          "CHA": 17,
+          "DEF": 17,
           "AURA": 16
         },
         "passive_type": "turf_income_pct",
@@ -1970,7 +1990,7 @@
         "rarity": "MYTHIC",
         "frame_style": "ancient_gold_aura",
         "stats": {
-          "CHA": 16,
+          "DEF": 16,
           "AURA": 17
         },
         "passive_type": "soi_war_drummer_buff",
@@ -2037,8 +2057,8 @@
   },
   "cash_sinks": {
     "stat_training": {
-      "base_cost": 100,
-      "cost_multiplier": 1.4,
+      "base_cost": 2500,
+      "cost_multiplier": 1.35,
       "stat_gain_per_level": 1
     },
     "corner_shop_buffs": [
@@ -2078,7 +2098,7 @@
         "base_cost": 2000,
         "cash_per_min": 30,
         "stat_every_10_lv": {
-          "CHA": 0.005
+          "DEF": 0.005
         }
       },
       {
@@ -2153,6 +2173,32 @@
         "icon_path": "res://assets/ui/stone_a.webp"
       },
       {
+        "id": "gem_stone_s_1",
+        "name_th": "หินตีบวกเกรด S x1",
+        "desc_th": "ใช้ตีบวกอุปกรณ์เกรด S (ซื้อด้วย Gems)",
+        "reward_type": "enhance_stone",
+        "currency": "gems",
+        "grade": "S",
+        "amount": 1,
+        "gem_cost": 15,
+        "cash_cost": 0,
+        "daily_limit": 0,
+        "icon_path": "res://assets/ui/stone_s.webp"
+      },
+      {
+        "id": "gem_stone_s_5",
+        "name_th": "แพ็กหินตีบวกเกรด S x5",
+        "desc_th": "แพ็กสุดคุ้ม! หินตีบวก S x5 ก้อน (ประหยัด 10 Gems!)",
+        "reward_type": "enhance_stone",
+        "currency": "gems",
+        "grade": "S",
+        "amount": 5,
+        "gem_cost": 65,
+        "cash_cost": 0,
+        "daily_limit": 0,
+        "icon_path": "res://assets/ui/stone_s.webp"
+      },
+      {
         "id": "cash_steal_refill",
         "name_th": "ตั๋วล้วงกระเป๋า +3 (Cash)",
         "desc_th": "เพิ่มแต้มล้วงกระเป๋า +3 ทันที (จำกัด 3 ครั้ง/วัน)",
@@ -2211,7 +2257,7 @@
         "ราชินีคาบาเรต์",
         "ดีว่าสะกดทั้งพระนคร"
       ],
-      "buff_summary": "CHA พุ่ง + ดันค่าตัวบิดดิ้งและรายได้กิจการ",
+      "buff_summary": "DEF พุ่ง + ดันค่าตัวบิดดิ้งและรายได้กิจการ",
       "tier6_spotlight": true
     },
     {
@@ -2447,7 +2493,7 @@
       "id": "scary_face",
       "name": "หน้าโหด",
       "group": "bid",
-      "effect": "CHA +15%"
+      "effect": "DEF +15%"
     },
     {
       "id": "hard_to_get",
@@ -2898,7 +2944,7 @@
       "exp_stage_mult": 1.22,
       "exp_wave_step": 0.08,
       "cash_base": 25,
-      "cash_stage_mult": 1.25,
+      "cash_stage_mult": 1.27,
       "cash_wave_step": 0.1,
       "wave9_exp_mult": 2.5,
       "wave9_cash_mult": 2.0,
@@ -3267,23 +3313,23 @@
           "label": "ท้ายซอยเริ่มตึง (เตรียมทีมลุยกำแพงแรก)"
         },
         "4": {
-          "hp_mult": 1.75,
-          "atk_mult": 1.48,
-          "boss_hp_mult": 4.4,
+          "hp_mult": 1.55,
+          "atk_mult": 1.38,
+          "boss_hp_mult": 4.0,
           "label": "กำแพงแรก! อัป Stat / จ้างลูกน้อง / ตีบวก +3"
         },
         "5": {
-          "hp_mult": 2.55,
-          "atk_mult": 1.95,
-          "boss_hp_mult": 5.4,
+          "hp_mult": 2.15,
+          "atk_mult": 1.75,
+          "boss_hp_mult": 4.8,
           "label": "บอสวัดฝีมือ! ตีบวก +3 + ลูกน้องช่วยลุย"
         }
       },
-      "post_stage5_hp_base": 1.38,
-      "post_stage5_atk_base": 1.26,
-      "post_stage6_hp_growth": 1.38,
-      "post_stage6_atk_growth": 1.26,
-      "post_stage6_boss_hp_mult": 6.6
+      "post_stage5_hp_base": 1.24,
+      "post_stage5_atk_base": 1.17,
+      "post_stage6_hp_growth": 1.24,
+      "post_stage6_atk_growth": 1.17,
+      "post_stage6_boss_hp_mult": 5.2
     },
     "stage_districts": [
       {
@@ -3521,7 +3567,7 @@
     ],
     "milestone_mult": 2,
     "upgrade_formula": {
-      "cost_multiplier": 1.42,
+      "cost_multiplier": 1.26,
       "breakthrough_cost_mult": 3.0
     },
     "members": [
@@ -3532,19 +3578,26 @@
         "element": "ice",
         "element_tag": "[น้ำแข็ง+ฮีล]",
         "role": "ice_chill_heal",
-        "desc": "ปาถุงโอเลี้ยงโม่ ลดความเร็วศัตรู -40% (4วิ) + โอกาส 20% แช่แข็ง 1.5วิ + ฮีล HP",
+        "desc": "ปาถุงโอเลี้ยงโม่ ฮีล %MaxHP ผู้เล่น (6%+0.5%/Lv สูงสุด 20%) + สโลว์และแช่แข็งโตทุกเลเวล!",
         "hire_cost": 1500,
         "interval_sec": 4.2,
         "base_value": 16.0,
         "per_level": 5.0,
-        "slow_pct": 0.4,
+        "slow_pct": 0.3,
         "slow_duration": 4.0,
-        "freeze_chance": 0.2,
+        "freeze_chance": 0.18,
         "freeze_duration": 1.5,
         "tint": "#38bdf8",
         "short_tag": "โอเลี้ยง",
         "status_icon": "res://assets/sprites/status/status_ice.webp",
-        "portrait_path": "res://assets/sprites/crew/portrait_oliang_kid.webp"
+        "portrait_path": "res://assets/sprites/crew/portrait_oliang_kid.webp",
+        "heal_pct_base": 0.06,
+        "heal_pct_per_level": 0.005,
+        "heal_pct_cap": 0.2,
+        "slow_pct_per_level": 0.01,
+        "slow_pct_cap": 0.65,
+        "freeze_chance_per_level": 0.01,
+        "freeze_chance_cap": 0.5
       },
       {
         "id": "crew_somtum_auntie",
@@ -3553,14 +3606,14 @@
         "element": "poison",
         "element_tag": "[พิษ %HP]",
         "role": "toxic_poison",
-        "desc": "สาดน้ำปลาร้าต้มเดือด ติดพิษท้องเสีย %MaxHP/วิ (5วิ, ซ้อน 5 ชั้น) เจาะบอสเลือดหนา!",
+        "desc": "สาดน้ำปลาร้าต้มเดือด ติดพิษ 2.0%+0.25%/Lv MaxHP/วิ (สูงสุด 8%/ชั้น, ซ้อน 5 ชั้น) เจาะบอสเลือดหนา!",
         "hire_cost": 3500,
         "interval_sec": 3.8,
         "base_value": 18.0,
         "per_level": 6.0,
         "poison_pct_base": 0.02,
-        "poison_pct_per_level": 0.002,
-        "poison_pct_cap": 0.05,
+        "poison_pct_per_level": 0.0025,
+        "poison_pct_cap": 0.08,
         "poison_duration": 5.0,
         "poison_max_stacks": 5,
         "tint": "#22c55e",
@@ -3575,19 +3628,21 @@
         "element": "fire",
         "element_tag": "[ไฟ+เจาะเกราะ]",
         "role": "burn_armor_melt",
-        "desc": "พ่นไฟหัวแร้งเผาตูด Fire DoT หนัก + เจาะเกราะโดนดาเมจแรงขึ้น +35% นาน 5วิ!",
+        "desc": "พ่นไฟหัวแร้งเผาตูด Fire DoT หนัก + เจาะเกราะโดนดาเมจแรงขึ้น +20%+2%/Lv (สูงสุด +100%)!",
         "hire_cost": 7500,
         "interval_sec": 4.5,
         "base_value": 28.0,
         "per_level": 10.0,
-        "burn_dps_base": 14.0,
-        "burn_dps_per_level": 5.5,
-        "armor_break_pct": 0.35,
+        "burn_dps_base": 16.0,
+        "burn_dps_per_level": 6.5,
+        "armor_break_pct": 0.2,
         "burn_duration": 5.0,
         "tint": "#f97316",
         "short_tag": "ไอ้ช้าง",
         "status_icon": "res://assets/sprites/status/status_fire.webp",
-        "portrait_path": "res://assets/sprites/crew/portrait_tech_student.webp"
+        "portrait_path": "res://assets/sprites/crew/portrait_tech_student.webp",
+        "armor_break_per_level": 0.02,
+        "armor_break_cap": 1.0
       },
       {
         "id": "crew_win_moto",
@@ -3596,20 +3651,22 @@
         "element": "shock",
         "element_tag": "[สายฟ้า+เงิน]",
         "role": "shock_stun_cash",
-        "desc": "ซิ่งเบิ้ลท่อชนแหลก AoE + โอกาส 25% มึนควันสตั๊น 1.2วิ + บูสต์เงิน Cash ดรอป!",
+        "desc": "ซิ่งเบิ้ลท่อชนแหลก AoE + สตั๊นโต +1%/Lv (สูงสุด 45%) + โบนัส Cash +3%/Lv!",
         "hire_cost": 15000,
         "interval_sec": 5.0,
         "base_value": 24.0,
         "per_level": 8.0,
         "cash_bonus_base": 0.12,
-        "cash_bonus_per_level": 0.025,
-        "stun_chance": 0.25,
+        "cash_bonus_per_level": 0.03,
+        "stun_chance": 0.15,
         "stun_duration": 1.2,
         "shock_duration": 4.5,
         "tint": "#facc15",
         "short_tag": "พี่วิน",
         "status_icon": "res://assets/sprites/status/status_shock.webp",
-        "portrait_path": "res://assets/sprites/crew/portrait_win_moto.webp"
+        "portrait_path": "res://assets/sprites/crew/portrait_win_moto.webp",
+        "stun_chance_per_level": 0.01,
+        "stun_chance_cap": 0.45
       },
       {
         "id": "crew_fortune_teller",
@@ -3618,22 +3675,27 @@
         "element": "hex",
         "element_tag": "[คำสาป+คริ]",
         "role": "hex_crit_luck",
-        "desc": "ปาไพ่ปีชง ศัตรูวืด 30% + โดนดาเมจคริแรงขึ้น +50% + เพิ่มดวงดรอปเศษ & หินตีบวก!",
+        "desc": "ปาไพ่ปีชง ศัตรูวืด +1%/Lv (สูงสุด 45%) + คริดาเมจ +3%/Lv + ดวงดรอปเศษ & หินตีบวก!",
         "hire_cost": 30000,
         "interval_sec": 4.8,
         "base_value": 0.04,
         "per_level": 0.008,
         "shard_base": 0.04,
-        "shard_per_level": 0.008,
-        "hex_miss_chance": 0.3,
-        "hex_crit_dmg_bonus": 0.5,
+        "shard_per_level": 0.01,
+        "hex_miss_chance": 0.18,
+        "hex_crit_dmg_bonus": 0.35,
         "hex_duration": 5.0,
         "tint": "#a855f7",
         "short_tag": "หมอดู",
         "status_icon": "res://assets/sprites/status/status_hex.webp",
-        "portrait_path": "res://assets/sprites/crew/portrait_fortune_teller.webp"
+        "portrait_path": "res://assets/sprites/crew/portrait_fortune_teller.webp",
+        "hex_miss_per_level": 0.01,
+        "hex_miss_cap": 0.45,
+        "hex_crit_dmg_per_level": 0.03
       }
-    ]
+    ],
+    "respec_gem_cost": 20,
+    "respec_refund_pct": 0.8
   },
   "black_market": {
     "title_th": "ตลาดมืด 2499",

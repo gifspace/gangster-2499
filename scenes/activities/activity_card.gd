@@ -130,7 +130,7 @@ func _format_reward_text(reward_code: String) -> String:
 		"cash_small + exp":
 			return "เงินสด Cash + Active EXP"
 		"cha_buff + bid_value":
-			return "บัฟ CHA + ค่าตัวบิดดิ้งพุ่ง (ระวังโดนจับจีบซ้อน!)"
+			return "บัฟ DEF + ค่าตัวบิดดิ้งพุ่ง (ระวังโดนจับจีบซ้อน!)"
 		"cash_mult_1.5_to_3":
 			return "ลุ้นเงิน x1.5–x3 เท่า (พลาดมีหมดตูด!)"
 		"cash_big + item_roll":

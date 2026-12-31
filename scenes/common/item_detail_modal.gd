@@ -382,7 +382,8 @@ func refresh() -> void:
 
 	var aura_clean: String = UIStyle2499.strip_star_glyph(str(aura_info.get("name_th", "%d ดาว" % star_lv)))
 	var star_pct: int = int(round(float(aura_info.get("stat_bonus_pct", 0.0)) * 100.0))
-	_aura_badge_lbl.text = "%s (+%d%% Stat)" % [aura_clean, star_pct]
+	var star_extra_tag: String = " • พุทธคุณ x2!" if bool(aura_info.get("double_passive", star_lv >= 5)) else ""
+	_aura_badge_lbl.text = "%s (+%d%% Stat%s)" % [aura_clean, star_pct, star_extra_tag]
 	_aura_badge_lbl.add_theme_color_override("font_color", frame_col.darkened(0.20) if star_lv >= 2 else Color("#57534e"))
 	_btn_preview_5star.text = "กลับร่างเดิม" if _preview_5star_mode else "ส่องร่าง 5 ดาว!"
 
@@ -404,7 +405,24 @@ func refresh() -> void:
 	_stats_lbl.text = "สเตตัส: %s%s" % [", ".join(stat_parts) if not stat_parts.is_empty() else "-", mult_note]
 
 	var pdesc: String = str(data.get("passive_desc_th", def.get("passive_desc_th", ""))).strip_edges()
-	_passive_lbl.text = "สกิล / พุทธคุณติดตัว: %s" % (pdesc if not pdesc.is_empty() else "ไม่มีเอฟเฟกต์พิเศษ")
+	var passive_lines: PackedStringArray = PackedStringArray()
+	if not pdesc.is_empty():
+		var x2_txt: String = " [5★ พลัง x2!]" if star_lv >= 5 else ""
+		passive_lines.append("สกิล / พุทธคุณติดตัว: %s%s" % [pdesc, x2_txt])
+	else:
+		passive_lines.append("สกิล / พุทธคุณติดตัว: ไม่มีเอฟเฟกต์พิเศษ")
+	var enh_perks: Dictionary = ConfigManager.get_enhance_milestone_perks(enh_lv)
+	var perk_tags: PackedStringArray = PackedStringArray()
+	if float(enh_perks.get("crit_dmg_bonus", 0.0)) > 0.0:
+		perk_tags.append("+5 ปลดล็อก: +15% Crit DMG")
+	else:
+		perk_tags.append("ตีบวก +5: ปลด +15% Crit DMG")
+	if float(enh_perks.get("boss_dmg_bonus", 0.0)) > 0.0:
+		perk_tags.append("+10 ปลดล็อก: +25% Boss DMG")
+	else:
+		perk_tags.append("ตีบวก +10: ปลด +25% Boss DMG")
+	passive_lines.append("โบนัสตีบวก: %s" % " • ".join(perk_tags))
+	_passive_lbl.text = "\n".join(passive_lines)
 	_drop_lbl.text = "แหล่งดรอปเศษ: %s" % ConfigManager.get_item_drop_stage_label(rar)
 
 	# Item-Specific Shards progress
@@ -430,6 +448,10 @@ func refresh() -> void:
 
 	if _item_uid.is_empty() or _read_only_preview:
 		return
+
+	var live_star: int = clampi(int(data.get("star", 1)), 1, 5)
+	var live_enh: int = clampi(int(data.get("enhance", 0)), 0, 10)
+	var live_stats: Dictionary = ConfigManager.compute_equipment_effective_stats(data)
 
 	var is_eq: bool = SaveManager.is_item_equipped(_item_uid)
 	var row1 := HBoxContainer.new()
@@ -478,13 +500,33 @@ func refresh() -> void:
 			refresh()
 		)
 		row1.add_child(btn_rep)
-	elif int(data.get("enhance", 0)) < 10:
-		var next_enh: int = int(data.get("enhance", 0)) + 1
+	elif live_enh < 10:
+		var next_enh: int = live_enh + 1
 		var ecost: Dictionary = ConfigManager.get_enhance_cost(rar, next_enh)
 		var stone_g: String = str(ecost.get("stone_grade", rar))
 		var stones_req: int = int(ecost.get("stones_cost", 1))
 		var stones_have: int = SaveManager.get_enhance_stone_count(stone_g)
-		var enh_cash: int = int(ecost.get("cash_cost", 300))
+		var enh_cash: int = int(ecost.get("cash_cost", 135))
+
+		# Patch N: Exact Before -> After stat jump preview for Enhance (+22%/Lv both Primary & Secondary)
+		var next_enh_item: Dictionary = data.duplicate(true)
+		next_enh_item["enhance"] = next_enh
+		var next_enh_stats: Dictionary = ConfigManager.compute_equipment_effective_stats(next_enh_item)
+		var enh_jump_txt: String = _format_stat_jump_text(live_stats, next_enh_stats)
+		var enh_milestone_hint: String = ""
+		if next_enh == 5:
+			enh_milestone_hint = "  [ปลด +15% Crit DMG!]"
+		elif next_enh == 10:
+			enh_milestone_hint = "  [ปลด +25% Boss DMG!]"
+		var enh_preview_lbl := Label.new()
+		enh_preview_lbl.name = "EnhanceJumpPreview"
+		enh_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		enh_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		enh_preview_lbl.text = "ตีบวก +%d → +%d (+22%%): %s%s" % [live_enh, next_enh, enh_jump_txt, enh_milestone_hint]
+		enh_preview_lbl.add_theme_font_size_override("font_size", 14)
+		enh_preview_lbl.add_theme_color_override("font_color", Color("#15803d"))
+		_actions_grid.add_child(enh_preview_lbl)
+		_actions_grid.move_child(enh_preview_lbl, 0)
 
 		# Patch H: Show Enhance Stone stock & next-level cost strip
 		var stone_bar := HBoxContainer.new()
@@ -500,12 +542,12 @@ func refresh() -> void:
 			st_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			stone_bar.add_child(st_icon)
 		var st_lbl := Label.new()
-		st_lbl.text = "หินตีบวก %s: %d/%d ก้อน • ใช้ %d Cash" % [stone_g, stones_have, stones_req, enh_cash]
+		st_lbl.text = "หินตีบวก %s: %d/%d ก้อน • ใช้ %s Cash" % [stone_g, stones_have, stones_req, UIStyle2499.format_cash_compact(enh_cash)]
 		st_lbl.add_theme_font_size_override("font_size", 14)
 		st_lbl.add_theme_color_override("font_color", Color("#15803d") if stones_have >= stones_req else Color("#b91c1c"))
 		stone_bar.add_child(st_lbl)
 		_actions_grid.add_child(stone_bar)
-		_actions_grid.move_child(stone_bar, 0)
+		_actions_grid.move_child(stone_bar, 1)
 
 		var btn_enh := Button.new()
 		btn_enh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -536,14 +578,33 @@ func refresh() -> void:
 			)
 		row1.add_child(btn_enh)
 
+	# Patch N: Exact Before -> After stat jump preview for Star Merge (1★..5★)
+	if not is_broken and live_star < 5:
+		var next_s_prev: int = live_star + 1
+		var next_star_item: Dictionary = data.duplicate(true)
+		next_star_item["star"] = next_s_prev
+		var next_star_stats: Dictionary = ConfigManager.compute_equipment_effective_stats(next_star_item)
+		var next_aura: Dictionary = ConfigManager.get_star_aura_info(next_s_prev)
+		var next_mult_val: float = 1.0 + float(next_aura.get("stat_bonus_pct", 0.0))
+		var star_jump_txt: String = _format_stat_jump_text(live_stats, next_star_stats)
+		var star_x2_note: String = "  [พุทธคุณติดตัว x2!]" if next_s_prev >= 5 else ""
+		var merge_preview_lbl := Label.new()
+		merge_preview_lbl.name = "StarMergeJumpPreview"
+		merge_preview_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		merge_preview_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		merge_preview_lbl.text = "ผสมดาว %d★ → %d★ (x%.2f): %s%s" % [live_star, next_s_prev, next_mult_val, star_jump_txt, star_x2_note]
+		merge_preview_lbl.add_theme_font_size_override("font_size", 14)
+		merge_preview_lbl.add_theme_color_override("font_color", Color("#b45309"))
+		_actions_grid.add_child(merge_preview_lbl)
+
 	# Row 2: Star Merge & Sell on Black Market
 	var row2 := HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 8)
 	_actions_grid.add_child(row2)
 
 	var merge_cands: Array[Dictionary] = SaveManager.find_merge_candidates(_item_uid)
-	if not is_broken and int(data.get("star", 1)) < 5:
-		var next_s: int = int(data.get("star", 1)) + 1
+	if not is_broken and live_star < 5:
+		var next_s: int = live_star + 1
 		var fee: int = ConfigManager.get_star_merge_cash_fee(next_s, rar)
 		var btn_merge := Button.new()
 		btn_merge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -554,7 +615,7 @@ func refresh() -> void:
 			UIStyle2499.apply_button(btn_merge, "dark_wood", 15)
 		else:
 			btn_merge.disabled = merge_cands.is_empty()
-			btn_merge.text = ("ผสมเพิ่ม %d ดาว (%d$)" % [next_s, fee]) if not merge_cands.is_empty() else ("ผสม %d ดาว (ต้องมีซ้ำดาวเท่ากัน)" % next_s)
+			btn_merge.text = ("ผสมเพิ่ม %d ดาว (%s$)" % [next_s, UIStyle2499.format_cash_compact(fee)]) if not merge_cands.is_empty() else ("ผสม %d ดาว (ต้องมีซ้ำดาวเท่ากัน)" % next_s)
 			UIStyle2499.apply_button(btn_merge, "gold" if not merge_cands.is_empty() else "dark_wood", 16)
 			if not merge_cands.is_empty():
 				var cand_uid: String = str(merge_cands[0].get("uid", ""))
@@ -582,6 +643,19 @@ func refresh() -> void:
 		EventBus.open_black_market_requested.emit()
 	)
 	row2.add_child(btn_sell)
+
+
+func _format_stat_jump_text(cur_stats: Dictionary, next_stats: Dictionary) -> String:
+	var parts: PackedStringArray = PackedStringArray()
+	for k in next_stats.keys():
+		var ks: String = str(k)
+		var v_cur: float = float(cur_stats.get(k, 0.0))
+		var v_nxt: float = float(next_stats[k])
+		if ks.ends_with("_pct"):
+			parts.append("%s +%.0f%%→+%.0f%%" % [ks, v_cur * 100.0, v_nxt * 100.0])
+		else:
+			parts.append("%s +%d→+%d" % [ks, int(round(v_cur)), int(round(v_nxt))])
+	return ", ".join(parts) if not parts.is_empty() else "-"
 
 
 func _on_craft_item_shards_pressed() -> void:

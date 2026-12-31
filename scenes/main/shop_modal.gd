@@ -134,8 +134,8 @@ func _rebuild_catalog() -> void:
 	_add_section_header("ร้านโชห่วยปากซอย (ซื้อบัฟด้วย Cash)")
 	_add_corner_shop_buffs_section()
 
-	# 0.6 Patch H: Daily Cash Shop (ร้านหินตีบวก & ตั๋วล้วง — ซื้อด้วย Cash รายวัน)
-	_add_section_header("ร้านหินตีบวก & ตั๋วล้วง (Cash รายวัน)")
+	# 0.6 Patch H/N: ร้านหินตีบวก & ตั๋วล้วง (C/B/A ด้วย Cash รายวัน + หิน S ด้วย Gems)
+	_add_section_header("ร้านหินตีบวก & ตั๋วล้วง (Cash รายวัน • หิน S ด้วย Gems)")
 	for cash_item in SaveManager.get_daily_cash_shop_status():
 		_add_daily_cash_shop_card(cash_item)
 
@@ -447,7 +447,9 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 	var name_th: String = str(item.get("name_th", item_id))
 	var desc_th: String = str(item.get("desc_th", ""))
 	var icon_path: String = str(item.get("icon_path", ""))
-	var price: int = int(item.get("current_cash_cost", 1500))
+	var currency: String = str(item.get("currency", "cash")).strip_edges().to_lower()
+	var is_gem_item: bool = (currency == "gems")
+	var price: int = int(item.get("gem_cost", 15)) if is_gem_item else int(item.get("current_cash_cost", 1500))
 	var bought: int = int(item.get("bought_today", 0))
 	var limit: int = int(item.get("daily_limit", 1))
 	var rem: int = int(item.get("remaining_today", 0))
@@ -456,7 +458,9 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 	var card := PanelContainer.new()
 	card.name = "DailyCashCard_%s" % item_id
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", _make_box(COLOR_CREAM_CARD, COLOR_GOLD_BRIGHT, 8, 2))
+	var border_col: Color = Color("#9333ea") if is_gem_item else COLOR_GOLD_BRIGHT
+	var bg_col: Color = Color("#fef9c3") if is_gem_item else COLOR_CREAM_CARD
+	card.add_theme_stylebox_override("panel", _make_box(bg_col, border_col, 8, 2))
 	items_vbox.add_child(card)
 
 	var pad := MarginContainer.new()
@@ -482,14 +486,20 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 	row.add_child(info_vb)
 
 	var title_lb := Label.new()
-	title_lb.text = "%s (%d/%d วันนี้)" % [name_th, bought, limit]
+	if is_gem_item and limit <= 0:
+		title_lb.text = "%s [ร้าน Gems]" % name_th
+	else:
+		title_lb.text = "%s (%d/%d วันนี้)" % [name_th, bought, limit]
 	title_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lb.add_theme_font_size_override("font_size", 15)
-	title_lb.add_theme_color_override("font_color", COLOR_DARK)
+	title_lb.add_theme_color_override("font_color", Color("#6b21a8") if is_gem_item else COLOR_DARK)
 	info_vb.add_child(title_lb)
 
 	var desc_lb := Label.new()
-	desc_lb.text = "%s • คงเหลือ %d ครั้ง" % [desc_th, rem]
+	if is_gem_item and limit <= 0:
+		desc_lb.text = "%s • ซื้อได้ตลอด (ไม่จำกัด)" % desc_th
+	else:
+		desc_lb.text = "%s • คงเหลือ %d ครั้ง" % [desc_th, rem]
 	desc_lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	desc_lb.add_theme_font_size_override("font_size", 13)
 	desc_lb.add_theme_color_override("font_color", Color("#57534e"))
@@ -499,17 +509,30 @@ func _add_daily_cash_shop_card(item: Dictionary) -> void:
 	btn.name = "BtnBuyDaily_%s" % item_id
 	btn.custom_minimum_size = Vector2(118, 44)
 	btn.disabled = sold_out
-	btn.text = "หมดวันนี้" if sold_out else ("%s Cash" % UIStyle2499.format_cash_compact(price))
-	UIStyle2499.apply_button(btn, "dark_wood" if sold_out else "gold", 14)
+	if sold_out:
+		btn.text = "หมดวันนี้"
+	elif is_gem_item:
+		btn.text = "%d Gems" % price
+	else:
+		btn.text = "%s Cash" % UIStyle2499.format_cash_compact(price)
+	var btn_variant: String = "dark_wood" if sold_out else ("crimson" if is_gem_item else "gold")
+	UIStyle2499.apply_button(btn, btn_variant, 14)
 	btn.pressed.connect(func() -> void:
 		var res: Dictionary = NetworkService.buy_daily_cash_shop_item(item_id)
 		if bool(res.get("ok", false)):
-			status_label.text = "ซื้อ %s สำเร็จ! (-%d Cash • เหลือ %d/%d วันนี้)" % [
-				str(res.get("name_th", name_th)),
-				int(res.get("cash_spent", price)),
-				int(res.get("remaining_today", 0)),
-				int(res.get("daily_limit", limit)),
-			]
+			if str(res.get("currency", currency)) == "gems":
+				status_label.text = "ซื้อ %s สำเร็จ! (-%d Gems • มีหิน S รวม %d ก้อน)" % [
+					str(res.get("name_th", name_th)),
+					int(res.get("gems_spent", price)),
+					SaveManager.get_enhance_stone_count("S"),
+				]
+			else:
+				status_label.text = "ซื้อ %s สำเร็จ! (-%d Cash • เหลือ %d/%d วันนี้)" % [
+					str(res.get("name_th", name_th)),
+					int(res.get("cash_spent", price)),
+					int(res.get("remaining_today", 0)),
+					int(res.get("daily_limit", limit)),
+				]
 			status_label.add_theme_color_override("font_color", COLOR_OK)
 		else:
 			status_label.text = str(res.get("message_th", "ไม่สามารถซื้อได้ในขณะนี้"))

@@ -14,7 +14,7 @@ const COLOR_MUTED := Color("#6b7280")
 const COLOR_OK := Color("#15803d")
 const COLOR_WARN := Color("#b91c1c")
 
-const STAT_KEYS: Array[String] = ["PWR", "DEX", "AGI", "CHA", "LCK", "AURA"]
+const STAT_KEYS: Array[String] = ["PWR", "DEF", "DEX", "AGI", "LCK", "AURA"]
 
 @onready var avatar_card: PanelContainer = %AvatarCard
 @onready var avatar_title_label: Label = %AvatarTitleLabel
@@ -92,6 +92,7 @@ var _swap_picker_title: Label = null
 var _swap_picker_buttons_box: VBoxContainer = null
 var _pending_swap_item_uid: String = ""
 var _broken_timer_entries: Array[Dictionary] = []
+var _merc_timer_entries: Array[Dictionary] = []
 var _broken_timer_accum: float = 0.0
 var _single_reroll_overlay: ColorRect = null
 var _single_reroll_title: Label = null
@@ -335,7 +336,7 @@ func _refresh_sub_tab_badges() -> void:
 
 
 func _process(delta: float) -> void:
-	if _broken_timer_entries.is_empty():
+	if _broken_timer_entries.is_empty() and _merc_timer_entries.is_empty():
 		return
 	_broken_timer_accum += delta
 	if _broken_timer_accum < 1.0:
@@ -356,6 +357,22 @@ func _process(delta: float) -> void:
 			lbl.text = "[ชำรุด! เหลือ %s]" % _format_duration_hms(rem)
 	if any_expired:
 		_refresh_equipment_and_inventory()
+
+	var any_merc_expired: bool = false
+	for mentry in _merc_timer_entries:
+		var mlbl: Label = mentry.get("label", null) as Label
+		var exp_ts: int = int(mentry.get("expires_ts", 0))
+		var bid_fmt: String = str(mentry.get("bid_fmt", "0"))
+		if mlbl == null or not is_instance_valid(mlbl):
+			continue
+		var mrem: int = maxi(exp_ts - now_ts, 0)
+		if mrem <= 0:
+			any_merc_expired = true
+			mlbl.text = "[หมดสัญญาแล้ว!]"
+		else:
+			mlbl.text = "[รับจ้างอยู่] ค่าตัว %s$ • เหลือ %s" % [bid_fmt, _format_duration_hms(mrem)]
+	if any_merc_expired:
+		_refresh_gang_crew_drawer()
 
 
 func _format_duration_hms(sec: int) -> String:
@@ -763,24 +780,34 @@ func _refresh_avatar_and_stats() -> void:
 				bar.max_value = float(max_base)
 				bar.value = clampf(float(base_v), 0.0, float(max_base))
 
-	var drop_pct: float = float(stats.get("item_drop_rate", 0.025)) * 100.0
 	var steal_cd: float = float(stats.get("steal_cooldown_sec", float(tier_data.get("steal_cooldown_sec", 60.0))))
 	var max_hp_val: int = SaveManager.get_player_max_hp()
 	var def_val: float = float(stats.get("def_value", 0.0))
 	var dr_pct: float = float(stats.get("def_damage_reduction_pct", 0.0)) * 100.0
+	var thorns_pct: float = float(stats.get("thorns_reflect_pct", 0.0)) * 100.0
+	var armor_pen_pct: float = float(stats.get("armor_pen_pct", 0.0)) * 100.0
+	var crit_pct: float = clampf((0.08 + float(stats.get("crit_chance_stat", 0.0))) * 100.0, 8.0, 85.0)
+	var crit_dmg_pct: float = (1.75 + float(stats.get("crit_dmg_bonus_pct", 0.0))) * 100.0
+	var cash_pct: float = float(stats.get("cash_bonus_pct", 0.0)) * 100.0
+	var skill_dmg_pct: float = float(stats.get("skill_dmg_bonus_pct", 0.0)) * 100.0
 	var cdr_pct: float = float(stats.get("skill_cdr_pct", 0.0)) * 100.0
 	var eff_aps: float = float(stats.get("effective_aps", 0.95))
 	var aspd_cap_v: float = float(stats.get("aspd_cap", 3.5))
 	var evade_pct: float = float(stats.get("evade_pct", 0.0)) * 100.0
-	derived_stats_label.text = "HP: %d  |  DEF: %.1f (ลดดาเมจ %.1f%%)  |  ลด CD สกิล: -%.1f%%\nASPD: %.2f/%.1f/วิ  |  หลบหลีก: %.1f%%  |  ดรอป: %.1f%%  |  CD ล้วง: %.1f วิ" % [
+	derived_stats_label.text = "HP: %d  |  DEF: %.0f (ลด %.1f%% • สะท้อน %.1f%%)  |  เจาะเกราะ: %.1f%%\nคริ: %.1f%% (x%.0f%%)  |  Cash: +%.0f%%  |  สกิล: +%.0f%% (CD -%.1f%%)\nASPD: %.2f/%.1f/วิ  |  หลบ: %.1f%%  |  CD ล้วง: %.1f วิ" % [
 		max_hp_val,
 		def_val,
 		dr_pct,
+		thorns_pct,
+		armor_pen_pct,
+		crit_pct,
+		crit_dmg_pct,
+		cash_pct,
+		skill_dmg_pct,
 		cdr_pct,
 		eff_aps,
 		aspd_cap_v,
 		evade_pct,
-		drop_pct,
 		steal_cd,
 	]
 
@@ -1363,13 +1390,56 @@ func _refresh_equipment_and_inventory() -> void:
 
 		info_col.add_child(UIStyle2499.build_star_row(star_lv, 5, 14, false))
 
+		var perk_note: String = ""
+		if star_lv >= 5:
+			perk_note += " [5★ พุทธคุณ x2]"
+		if enh_lv >= 10:
+			perk_note += " [+10: +25% Boss DMG]"
+		elif enh_lv >= 5:
+			perk_note += " [+5: +15% Crit DMG]"
+
 		var info_lbl := Label.new()
 		info_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info_lbl.add_theme_font_size_override("font_size", 13)
-		info_lbl.text = "%s%s" % [_format_mod_summary(eff_stats), p_line]
+		info_lbl.text = "%s%s%s" % [_format_mod_summary(eff_stats), perk_note, p_line]
 		info_lbl.add_theme_color_override("font_color", Color("#111111"))
 		info_col.add_child(info_lbl)
+
+		if not is_broken and (enh_lv < 10 or (star_lv < 5 and not merge_cands.is_empty())):
+			var jump_parts: PackedStringArray = PackedStringArray()
+			if enh_lv < 10:
+				var next_e_it: Dictionary = item.duplicate(true)
+				next_e_it["enhance"] = enh_lv + 1
+				var next_e_st: Dictionary = ConfigManager.compute_equipment_effective_stats(next_e_it)
+				var ep: PackedStringArray = PackedStringArray()
+				for k in next_e_st.keys():
+					var ks: String = str(k)
+					var vc: float = float(eff_stats.get(k, 0.0))
+					var vn: float = float(next_e_st[k])
+					ep.append("%s +%d→+%d" % [ks, int(round(vc)), int(round(vn))])
+				if not ep.is_empty():
+					jump_parts.append("ตี +%d: %s" % [enh_lv + 1, ", ".join(ep)])
+			if star_lv < 5 and not merge_cands.is_empty():
+				var next_s_it: Dictionary = item.duplicate(true)
+				next_s_it["star"] = star_lv + 1
+				var next_s_st: Dictionary = ConfigManager.compute_equipment_effective_stats(next_s_it)
+				var sp: PackedStringArray = PackedStringArray()
+				for k in next_s_st.keys():
+					var ks: String = str(k)
+					var vc: float = float(eff_stats.get(k, 0.0))
+					var vn: float = float(next_s_st[k])
+					sp.append("%s +%d→+%d" % [ks, int(round(vc)), int(round(vn))])
+				if not sp.is_empty():
+					jump_parts.append("ผสม %d★: %s" % [star_lv + 1, ", ".join(sp)])
+			if not jump_parts.is_empty():
+				var jump_lbl := Label.new()
+				jump_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				jump_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				jump_lbl.add_theme_font_size_override("font_size", 11)
+				jump_lbl.add_theme_color_override("font_color", COLOR_OK)
+				jump_lbl.text = " • ".join(jump_parts)
+				info_col.add_child(jump_lbl)
 
 		if is_broken:
 			var rem_sec: int = SaveManager.get_item_break_remaining_sec(item, now_ts)
@@ -1450,7 +1520,7 @@ func _refresh_equipment_and_inventory() -> void:
 			merge_btn.custom_minimum_size = Vector2(0, 38)
 			merge_btn.clip_text = true
 			merge_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			merge_btn.text = "ผสม %d ดาว (%d$)" % [next_star, merge_fee]
+			merge_btn.text = "ผสม %d ดาว (%s$)" % [next_star, UIStyle2499.format_cash_compact(merge_fee)]
 			UIStyle2499.apply_button(merge_btn, "gold", 13)
 			merge_btn.pressed.connect(_on_merge_star_pressed.bind(uid, cand_uid))
 			act_buttons.append(merge_btn)
@@ -2322,7 +2392,11 @@ func _setup_patch_b_cash_sinks_and_codex() -> void:
 		var res: Dictionary = NetworkService.reset_stat_points()
 		if _stat_train_feedback != null:
 			if bool(res.get("ok", false)):
-				_stat_train_feedback.text = "รีเซ็ตแต้มสำเร็จ! คืน +%d แต้ม (-%d Gems)" % [int(res.get("refunded_points", 0)), int(res.get("gems_spent", 30))]
+				var used_free: bool = bool(res.get("used_free_token", false))
+				if used_free:
+					_stat_train_feedback.text = "รีเซ็ตแต้มฟรีสำเร็จ! คืน +%d แต้ม (ใช้สิทธิ์ฟรี)" % int(res.get("refunded_points", 0))
+				else:
+					_stat_train_feedback.text = "รีเซ็ตแต้มสำเร็จ! คืน +%d แต้ม (-%d Gems)" % [int(res.get("refunded_points", 0)), int(res.get("gems_spent", 30))]
 				_stat_train_feedback.add_theme_color_override("font_color", COLOR_OK)
 			else:
 				var r: String = str(res.get("reason", "error"))
@@ -2518,23 +2592,30 @@ func _refresh_patch_b_cash_sinks() -> void:
 	var avail_sp: int = SaveManager.get_stat_points()
 	var total_alloc_sp: int = SaveManager.get_total_allocated_stat_points()
 	var reset_gems: int = ConfigManager.get_stat_points_reset_gems()
+	var free_resets: int = SaveManager.get_free_stat_reset_tokens()
 	var cur_gems: int = int(SaveManager.state.get("gems", 0))
 	if _stat_points_lbl != null:
 		_stat_points_lbl.text = "แต้มอัปคงเหลือ: %d แต้ม" % avail_sp
 	if _btn_reset_stat_points != null:
-		_btn_reset_stat_points.text = "รีเซ็ต (%d Gems)" % reset_gems
-		_btn_reset_stat_points.disabled = total_alloc_sp <= 0 or cur_gems < reset_gems
+		if free_resets > 0:
+			_btn_reset_stat_points.text = "รีเซ็ตฟรี! (%d ครั้ง)" % free_resets
+			_btn_reset_stat_points.disabled = total_alloc_sp <= 0
+			UIStyle2499.apply_button(_btn_reset_stat_points, "green" if total_alloc_sp > 0 else "dark_wood", 14)
+		else:
+			_btn_reset_stat_points.text = "รีเซ็ต (%d Gems)" % reset_gems
+			_btn_reset_stat_points.disabled = total_alloc_sp <= 0 or cur_gems < reset_gems
+			UIStyle2499.apply_button(_btn_reset_stat_points, "crimson", 14)
 
 	if _stat_train_grid != null:
 		for ch in _stat_train_grid.get_children():
 			ch.queue_free()
 		var stat_roles: Dictionary = {
 			"PWR": "สายหมัดหนัก",
-			"DEX": "สายล้วงไว/แม่น",
-			"AGI": "สายตีไว",
-			"CHA": "สายรวย",
-			"LCK": "สายคริ",
-			"AURA": "สายแทงก์/ลด CD",
+			"DEF": "สายถึก/สะท้อน",
+			"DEX": "สายแม่น/เจาะเกราะ",
+			"AGI": "สายตีไว/พริ้ว",
+			"LCK": "สายคริ/รวย/ดวง",
+			"AURA": "สายสกิล/คุมแก๊ง",
 		}
 		var cur_cash: int = int(SaveManager.state.get("cash", 0))
 		var max_base: int = ConfigManager.get_stat_base_max()
@@ -3040,6 +3121,45 @@ func _refresh_gang_crew_drawer() -> void:
 			ll.text = "[ล็อก] มินิแก๊งลูกน้อง 3+2 — %s\n(เก็บ EXP ในซอยให้ถึง Lv.3 เพื่อปลดล็อกลูกน้องและเช่ามือปืนช่วยสู้!)" % SaveManager.get_feature_unlock_requirement_text("gang_crew")
 
 	var cur_cash: int = int(SaveManager.state.get("cash", 0))
+	if crew_unlocked:
+		var respec_prev: Dictionary = SaveManager.get_crew_respec_preview()
+		var refund_cash: int = int(respec_prev.get("refund_cash", 0))
+		var respec_gems: int = int(respec_prev.get("gem_cost", 20))
+		var can_respec: bool = bool(respec_prev.get("can_respec", false))
+		var respec_row := HBoxContainer.new()
+		respec_row.name = "CrewRespecRow"
+		respec_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		respec_row.add_theme_constant_override("separation", 6)
+		var respec_info := Label.new()
+		respec_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		respec_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		respec_info.add_theme_font_size_override("font_size", 11)
+		respec_info.add_theme_color_override("font_color", Color("#78350F"))
+		respec_info.text = ("รีเซ็ตลูกน้องทุกคน คืน Cash 80%% (+%s$)" % UIStyle2499.format_cash_compact(refund_cash)) if refund_cash > 0 else "ทดลองจัดทัพ 3 ธาตุได้ตลอด (คืนเงิน 80%)"
+		respec_row.add_child(respec_info)
+
+		var btn_respec := Button.new()
+		btn_respec.name = "BtnRespecCrew"
+		btn_respec.custom_minimum_size = Vector2(186, 36)
+		btn_respec.text = "คืนเงินลูกน้อง 80%% (%d Gems)" % respec_gems
+		btn_respec.disabled = not can_respec
+		UIStyle2499.apply_button(btn_respec, "crimson" if can_respec else "dark_wood", 11)
+		btn_respec.pressed.connect(func() -> void:
+			var rres: Dictionary = NetworkService.respec_all_gang_crew()
+			if bool(rres.get("ok", false)):
+				_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_OK)
+				_crew_feedback_lbl.text = "คืนเงินลูกน้อง 80%% สำเร็จ! รับคืน +%s Cash (-%d Gems)" % [
+					UIStyle2499.format_cash_compact(int(rres.get("refund_cash", 0))),
+					int(rres.get("gems_spent", respec_gems)),
+				]
+			else:
+				_crew_feedback_lbl.add_theme_color_override("font_color", COLOR_WARN)
+				_crew_feedback_lbl.text = str(rres.get("message_th", "ไม่สามารถคืนเงินลูกน้องได้"))
+			_refresh_gang_crew_drawer()
+		)
+		respec_row.add_child(btn_respec)
+		_crew_list_box.add_child(respec_row)
+
 	for info in SaveManager.get_all_crew_summary():
 		var cid: String = str(info.get("id", ""))
 		var cname: String = str(info.get("name", cid))
@@ -3280,6 +3400,7 @@ func _refresh_gang_crew_drawer() -> void:
 func _refresh_mercenary_bidding_list(crew_unlocked: bool, cur_cash: int) -> void:
 	if _mercenary_list_box == null:
 		return
+	_merc_timer_entries.clear()
 	for ch in _mercenary_list_box.get_children():
 		_mercenary_list_box.remove_child(ch)
 		ch.queue_free()
@@ -3292,7 +3413,7 @@ func _refresh_mercenary_bidding_list(crew_unlocked: bool, cur_cash: int) -> void
 	b_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b_lbl.add_theme_font_size_override("font_size", 12)
 	b_lbl.add_theme_color_override("font_color", Color("#78350F"))
-	b_lbl.text = "ประมูลเช่ามือปืนในซอย (ช่อง %d/2 • สัญญา 2 ชม.)\nบิด +20%% แย่งตัวลงซอยทันที! ถ้าโดนคู่แข่งเกทับ คืนเงิน Cash ครบ!" % hired_list.size()
+	b_lbl.text = "ประมูลเช่ามือปืนในซอย (ช่อง %d/2 • สัญญา 6 ชม. • พลังปรับตามเลเวล)\nบิด +20%% แย่งตัวลงซอยทันที! ถ้าโดนคู่แข่งเกทับ คืนเงิน Cash ครบ!" % hired_list.size()
 	banner.add_child(b_lbl)
 	_mercenary_list_box.add_child(banner)
 
@@ -3302,12 +3423,14 @@ func _refresh_mercenary_bidding_list(crew_unlocked: bool, cur_cash: int) -> void
 		var tier_n: int = int(m.get("tier", 3))
 		var pwr_n: int = int(m.get("power", 1200))
 		var dps_n: int = int(m.get("dps", 50))
+		var hp_n: int = int(m.get("hp", 600))
 		var style_s: String = str(m.get("combat_style", "melee"))
 		var cur_bid: int = int(m.get("current_bid", 1500))
 		var next_bid: int = int(m.get("next_bid_cost", 1800))
 		var boss_name: String = str(m.get("employer_name", "ว่างงานหน้าซอย"))
 		var is_mine: bool = bool(m.get("is_hired_by_player", false))
 		var rem_sec: int = int(m.get("remaining_sec", 0))
+		var exp_ts: int = int(m.get("contract_expires_ts", 0))
 
 		var card := PanelContainer.new()
 		card.name = "MercCard_%s" % mid
@@ -3373,20 +3496,31 @@ func _refresh_mercenary_bidding_list(crew_unlocked: bool, cur_cash: int) -> void
 		top_line.add_child(style_l)
 
 		var pwr_l := Label.new()
-		pwr_l.text = "พลัง %d • DPS %d" % [pwr_n, dps_n]
+		pwr_l.text = "DPS %s • HP %s • พลัง %s" % [
+			UIStyle2499.format_cash_compact(dps_n),
+			UIStyle2499.format_cash_compact(hp_n),
+			UIStyle2499.format_cash_compact(pwr_n),
+		]
 		pwr_l.add_theme_font_size_override("font_size", 12)
 		pwr_l.add_theme_color_override("font_color", Color("#15803D"))
 		mid_vb.add_child(pwr_l)
 
 		var bid_l := Label.new()
+		bid_l.name = "MercTimerLabel_%s" % mid
 		bid_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bid_l.add_theme_font_size_override("font_size", 11)
-		bid_l.add_theme_color_override("font_color", Color("#57534E"))
+		bid_l.add_theme_color_override("font_color", Color("#92400E") if is_mine else Color("#57534E"))
+		var bid_fmt: String = UIStyle2499.format_cash_compact(cur_bid)
 		if is_mine:
-			var rem_m: int = maxi(int(ceil(float(rem_sec) / 60.0)), 1)
-			bid_l.text = "[รับจ้างอยู่] ค่าตัว %s$ • เหลือ %d นาที" % [UIStyle2499.format_cash_compact(cur_bid), rem_m]
+			bid_l.text = "[รับจ้างอยู่] ค่าตัว %s$ • เหลือ %s" % [bid_fmt, _format_duration_hms(rem_sec)]
+			if exp_ts > 0:
+				_merc_timer_entries.append({
+					"label": bid_l,
+					"expires_ts": exp_ts,
+					"bid_fmt": bid_fmt,
+				})
 		else:
-			bid_l.text = "ค่าตัว %s$ • นายจ้าง: %s" % [UIStyle2499.format_cash_compact(cur_bid), boss_name]
+			bid_l.text = "ค่าตัว %s$ • นายจ้าง: %s" % [bid_fmt, boss_name]
 		mid_vb.add_child(bid_l)
 
 		var act_col := VBoxContainer.new()
@@ -3434,46 +3568,52 @@ func _format_crew_effect_text(info: Dictionary) -> String:
 	if not hired:
 		match cid:
 			"crew_somtum_auntie":
-				return "Lv.1: พิษ %.1f%% MaxHP/วิ (ซ้อน 5x)" % (float(next_m.get("poison_pct", 0.02)) * 100.0)
+				return "Lv.1: พิษ %.2f%% MaxHP/วิ (ซ้อน 5x) • ตีปรับตามพลัง" % (float(next_m.get("poison_pct", 0.02)) * 100.0)
 			"crew_tech_student":
-				return "Lv.1: ไฟ %.0f/วิ + เจาะเกราะ +%.0f%%" % [float(next_m.get("burn_dps", 14.0)), float(next_m.get("armor_break_pct", 0.35)) * 100.0]
+				return "Lv.1: ไฟ %.0f/วิ + เจาะเกราะ +%.0f%% (อัปทุกเลเวล)" % [float(next_m.get("burn_dps", 18.0)), float(next_m.get("armor_break_pct", 0.20)) * 100.0]
 			"crew_oliang_kid":
-				return "Lv.1: สโลว์ -%.0f%% • แช่แข็ง %.0f%% • ฮีล +%.0f" % [float(next_m.get("slow_pct", 0.40)) * 100.0, float(next_m.get("freeze_chance", 0.20)) * 100.0, float(next_m.get("effective_value", 16.0))]
+				return "Lv.1: ฮีล %.1f%% MaxHP • แช่แข็ง %.0f%% • สโลว์ -%.0f%%" % [float(next_m.get("heal_max_hp_pct", 0.06)) * 100.0, float(next_m.get("freeze_chance", 0.18)) * 100.0, float(next_m.get("slow_pct", 0.30)) * 100.0]
 			"crew_win_moto":
-				return "Lv.1: AoE %.0f • สตั๊น %.0f%% • Cash +%.0f%%" % [float(next_m.get("effective_value", 24.0)), float(next_m.get("stun_chance", 0.25)) * 100.0, float(next_m.get("cash_bonus_pct", 0.12)) * 100.0]
+				return "Lv.1: AoE %.0f • สตั๊น %.0f%% • Cash +%.0f%%" % [float(next_m.get("effective_value", 24.0)), float(next_m.get("stun_chance", 0.15)) * 100.0, float(next_m.get("cash_bonus_pct", 0.12)) * 100.0]
 			"crew_fortune_teller":
-				return "Lv.1: ศัตรูวืด %.0f%% • คริแรง +%.0f%% • ดรอป +%.1f%%" % [float(next_m.get("hex_miss_chance", 0.30)) * 100.0, float(next_m.get("hex_crit_dmg_bonus", 0.50)) * 100.0, float(next_m.get("secondary_value", 0.04)) * 100.0]
+				return "Lv.1: ศัตรูวืด %.0f%% • คริแรง +%.0f%% • ดรอป +%.1f%%" % [float(next_m.get("hex_miss_chance", 0.18)) * 100.0, float(next_m.get("hex_crit_dmg_bonus", 0.30)) * 100.0, float(next_m.get("secondary_value", 0.04)) * 100.0]
 		return "ยังไม่จ้าง"
 
 	match cid:
 		"crew_somtum_auntie":
 			var p_cur: float = float(info.get("poison_pct", 0.02)) * 100.0
 			var p_nxt: float = float(next_m.get("poison_pct", p_cur / 100.0)) * 100.0
-			return "พิษ %.1f%%→%.1f%% MaxHP/วิ (5x) | ตี %.0f→%.0f" % [p_cur, p_nxt, float(info.get("effective_value", 0.0)), float(next_m.get("effective_value", 0.0))]
+			return "พิษ %.2f%%→%.2f%% MaxHP/วิ (5x) | ตี %.0f→%.0f" % [p_cur, p_nxt, float(info.get("effective_value", 0.0)), float(next_m.get("effective_value", 0.0))]
 		"crew_tech_student":
-			var b_cur: float = float(info.get("burn_dps", 14.0))
+			var b_cur: float = float(info.get("burn_dps", 18.0))
 			var b_nxt: float = float(next_m.get("burn_dps", b_cur))
-			var ab_cur: float = float(info.get("armor_break_pct", 0.35)) * 100.0
+			var ab_cur: float = float(info.get("armor_break_pct", 0.20)) * 100.0
 			var ab_nxt: float = float(next_m.get("armor_break_pct", ab_cur / 100.0)) * 100.0
 			return "ไฟ %.0f→%.0f/วิ | เจาะเกราะ +%.0f%%→+%.0f%%" % [b_cur, b_nxt, ab_cur, ab_nxt]
 		"crew_oliang_kid":
-			var h_cur: float = float(info.get("effective_value", 16.0))
-			var h_nxt: float = float(next_m.get("effective_value", h_cur))
-			var fr_cur: float = float(info.get("freeze_chance", 0.20)) * 100.0
+			var hp_cur: float = float(info.get("heal_max_hp_pct", 0.06)) * 100.0
+			var hp_nxt: float = float(next_m.get("heal_max_hp_pct", hp_cur / 100.0)) * 100.0
+			var fr_cur: float = float(info.get("freeze_chance", 0.18)) * 100.0
 			var fr_nxt: float = float(next_m.get("freeze_chance", fr_cur / 100.0)) * 100.0
-			return "ฮีล %.0f→%.0f | แช่แข็ง %.0f%%→%.0f%% | สโลว์ -%.0f%%" % [h_cur, h_nxt, fr_cur, fr_nxt, float(info.get("slow_pct", 0.40)) * 100.0]
+			var sl_cur: float = float(info.get("slow_pct", 0.30)) * 100.0
+			var sl_nxt: float = float(next_m.get("slow_pct", sl_cur / 100.0)) * 100.0
+			return "ฮีล %.1f%%→%.1f%% MaxHP | แช่ %.0f%%→%.0f%% | สโลว์ -%.0f%%→-%.0f%%" % [hp_cur, hp_nxt, fr_cur, fr_nxt, sl_cur, sl_nxt]
 		"crew_win_moto":
 			var d_cur: float = float(info.get("effective_value", 24.0))
 			var d_nxt: float = float(next_m.get("effective_value", d_cur))
 			var c_cur: float = float(info.get("cash_bonus_pct", 0.12)) * 100.0
 			var c_nxt: float = float(next_m.get("cash_bonus_pct", c_cur / 100.0)) * 100.0
-			return "AoE %.0f→%.0f | Cash +%.0f%%→+%.0f%% | สตั๊น %.0f%%" % [d_cur, d_nxt, c_cur, c_nxt, float(info.get("stun_chance", 0.25)) * 100.0]
+			var st_cur: float = float(info.get("stun_chance", 0.15)) * 100.0
+			var st_nxt: float = float(next_m.get("stun_chance", st_cur / 100.0)) * 100.0
+			return "AoE %.0f→%.0f | สตั๊น %.0f%%→%.0f%% | Cash +%.0f%%→+%.0f%%" % [d_cur, d_nxt, st_cur, st_nxt, c_cur, c_nxt]
 		"crew_fortune_teller":
-			var cd_cur: float = float(info.get("hex_crit_dmg_bonus", 0.50)) * 100.0
+			var ms_cur: float = float(info.get("hex_miss_chance", 0.18)) * 100.0
+			var ms_nxt: float = float(next_m.get("hex_miss_chance", ms_cur / 100.0)) * 100.0
+			var cd_cur: float = float(info.get("hex_crit_dmg_bonus", 0.30)) * 100.0
 			var cd_nxt: float = float(next_m.get("hex_crit_dmg_bonus", cd_cur / 100.0)) * 100.0
 			var sh_cur: float = float(info.get("secondary_value", 0.04)) * 100.0
 			var sh_nxt: float = float(next_m.get("secondary_value", sh_cur / 100.0)) * 100.0
-			return "วืด %.0f%% | คริแรง +%.0f%%→+%.0f%% | ดรอป +%.1f%%→+%.1f%%" % [float(info.get("hex_miss_chance", 0.30)) * 100.0, cd_cur, cd_nxt, sh_cur, sh_nxt]
+			return "วืด %.0f%%→%.0f%% | คริแรง +%.0f%%→+%.0f%% | ดรอป +%.1f%%→+%.1f%%" % [ms_cur, ms_nxt, cd_cur, cd_nxt, sh_cur, sh_nxt]
 	return ""
 
 

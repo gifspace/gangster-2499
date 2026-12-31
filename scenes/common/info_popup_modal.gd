@@ -27,17 +27,17 @@ const HELP_TOPICS: Dictionary = {
 		"title": "คู่มือ: ตัวละคร & ค่าพลัง 6 อย่าง",
 		"subtitle": "สเตตัสเลขจำนวนเต็ม (+1 ตรงไปตรงมา) + ฝึกสเตตัสอัตโนมัติ",
 		"bullets": [
-			{"icon": "res://assets/parts/arm_icon.webp", "text": "PWR (แขน): เพิ่มดาเมจหมัด (+3/แต้ม) และเพิ่ม Max HP (+6/แต้ม) | AGI (ขา): ตีไวขึ้น หลบหลีก และลดคูลดาวน์ล้วง"},
-			{"icon": "res://assets/parts/hand_icon.webp", "text": "DEX (มือ): ขยายโซนเขียว/ทองตอนล้วงกระเป๋า เพิ่มความแม่นยำ และโอกาสล้วงสำเร็จ"},
-			{"icon": "res://assets/parts/face_icon.webp", "text": "CHA (หน้า): เพิ่มเงินที่ได้รับ & ค่าตัวบิดดิ้ง | LCK (ผม): เพิ่มโอกาสคริติคอล & คูณ EXP"},
-			{"icon": "res://assets/parts/tattoo_icon.webp", "text": "AURA (รอยสัก — ปลดขั้น 2): ชาร์จเกจท่าไม้ตายไว บัฟทีมยกพวกตี 5v5 และเพิ่ม Max HP (+4/แต้ม)"},
+			{"icon": "res://assets/parts/arm_icon.webp", "text": "PWR (แขน): +8 ATK, +18 HP, +0.5% ดาเมจสกิล | AGI (ขา): +0.04 ตีไว (ตัน 3.5/วิ), +0.7% หลบหลีก (ตัน 50%) & ลด CD ล้วง"},
+			{"icon": "res://assets/parts/hand_icon.webp", "text": "DEX (มือ): +1% แม่นยำ, +3 Min DMG, +0.5% เจาะเกราะ และขยายโซนเขียว/ทองตอนล้วงกระเป๋า"},
+			{"icon": "res://assets/parts/face_icon.webp", "text": "DEF (หน้า): +4 DEF, +28 HP, ลดดาเมจ (สูงสุด 65%) + สะท้อนดาเมจ | LCK (ผม): +0.7% คริ, +1.5% คริแรง, +3% Cash ดรอป & ดวงดรอปหิน/เศษ"},
+			{"icon": "res://assets/parts/tattoo_icon.webp", "text": "AURA (รอยสัก — ปลดขั้น 2): +2.5% ดาเมจสกิล, -0.5% CD สกิล (ตัน -45%), ชาร์จเกจ AURA ไว และบัฟดาเมจลูกน้อง & มือปืนรับจ้าง!"},
 		],
 	},
 	"equipment": {
 		"title": "คู่มือ: กระเป๋าอุปกรณ์ ตีบวก & ผสมดาว",
 		"subtitle": "ใส่พร้อมกันได้สูงสุด 3 ช่องจาก 4 หมวด • ผสมดาว 1–5 ดาว & ตีบวก +1..+10",
 		"bullets": [
-			{"icon": "res://assets/items/weapon/wp_iron_pipe.webp", "text": "4 หมวดอุปกรณ์: อาวุธ (PWR/DEX), พระเครื่อง (AURA/LCK), แต่งกาย (AGI/CHA), ของขิง (CHA/AURA)"},
+			{"icon": "res://assets/items/weapon/wp_iron_pipe.webp", "text": "4 หมวดอุปกรณ์: อาวุธ (PWR/DEX), พระเครื่อง (AURA/LCK), แต่งกาย (AGI/DEF), ของขิง (DEF/AURA)"},
 			{"icon": "res://assets/items/amulet/am_silver_naga_2499.webp", "text": "หิ้งพระ 2499: พระเครื่องระดับ S+ มีพุทธคุณพิเศษ (เหนียว! กันดาเมจ / แคล้วคลาด! รอดตาย) + สะสมครบชุดได้บัฟถาวร +1%/องค์"},
 			{"icon": "res://assets/ui/icon_shard_generic.webp", "text": "เศษเฉพาะชิ้น (Item-Specific Shards): ล้วงกระเป๋าในซอยเพื่อสะสมเศษของอาวุธแต่ละชิ้น (C=10, B=15, A=20, S=30, L=50, M=100) แล้วกดหลอมเป็นชิ้นเต็ม 1 ดาวได้ทันที!"},
 			{"icon": "res://assets/ui/icon_star.webp", "text": "ผสมดาว 1→5 ดาว: ใช้ไอเทมชื่อเดียวกันและดาวเท่ากัน 2 ชิ้นเพื่อเลื่อนดาวพร้อมปลดออร่าพิเศษ (คงระดับตีบวกสูงสุดไว้!)"},

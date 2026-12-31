@@ -871,11 +871,11 @@ func _update_placeholder_body() -> void:
 				ConfigManager.get_reroll_cost(3),
 			])
 			lines.append("Pity Counter: %d" % int(SaveManager.state.get("pity_counter", 0)))
-			lines.append("สเตตัสรวม: PWR %d | DEX %d | AGI %d | CHA %d | LCK %d | AURA %d" % [
+			lines.append("สเตตัสรวม: PWR %d | DEF %d | DEX %d | AGI %d | LCK %d | AURA %d" % [
 				int(stats.get("PWR", 0)),
+				int(stats.get("DEF", 0)),
 				int(stats.get("DEX", 0)),
 				int(stats.get("AGI", 0)),
-				int(stats.get("CHA", 0)),
 				int(stats.get("LCK", 0)),
 				int(stats.get("AURA", 0)),
 			])

@@ -711,6 +711,16 @@ func return_to_highest_stage(callback: Callable = Callable()) -> Dictionary:
 	return pending
 
 
+func respec_all_gang_crew(callback: Callable = Callable()) -> Dictionary:
+	if USE_MOCK:
+		var res: Dictionary = SaveManager.respec_all_gang_crew()
+		_finish("crew/respec", bool(res.get("ok", false)), res, callback)
+		return res
+	var pending: Dictionary = {"ok": false, "reason": "remote_not_configured"}
+	_finish("crew/respec", false, pending, callback)
+	return pending
+
+
 func _finish(action: String, ok: bool, payload: Dictionary, callback: Callable) -> void:
 	network_response.emit(action, ok, payload)
 	if callback.is_valid():

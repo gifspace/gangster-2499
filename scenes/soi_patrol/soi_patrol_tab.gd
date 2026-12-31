@@ -2572,6 +2572,7 @@ func _spawn_swarm_enemy_entity(enemy_data: Dictionary, is_boss: bool = false, is
 		"y": lane_y,
 		"speed": 260.0 if bool(enemy_data.get("fast", false)) else (175.0 if is_boss else 220.0),
 		"atk_dmg": maxf(atk_dmg, 2.0),
+		"enemy_def": round(10.0 * float(stage_num)) if (is_boss or is_rival) else round(4.0 * float(stage_num)),
 		"atk_interval": atk_interval,
 		"atk_accum": randf_range(0.0, 0.4),
 		"evade": evade,
@@ -3455,9 +3456,9 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 	var dmg: float = maxf(raw_dmg, 0.0)
 	_last_miracle_text = ""
 
-	# 1. Evade check (gear passive + Patch L excess-AGI Evade %, capped at 45%)
+	# 1. Evade check (gear passive + Patch N AGI Evade %, capped at 50%)
 	var agi_evade: float = float(SaveManager.computed_stats.get("evade_pct", 0.0))
-	var evade_ch: float = clampf(float(passives.get("evade", 0.0)) + agi_evade, 0.0, 0.45)
+	var evade_ch: float = clampf(float(passives.get("evade", 0.0)) + agi_evade, 0.0, 0.50)
 	if not force_invuln_block and evade_ch > 0.0 and randf() < evade_ch:
 		_spawn_floating_text("พลิ้วหลบ!", _player_base_pos + Vector2(-24.0, -68.0), Color("#38bdf8"), 14)
 		return {"blocked": false, "evaded": true, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": "พลิ้วหลบ!"}
@@ -3475,24 +3476,30 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 			_combat_log_lock_timer = 2.0
 		return {"blocked": true, "evaded": false, "cheated_death": false, "damage_taken": 0.0, "remaining_hp": _player_hp, "floating_text": block_txt}
 
-	# 3. Boss damage reduction (am_tiger_takrut -20%) & Patch K AURA DEF + % DR (cap 55%)
+	# 3. Boss damage reduction (am_tiger_takrut -20%) & Patch N DEF Flat + % DR (cap 65%)
 	if is_boss_or_arena:
 		var boss_red: float = float(passives.get("boss_dmg_reduce", 0.0))
 		if boss_red > 0.0:
 			dmg *= (1.0 - boss_red)
 	var def_flat: float = float(SaveManager.computed_stats.get("def_value", 0.0))
-	var def_dr_pct: float = clampf(float(SaveManager.computed_stats.get("def_damage_reduction_pct", 0.0)), 0.0, 0.55)
+	var def_dr_pct: float = clampf(float(SaveManager.computed_stats.get("def_damage_reduction_pct", 0.0)), 0.0, 0.65)
 	var pre_def_dmg: float = dmg
 	if dmg > 0.0 and (def_flat > 0.0 or def_dr_pct > 0.0):
 		dmg = maxf((dmg - def_flat * 0.5) * (1.0 - def_dr_pct), 1.0)
 	var def_reduced: float = maxf(pre_def_dmg - dmg, 0.0)
 
-	# 4. Reflect damage (am_leklai_2499 25%)
-	var reflect_pct: float = float(passives.get("reflect_dmg", 0.0))
+	# 4. Reflect damage (gear reflect_dmg + Patch N DEF Thorns Reflect up to 18%)
+	var gear_reflect_pct: float = float(passives.get("reflect_dmg", 0.0))
+	var thorns_pct: float = clampf(float(SaveManager.computed_stats.get("thorns_reflect_pct", 0.0)), 0.0, 0.18)
+	var total_reflect_pct: float = gear_reflect_pct + thorns_pct
 	var reflected: float = 0.0
-	if reflect_pct > 0.0 and dmg > 0.0 and not _get_front_enemy().is_empty():
-		reflected = dmg * reflect_pct
-		_apply_enemy_damage(reflected, "[เหล็กไหล] สะท้อนดาเมจ -%.0f!" % reflected)
+	var thorns_dmg: float = 0.0
+	if total_reflect_pct > 0.0 and pre_def_dmg > 0.0 and not _get_front_enemy().is_empty():
+		thorns_dmg = round(pre_def_dmg * thorns_pct)
+		reflected = round(dmg * gear_reflect_pct) + thorns_dmg
+		if reflected >= 1.0:
+			var reflect_tag: String = "[สะท้อนหนาม/เหล็กไหล]" if (gear_reflect_pct > 0.0 and thorns_pct > 0.0) else ("[เหล็กไหล]" if gear_reflect_pct > 0.0 else "[ถึกสะท้อน]")
+			_apply_enemy_damage(reflected, "%s สะท้อนดาเมจ -%.0f!" % [reflect_tag, reflected])
 
 	# 5. Cheat death once (am_benjapakee_soiluek — survive lethal hit at 25% HP with radiant gold "แคล้วคลาด!")
 	var has_cheat_death: bool = bool(passives.get("cheat_death_once", false))
@@ -3518,6 +3525,7 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 			"def_dr_pct": def_dr_pct,
 			"remaining_hp": _player_hp,
 			"reflected_dmg": reflected,
+			"thorns_dmg": thorns_dmg,
 			"floating_text": "แคล้วคลาด!",
 		}
 
@@ -3538,6 +3546,7 @@ func apply_incoming_damage(raw_dmg: float, is_boss_or_arena: bool = false, force
 		"def_dr_pct": def_dr_pct,
 		"remaining_hp": _player_hp,
 		"reflected_dmg": reflected,
+		"thorns_dmg": thorns_dmg,
 		"floating_text": "",
 		"knocked_out": _is_knocked_out,
 	}
@@ -3649,7 +3658,7 @@ func _perform_idle_attack() -> void:
 	if target.is_empty():
 		return
 	var passives: Dictionary = SaveManager.get_equipped_passives()
-	var dex_acc: float = float(SaveManager.computed_stats.get("accuracy_bonus", float(SaveManager.computed_stats.get("DEX", 0.0)) * 0.005))
+	var dex_acc: float = float(SaveManager.computed_stats.get("accuracy_bonus", float(SaveManager.computed_stats.get("DEX", 0.0)) * 0.01))
 	var acc_bonus: float = float(passives.get("accuracy_vs_fast", 0.0))
 	var eff_evade: float = 0.0 if _true_hit_sec > 0.0 else maxf(float(target.get("evade", 0.08)) - dex_acc - acc_bonus, 0.0)
 
@@ -3663,16 +3672,26 @@ func _perform_idle_attack() -> void:
 
 	_hit_counter += 1
 	var pwr: int = maxi(int(SaveManager.computed_stats.get("PWR", 1)), 1)
-	var crit_stat: float = float(SaveManager.computed_stats.get("crit_chance_stat", float(SaveManager.computed_stats.get("LCK", 0.0)) * 0.005))
-	var crit_chance: float = clampf(0.08 + crit_stat + float(passives.get("crit_chance_bonus", 0.0)), 0.08, 0.70)
-	var crit_mult: float = maxf(float(passives.get("crit_dmg_mult", 1.75)), 1.75)
+	var crit_stat: float = float(SaveManager.computed_stats.get("crit_chance_stat", float(SaveManager.computed_stats.get("LCK", 0.0)) * 0.007))
+	var crit_chance: float = clampf(0.08 + crit_stat + float(passives.get("crit_chance_bonus", 0.0)), 0.08, 0.85)
+	var lck_crit_dmg: float = float(SaveManager.computed_stats.get("crit_dmg_bonus_pct", float(SaveManager.computed_stats.get("LCK", 0.0)) * 0.015))
+	var enh_crit_dmg: float = float(passives.get("enhance_crit_dmg_bonus", 0.0))
+	var crit_mult: float = maxf(float(passives.get("crit_dmg_mult", 1.75)), 1.75) + lck_crit_dmg + enh_crit_dmg
 	var target_st: Dictionary = target.get("statuses", {}) as Dictionary
 	var hex_info: Dictionary = target_st.get("hex", {}) as Dictionary
 	if float(hex_info.get("sec", 0.0)) > 0.0:
 		crit_mult += float(hex_info.get("crit_dmg_bonus", 0.50))
 	var is_crit: bool = randf() < crit_chance
-	var base_dmg: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 3))
-	var dmg: float = base_dmg * (crit_mult if is_crit else 1.0)
+	var base_dmg: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 8))
+	var min_dmg_bonus: float = float(SaveManager.computed_stats.get("min_dmg_bonus", float(SaveManager.computed_stats.get("DEX", 0.0)) * 3.0))
+	var min_hit: float = minf(base_dmg * 0.78 + min_dmg_bonus, base_dmg + min_dmg_bonus)
+	var max_hit: float = base_dmg + min_dmg_bonus
+	var rolled_dmg: float = randf_range(min_hit, max_hit)
+	var dmg: float = rolled_dmg * (crit_mult if is_crit else 1.0)
+	if bool(target.get("is_boss", false)):
+		var boss_dmg_bonus: float = float(passives.get("enhance_boss_dmg_bonus", 0.0))
+		if boss_dmg_bonus > 0.0:
+			dmg *= (1.0 + boss_dmg_bonus)
 
 	var choreo: Dictionary = _play_choreographed_attack(target, is_crit)
 	var combo_mult: float = float(choreo.get("combo_mult", 1.0))
@@ -3736,10 +3755,18 @@ func _on_combat_move_triggered(move_data: Dictionary, level: int) -> void:
 	var aura: int = maxi(int(SaveManager.computed_stats.get("AURA", 1)), 1)
 	var hits: int = maxi(int(move_data.get("hits", 1)), 1)
 	var pm: float = float(move_data.get("power_mult", 1.2)) * (1.0 + float(level - 1) * 0.12)
-	var total_dmg: float = (18.0 + float(pwr) * 3.0 + (float(aura) * 2.5 if str(move_data.get("scale_stat", "")) == "AURA" else 0.0)) * pm * float(hits)
+	var base_atk: float = float(SaveManager.computed_stats.get("base_dmg", 12 + pwr * 8))
+	var skill_dmg_bonus: float = float(SaveManager.computed_stats.get("skill_dmg_bonus_pct", float(pwr) * 0.005 + float(aura) * 0.025))
+	var aura_extra: float = float(aura) * 4.0 if str(move_data.get("scale_stat", "")) == "AURA" else 0.0
+	var total_dmg: float = (base_atk + 10.0 + aura_extra) * pm * float(hits) * (1.0 + skill_dmg_bonus)
+	var front_check: Dictionary = _get_front_enemy()
+	if bool(front_check.get("is_boss", false)):
+		var passives_m: Dictionary = SaveManager.get_equipped_passives()
+		var boss_dmg_bonus_m: float = float(passives_m.get("enhance_boss_dmg_bonus", 0.0))
+		if boss_dmg_bonus_m > 0.0:
+			total_dmg *= (1.0 + boss_dmg_bonus_m)
 	if _fire_fist_sec > 0.0:
 		total_dmg *= 1.60
-	var front_check: Dictionary = _get_front_enemy()
 	var front_burn_on: bool = float(((front_check.get("statuses", {}) as Dictionary).get("fire", {}) as Dictionary).get("sec", 0.0)) > 0.0
 	if _armor_break_sec > 0.0 and not front_burn_on:
 		total_dmg *= (1.0 + _armor_break_pct)
@@ -3832,13 +3859,19 @@ func _apply_aoe_damage(dmg: float, label_text: String, is_heavy: bool = false) -
 func _apply_damage_to_entity(ent: Dictionary, dmg: float, label_text: String, is_crit_or_heavy: bool, show_dmg_num: bool, air_pop: bool = false, is_dot: bool = false, custom_num_color: Color = Color(0, 0, 0, 0)) -> void:
 	if bool(ent.get("dying", false)) or not _active_enemies.has(ent):
 		return
-	# Patch I: Burn + Armor Melt ("ตูดไฟลุก") amplifies ALL Player & Crew hits by +35%+!
+	# Patch I & N: Enemy DEF reduced by DEX Armor Pen %, then Burn + Armor Melt amplifies ALL Player & Crew hits!
 	var final_dmg: float = dmg
 	if not is_dot:
+		var enemy_def: float = maxf(float(ent.get("enemy_def", 0.0)), 0.0)
+		if enemy_def > 0.0:
+			var armor_pen: float = clampf(float(SaveManager.computed_stats.get("armor_pen_pct", 0.0)), 0.0, 1.0)
+			var eff_enemy_def: float = enemy_def * (1.0 - armor_pen)
+			var enemy_dr: float = clampf(eff_enemy_def / (eff_enemy_def + 350.0), 0.0, 0.35)
+			final_dmg = maxf(final_dmg * (1.0 - enemy_dr), 1.0)
 		var st_m: Dictionary = ent.get("statuses", {}) as Dictionary
 		var fire_st: Dictionary = st_m.get("fire", {}) as Dictionary
 		if float(fire_st.get("sec", 0.0)) > 0.0:
-			final_dmg *= (1.0 + float(fire_st.get("armor_melt_pct", 0.35)))
+			final_dmg *= (1.0 + float(fire_st.get("armor_melt_pct", 0.20)))
 	var new_hp: float = maxf(float(ent.get("hp", 0.0)) - final_dmg, 0.0)
 	ent["hp"] = new_hp
 	var hp_bar: ProgressBar = ent.get("hp_bar", null) as ProgressBar
@@ -3932,14 +3965,15 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	_recompute_enemy_stop_positions()
 
 	var passives: Dictionary = SaveManager.get_equipped_passives()
-	var cha_bonus: float = float(SaveManager.computed_stats.get("cash_bonus_pct", float(SaveManager.computed_stats.get("CHA", 0.0)) * 0.02))
 	var lck: float = maxf(float(SaveManager.computed_stats.get("LCK", 0.0)), 0.0)
+	var cash_bonus: float = float(SaveManager.computed_stats.get("cash_bonus_pct", lck * 0.03))
+	var drop_luck_bonus: float = float(SaveManager.computed_stats.get("drop_luck_bonus_pct", clampf(lck * 0.003, 0.0, 0.45)))
 	var cash_passive_mult: float = 1.0 + float(passives.get("cash_mult", 0.0))
 	var ent_statuses: Dictionary = ent.get("statuses", {}) as Dictionary
 	var was_shocked: bool = float((ent_statuses.get("shock", {}) as Dictionary).get("sec", 0.0)) > 0.0
 	var was_hexed: bool = float((ent_statuses.get("hex", {}) as Dictionary).get("sec", 0.0)) > 0.0
 	var shock_cash_mult: float = 1.25 if was_shocked else 1.0
-	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cha_bonus) * cash_passive_mult * shock_cash_mult))
+	var cash_gain: int = int(round(float(ent.get("cash_reward", 25)) * (1.0 + cash_bonus) * cash_passive_mult * shock_cash_mult))
 	var exp_gain: int = int(round(float(ent.get("exp_reward", 18)) * (1.0 + lck * 0.008)))
 
 	# Patch M.1 Rule:
@@ -3952,7 +3986,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 	var zone_stone_grade: String = str(dist_info.get("enhance_stone_grade", "C")).strip_edges().to_upper()
 
 	if not is_boss:
-		var stone_chance: float = 0.06 + (0.10 if was_hexed else 0.0) + float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0)) * 0.5
+		var stone_chance: float = 0.06 + (0.10 if was_hexed else 0.0) + float(SaveManager.computed_stats.get("crew_shard_bonus", 0.0)) * 0.5 + drop_luck_bonus * 0.35
 		if randf() < stone_chance:
 			NetworkService.grant_enhance_stones(zone_stone_grade, 1, "wave_stone")
 			mob_stone_dropped = 1
@@ -3970,7 +4004,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		}
 
 	NetworkService.grant_combat_reward(cash_gain, exp_gain, reward_shards, "boss" if is_boss else ("wave9" if is_rival else "wave"))
-	NetworkService.grant_stat_exp("CHA", 5)
+	NetworkService.grant_stat_exp("DEF", 5)
 
 	if was_shocked:
 		_spawn_floating_text("+%d$ (วินซิ่ง!)" % cash_gain, Vector2(220.0, 232.0), Color("#FACC15"), 12)
@@ -3999,6 +4033,17 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		var boss_stone_amt: int = maxi(int(boss_loot.get("enhance_stone_amount", 1)), 1)
 		NetworkService.grant_enhance_stones(boss_stone_grade, boss_stone_amt, "boss")
 		_spawn_floating_text("+%d หินตีบวกเกรด %s!" % [boss_stone_amt, boss_stone_grade], Vector2(180.0, 186.0), ConfigManager.get_rarity_color(boss_stone_grade), 14)
+
+		# Patch N: First-Clear Boss Milestone Bonus (Stage 5, 10, 15, 20, 25, 30, 35, 40...) -> +20 Gems + 3 Zone Enhance Stones!
+		var fc_res: Dictionary = SaveManager.claim_first_clear_boss_milestone(cur_stage)
+		var fc_note: String = ""
+		if bool(fc_res.get("claimed", false)):
+			var fc_gems: int = int(fc_res.get("gems", 20))
+			var fc_stones: int = int(fc_res.get("stones", 3))
+			var fc_grade: String = str(fc_res.get("stone_grade", boss_stone_grade))
+			fc_note = " + FIRST CLEAR! +%d Gems +%d หิน %s!" % [fc_gems, fc_stones, fc_grade]
+			_spawn_floating_text("FIRST CLEAR Stage %d! +%dG +%d หิน %s!" % [cur_stage, fc_gems, fc_stones, fc_grade], Vector2(72.0, 146.0), COLOR_GOLD_BRIGHT, 16, 2.2)
+			_play_golden_flash()
 
 		var shard_note_parts: PackedStringArray = PackedStringArray()
 		var total_item_shards_gained: int = 0
@@ -4032,6 +4077,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 		_last_boss_loot_record = boss_loot.duplicate(true)
 		_last_boss_loot_record["total_shards_gained"] = total_item_shards_gained
 		_last_boss_loot_record["had_full_item"] = not full_drop.is_empty()
+		_last_boss_loot_record["first_clear_milestone"] = fc_res.duplicate(true)
 
 		# Celebratory Boss Loot Chest / Popup Burst!
 		if vfx != null and vfx.has_method("show_boss_loot_burst"):
@@ -4054,14 +4100,14 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 			# Auto-Boss Farm ON: stay on selected Stage and immediately challenge Boss again!
 			_heal_player_wave_clear()
 			if _combat_log_lbl != null:
-				_combat_log_lbl.text = "ฟาร์มบอส Stage %d สำเร็จ! (%s • +%d หิน %s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+				_combat_log_lbl.text = "ฟาร์มบอส Stage %d สำเร็จ! (%s • +%d หิน %s%s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note, fc_note]
 			_spawn_wave(10)
 			return
 		elif is_replaying_old:
 			# Replaying an older stage without Auto-Boss -> stay on selected Stage (Wave 1) without overwriting highest_stage!
 			_heal_player_wave_clear()
 			if _combat_log_lbl != null:
-				_combat_log_lbl.text = "ปราบบอส Stage %d! (%s • +%d หิน %s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+				_combat_log_lbl.text = "ปราบบอส Stage %d! (%s • +%d หิน %s%s%s)" % [cur_stage, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note, fc_note]
 			_spawn_wave(1)
 			return
 		else:
@@ -4071,7 +4117,7 @@ func _handle_enemy_entity_defeated(ent: Dictionary) -> void:
 			var adv_res: Dictionary = NetworkService.advance_stage()
 			var new_st: int = int(adv_res.get("stage", SaveManager.get_current_stage()))
 			if _combat_log_lbl != null:
-				_combat_log_lbl.text = "ปราบบอส! ขึ้น Stage %d (%s • +%d หิน %s%s)" % [new_st, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note]
+				_combat_log_lbl.text = "ปราบบอส! ขึ้น Stage %d (%s • +%d หิน %s%s%s)" % [new_st, sh_summary, boss_stone_amt, boss_stone_grade, bonus_note, fc_note]
 			_spawn_wave(1)
 			return
 	else:
@@ -4159,7 +4205,8 @@ func _heal_player_wave_clear() -> void:
 	var heal_amt: float = round(_player_max_hp * 0.15)
 	_player_hp = minf(_player_hp + heal_amt, _player_max_hp)
 	_update_player_hp_ui()
-	_spawn_floating_text("+%.0f HP" % heal_amt, _player_base_pos + Vector2(-18.0, -70.0), Color("#4ade80"), 12)
+	EventBus.player_hp_changed.emit(_player_hp, _player_max_hp)
+	_spawn_floating_text("+%.0f HP (+15%%)" % heal_amt, _player_base_pos + Vector2(-24.0, -70.0), Color("#4ade80"), 12)
 
 
 func _on_reroll_rival_pressed() -> void:
@@ -5001,10 +5048,13 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 	var tx: float = float(target.get("x", 280.0))
 	var ty: float = float(target.get("y", FRONT_LANE_Y))
 	var to_pos := Vector2(tx, ty - 22.0)
+	var crew_lv: int = maxi(int(power.get("level", 1)), 1)
+	var player_base: float = maxf(float(SaveManager.computed_stats.get("base_dmg", 20.0)), 12.0)
+	var aura_crew_mult: float = 1.0 + maxf(float(SaveManager.computed_stats.get("crew_merc_dmg_bonus_pct", 0.0)), 0.0)
 
 	match crew_id:
 		"crew_somtum_auntie":
-			# ป้าส้มตำ (Ranged) — สายพิษ "ปลาร้าต้มเดือด 2499" -> step forward & launch plara projectile
+			# ป้าส้มตำ (Ranged) — สายพิษ "ปลาร้าต้มเดือด 2499" -> Poison %MaxHP scales every level + base attack scales with player power
 			var from_p: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "poison", from_p, to_pos, vfx_scale)
@@ -5012,28 +5062,29 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			var cur_p: Dictionary = st_map.get("poison", {}) as Dictionary
 			var max_stk: int = int(power.get("poison_max_stacks", 5))
 			var new_stk: int = mini(int(cur_p.get("stacks", 0)) + 1, max_stk)
+			var p_pct: float = float(power.get("poison_pct", 0.02))
 			st_map["poison"] = {
 				"sec": float(power.get("poison_duration", 5.0)),
 				"stacks": new_stk,
-				"pct_per_stack": float(power.get("poison_pct", 0.020)),
+				"pct_per_stack": p_pct,
 				"tick_accum": float(cur_p.get("tick_accum", 0.0)),
 			}
 			target["statuses"] = st_map
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("ท้องเสีย! x%d" % new_stk, Vector2(tx - 32.0, ty - 92.0), Color("#4ADE80"), 14, 1.05)
-			var hit_dmg: float = float(power.get("effective_value", 18.0))
+			var hit_dmg: float = round((float(power.get("effective_value", 18.0)) + player_base * (0.35 + 0.03 * float(crew_lv - 1))) * aura_crew_mult)
 			_spawn_crew_overhead_damage(crew_id, hit_dmg, "พิษ", Color("#4ADE80"))
 			_apply_damage_to_entity(target, hit_dmg, "ป้าส้มตำสาดปลาร้าเดือด! ท้องเสีย x%d" % new_stk, false, true, false, false, Color("#4ADE80"))
-			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": float(power.get("poison_pct", 0.020)), "damage": hit_dmg}
+			return {"ok": true, "element": "poison", "stacks": new_stk, "poison_pct": p_pct, "damage": hit_dmg}
 
 		"crew_tech_student":
-			# ไอ้ช้าง ช่างกล (Melee Charger) — sprint forward up to enemy & blowtorch slam!
+			# ไอ้ช้าง ช่างกล (Melee Charger) — Burn DoT + Armor Melt (+20%+2%/Lv up to +100%) scale every level
 			var from_f: Vector2 = _animate_crew_attack_pose(crew_id, true, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "fire", from_f, to_pos, vfx_scale)
 			var st_f: Dictionary = target.get("statuses", {}) as Dictionary
-			var ab_pct: float = float(power.get("armor_break_pct", 0.35))
-			var b_dps: float = float(power.get("burn_dps", 14.0))
+			var ab_pct: float = float(power.get("armor_break_pct", 0.20))
+			var b_dps: float = round((float(power.get("burn_dps", 16.0)) + player_base * (0.20 + 0.02 * float(crew_lv - 1))) * aura_crew_mult)
 			var b_dur: float = float(power.get("burn_duration", 5.0))
 			st_f["fire"] = {
 				"sec": b_dur,
@@ -5046,47 +5097,49 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			_armor_break_pct = ab_pct
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("ไฟลุก! (+%.0f%%)" % (ab_pct * 100.0), Vector2(tx - 38.0, ty - 96.0), Color("#FB923C"), 15, 1.1)
-			var t_dmg: float = float(power.get("effective_value", 28.0))
+			var t_dmg: float = round((float(power.get("effective_value", 28.0)) + player_base * (0.42 + 0.03 * float(crew_lv - 1))) * aura_crew_mult)
 			if _current_wave >= 9:
-				t_dmg *= 1.4
+				t_dmg = round(t_dmg * 1.4)
 			_spawn_crew_overhead_damage(crew_id, t_dmg, "ไฟ", Color("#FB923C"))
 			_apply_damage_to_entity(target, t_dmg, "ไอ้ช้างพุ่งพ่นไฟหัวแร้ง! ตูดไฟลุก +%.0f%%" % (ab_pct * 100.0), false, true, false, false, Color("#FB923C"))
 			return {"ok": true, "element": "fire", "burn_dps": b_dps, "armor_melt_pct": ab_pct, "damage": t_dmg}
 
 		"crew_oliang_kid":
-			# น้องโอเลี้ยง (Ranged) — step forward & hurl iced oliang bag!
+			# น้องโอเลี้ยง (Ranged) — Patch N: % of Player Max HP heal (6% + 0.5%/Lv, cap 20%) + Freeze & Slow scale every level!
 			var from_i: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "ice", from_i, to_pos, vfx_scale)
-			var heal_v: float = float(power.get("effective_value", 16.0))
+			var heal_pct: float = clampf(float(power.get("heal_max_hp_pct", 0.06)), 0.01, 0.25)
+			var heal_v: float = maxf(round(_player_max_hp * heal_pct), 1.0)
 			if _player_hp < _player_max_hp:
 				_player_hp = minf(_player_hp + heal_v, _player_max_hp)
 				_update_player_hp_ui()
-				_spawn_floating_text("โอเลี้ยง +%.0f HP" % heal_v, _player_base_pos + Vector2(-34.0, -76.0), Color("#38BDF8"), 12)
+				EventBus.player_hp_changed.emit(_player_hp, _player_max_hp)
+				_spawn_floating_text("โอเลี้ยง +%.0f HP (%.1f%%)" % [heal_v, heal_pct * 100.0], _player_base_pos + Vector2(-40.0, -76.0), Color("#38BDF8"), 12)
 			var st_i: Dictionary = target.get("statuses", {}) as Dictionary
-			var fr_ch: float = float(power.get("freeze_chance", 0.20))
+			var fr_ch: float = float(power.get("freeze_chance", 0.18))
 			var did_freeze: bool = force_proc or (randf() < fr_ch)
 			var cur_fr: float = float((st_i.get("ice", {}) as Dictionary).get("freeze_sec", 0.0))
 			st_i["ice"] = {
 				"sec": float(power.get("slow_duration", 4.0)),
-				"slow_pct": float(power.get("slow_pct", 0.40)),
+				"slow_pct": float(power.get("slow_pct", 0.30)),
 				"freeze_sec": float(power.get("freeze_duration", 1.5)) if did_freeze else cur_fr,
 			}
 			target["statuses"] = st_i
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("แข็งโป๊ก!" if did_freeze else "จี๊ดขึ้นสมอง!", Vector2(tx - 38.0, ty - 92.0), Color("#38BDF8"), 15 if did_freeze else 13, 1.1)
-			var ice_dmg: float = maxf(round(heal_v * 1.15), 10.0)
+			var ice_dmg: float = maxf(round((float(power.get("effective_value", 16.0)) + player_base * (0.35 + 0.025 * float(crew_lv - 1))) * aura_crew_mult), 12.0)
 			_spawn_crew_overhead_damage(crew_id, ice_dmg, "เย็น", Color("#38BDF8"))
 			_apply_damage_to_entity(target, ice_dmg, "น้องโอเลี้ยงสาดน้ำแข็งโม่! -%.0f" % ice_dmg, false, true, false, false, Color("#38BDF8"))
-			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "slow_pct": float(power.get("slow_pct", 0.40)), "damage": ice_dmg}
+			return {"ok": true, "element": "ice", "frozen": did_freeze, "healed": heal_v, "heal_max_hp_pct": heal_pct, "slow_pct": float(power.get("slow_pct", 0.30)), "freeze_chance": fr_ch, "damage": ice_dmg}
 
 		"crew_win_moto":
-			# พี่วินซอย 1 (Melee Charger) — full forward dash slam AoE!
+			# พี่วินซอย 1 (Melee Charger) — AoE damage, Stun (+1%/Lv up to 45%), Cash (+3%/Lv)
 			var from_w: Vector2 = _animate_crew_attack_pose(crew_id, true, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "shock", from_w, to_pos, vfx_scale)
-			var aoe_dmg: float = float(power.get("effective_value", 24.0))
-			var stun_ch: float = float(power.get("stun_chance", 0.25))
+			var aoe_dmg: float = round((float(power.get("effective_value", 24.0)) + player_base * (0.38 + 0.03 * float(crew_lv - 1))) * aura_crew_mult)
+			var stun_ch: float = float(power.get("stun_chance", 0.15))
 			var stun_dur: float = float(power.get("stun_duration", 1.2))
 			var shock_dur: float = float(power.get("shock_duration", 4.5))
 			var stunned_cnt: int = 0
@@ -5114,16 +5167,16 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 				var ey_s: float = float(ent.get("y", ty))
 				_spawn_floating_text("มึนควัน!" if not did_stun else "มึนควัน! สตั๊น!", Vector2(ex_s - 36.0, ey_s - 94.0), Color("#FACC15"), 14, 1.05)
 				_apply_damage_to_entity(ent, aoe_dmg, "พี่วินพุ่งชนแหลก AoE! -%.0f" % aoe_dmg, false, true, false, false, Color("#FACC15"))
-			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt, "damage": total_win_dmg}
+			return {"ok": true, "element": "shock", "hit_count": snapshot.size(), "stunned_count": stunned_cnt, "stun_chance": stun_ch, "damage": total_win_dmg}
 
 		"crew_fortune_teller":
-			# หมอดูท้ายซอย (Ranged) — step forward & launch tarot/hex cards!
+			# หมอดูท้ายซอย (Ranged) — Miss (+1%/Lv up to 45%) + Crit DMG (+3%/Lv) + Shard/Stone drop luck
 			var from_h: Vector2 = _animate_crew_attack_pose(crew_id, false, to_pos)
 			if vfx != null and vfx.has_method("spawn_crew_elemental_attack") and _enemies_root != null:
 				vfx.call("spawn_crew_elemental_attack", _enemies_root, "hex", from_h, to_pos, vfx_scale)
 			var st_h: Dictionary = target.get("statuses", {}) as Dictionary
-			var miss_ch: float = float(power.get("hex_miss_chance", 0.30))
-			var crit_bonus: float = float(power.get("hex_crit_dmg_bonus", 0.50))
+			var miss_ch: float = float(power.get("hex_miss_chance", 0.18))
+			var crit_bonus: float = float(power.get("hex_crit_dmg_bonus", 0.35))
 			st_h["hex"] = {
 				"sec": float(power.get("hex_duration", 5.0)),
 				"miss_chance": miss_ch,
@@ -5132,7 +5185,7 @@ func _execute_crew_elemental_attack(crew_id: String, force_proc: bool = false) -
 			target["statuses"] = st_h
 			_refresh_enemy_status_icons(target)
 			_spawn_floating_text("ติดปีชง!", Vector2(tx - 28.0, ty - 96.0), Color("#C084FC"), 15, 1.1)
-			var hex_dmg: float = maxf(round(float(SaveManager.computed_stats.get("base_dmg", 16)) * 0.65 * float(maxi(int(power.get("milestone_mult", 1)), 1))), 12.0)
+			var hex_dmg: float = maxf(round(player_base * (0.55 + 0.03 * float(crew_lv - 1)) * aura_crew_mult), 14.0)
 			_spawn_crew_overhead_damage(crew_id, hex_dmg, "สาป", Color("#C084FC"))
 			_apply_damage_to_entity(target, hex_dmg, "หมอดูสาปปีชง! -%.0f" % hex_dmg, false, true, false, false, Color("#C084FC"))
 			return {"ok": true, "element": "hex", "miss_chance": miss_ch, "crit_dmg_bonus": crit_bonus, "damage": hex_dmg}
@@ -5153,10 +5206,11 @@ func _execute_mercenary_attack(merc: Dictionary) -> Dictionary:
 	var is_melee: bool = (str(merc.get("combat_style", "melee")) == "melee")
 	var from_p: Vector2 = _animate_crew_attack_pose(mid, is_melee, to_pos)
 
-	var dps: float = maxf(float(merc.get("dps", 50.0)), 15.0)
+	# Patch N: Level/stage-scaled mercenary DPS (already includes AURA crew/merc buff from SaveManager)
+	var scaled_combat: Dictionary = SaveManager.compute_mercenary_scaled_combat_stats(merc)
+	var dps: float = maxf(float(scaled_combat.get("dps", merc.get("dps", 50.0))), 25.0)
 	var intv: float = maxf(float(merc.get("interval_sec", 3.0)), 1.5)
-	var player_base: float = float(SaveManager.computed_stats.get("base_dmg", 18.0))
-	var merc_dmg: float = maxf(round(dps * intv * 0.45 + player_base * 0.35), 14.0)
+	var merc_dmg: float = maxf(round(dps * intv), 25.0)
 
 	var vfx: Node = get_node_or_null("/root/VfxManager")
 	if vfx != null and _enemies_root != null:
@@ -5183,6 +5237,7 @@ func _execute_mercenary_attack(merc: Dictionary) -> Dictionary:
 		"mercenary_id": mid,
 		"name": mname,
 		"combat_style": "melee" if is_melee else "ranged",
+		"dps": dps,
 		"damage": merc_dmg,
 	}
 
